@@ -98,7 +98,20 @@ export const getStoredAccessToken = (onlyIfValid = false): string | null => {
 };
 
 /**
- * Persist access token in memory and localStorage with proactive refresh schedule
+ * Retrieve cached user profile from localStorage if available
+ */
+export const getCachedDriveUser = (): User | null => {
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as User;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Persist access token in memory and localStorage
  */
 export const saveAccessToken = (token: string, expiresInSeconds: number = 3600) => {
   cachedAccessToken = token;
@@ -109,7 +122,6 @@ export const saveAccessToken = (token: string, expiresInSeconds: number = 3600) 
   } catch (e) {
     // ignore
   }
-  scheduleTokenRefresh(expiresInSeconds);
 };
 
 /**
@@ -125,28 +137,14 @@ export const clearStoredAccessToken = () => {
   }
 };
 
-// Auto-refresh timer reference
+// Auto-refresh timer reference (kept for clean teardown)
 let refreshTimer: any = null;
 
-/**
- * Schedule token refresh prior to expiration (e.g. 5 minutes before)
- */
-export const scheduleTokenRefresh = (expiresInSeconds: number = 3600) => {
+export const scheduleTokenRefresh = (_expiresInSeconds: number = 3600) => {
   if (refreshTimer) clearTimeout(refreshTimer);
-  // Schedule 5 minutes (300s) before expiry, minimum 30 seconds
-  const delayMs = Math.max(30000, (expiresInSeconds - 300) * 1000);
-  refreshTimer = setTimeout(async () => {
-    if (auth.currentUser || localStorage.getItem(USER_EMAIL_KEY)) {
-      console.log('Otomatik arka plan token yenilemesi tetiklendi...');
-      const newToken = await ensureValidAccessToken(false);
-      if (newToken) {
-        scheduleTokenRefresh(3600);
-      }
-    }
-  }, delayMs);
 };
 
-// Google Identity Services (GIS) Token Client for silent background renewal
+// Google Identity Services (GIS) Token Client for user-initiated fast renewal
 let gisTokenClient: any = null;
 let isRefreshingSilent = false;
 
@@ -174,8 +172,9 @@ export const initGisTokenClient = () => {
 };
 
 /**
- * Attempt to refresh token completely silently in the background using GIS
- * without opening any popup or requiring user clicks.
+ * Renew token via GIS using login_hint.
+ * NOTE: Because GIS requestAccessToken opens a browser popup window,
+ * this MUST ONLY be called when allowInteractive is true (user clicked a button).
  */
 export const refreshAccessTokenSilently = async (): Promise<string | null> => {
   if (isRefreshingSilent) return null;
@@ -187,14 +186,15 @@ export const refreshAccessTokenSilently = async (): Promise<string | null> => {
     const client = initGisTokenClient();
     if (client) {
       const tokenPromise = new Promise<string | null>((resolve) => {
-        const timer = setTimeout(() => resolve(null), 5000); // 5s timeout
+        const timer = setTimeout(() => resolve(null), 8000);
         client.callback = (resp: any) => {
           clearTimeout(timer);
           if (resp?.access_token) {
             const expiresIn = resp.expires_in ? Number(resp.expires_in) : 3600;
             saveAccessToken(resp.access_token, expiresIn);
-            if (auth.currentUser) {
-              notifyAuthListeners(auth.currentUser, resp.access_token);
+            const activeUser = auth.currentUser || getCachedDriveUser();
+            if (activeUser) {
+              notifyAuthListeners(activeUser, resp.access_token);
             }
             resolve(resp.access_token);
           } else {
@@ -202,7 +202,6 @@ export const refreshAccessTokenSilently = async (): Promise<string | null> => {
           }
         };
         try {
-          // prompt: '' enables silent renewal without opening an account picker or dialog
           client.requestAccessToken({ prompt: '', hint: email });
         } catch (err) {
           clearTimeout(timer);
@@ -214,7 +213,7 @@ export const refreshAccessTokenSilently = async (): Promise<string | null> => {
       if (token) return token;
     }
   } catch (err) {
-    console.warn('Sessiz GIS yenileme denemesi:', err);
+    console.warn('GIS token yenileme denemesi:', err);
   } finally {
     isRefreshingSilent = false;
   }
@@ -222,57 +221,46 @@ export const refreshAccessTokenSilently = async (): Promise<string | null> => {
 };
 
 /**
- * Ensure a valid access token exists. Refreshes silently if expired.
- * Only falls back to seamless popup if allowInteractive is true.
+ * Ensure a valid access token exists.
+ * IMPORTANT: When allowInteractive is false (startup, background sync, focus),
+ * this NEVER opens any popup window—it strictly checks the stored token validity.
  */
 export const ensureValidAccessToken = async (allowInteractive = false): Promise<string | null> => {
-  // 1. If currently stored token is still valid, return it immediately
+  // 1. If currently stored token is still valid, return it immediately without any popup
   if (isTokenValid()) {
     const token = getStoredAccessToken();
     if (token) return token;
   }
 
-  // 2. Try silent background refresh first if user is recognized
+  // Token is missing or expired — clear stale token
+  clearStoredAccessToken();
+
+  // 2. If non-interactive (startup / background), NEVER open a popup
+  if (!allowInteractive) {
+    const activeUser = auth.currentUser || getCachedDriveUser();
+    notifyAuthListeners(activeUser, null);
+    return null;
+  }
+
+  // 3. Interactive renewal (user explicitly clicked Reconnect / Sync button)
   if (auth.currentUser || localStorage.getItem(USER_EMAIL_KEY)) {
     try {
-      const silentToken = await refreshAccessTokenSilently();
-      if (silentToken) return silentToken;
+      const fastToken = await refreshAccessTokenSilently();
+      if (fastToken) return fastToken;
     } catch (e) {
-      // ignore
+      // ignore and fall back to signInWithGoogle
     }
   }
 
-  // 3. Fallback to interactive popup without prompt: 'select_account'
-  if (allowInteractive && (auth.currentUser || localStorage.getItem(USER_EMAIL_KEY))) {
-    try {
-      const { accessToken } = await signInWithGoogle(false, false);
-      return accessToken;
-    } catch (e) {
-      console.warn('Etkileşimli token yenileme hatası:', e);
-    }
+  try {
+    const { accessToken } = await signInWithGoogle(false, false);
+    return accessToken;
+  } catch (e) {
+    console.warn('Etkileşimli token yenileme hatası:', e);
   }
 
-  return getStoredAccessToken();
+  return null;
 };
-
-// Listen to focus and visibility change to automatically renew stale tokens
-if (typeof window !== 'undefined') {
-  const handleWakeup = () => {
-    if (auth.currentUser || localStorage.getItem(USER_EMAIL_KEY)) {
-      if (!isTokenValid()) {
-        ensureValidAccessToken(false).catch(() => {});
-      }
-    }
-  };
-  window.addEventListener('focus', handleWakeup);
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        handleWakeup();
-      }
-    });
-  }
-}
 
 /**
  * Parse Google Drive API error responses with actionable guidance
@@ -316,7 +304,7 @@ export const parseGoogleDriveError = async (res: Response): Promise<GoogleDriveA
     userFriendlyMessage = 'Google Drive API projenizde henüz etkinleştirilmemiş.';
     helpLink = `https://console.cloud.google.com/apis/library/drive.googleapis.com?project=${firebaseConfig.projectId || 'gen-lang-client-0413349668'}`;
   } else if (isTokenExpired) {
-    userFriendlyMessage = 'Google Drive oturum süreniz doldu. Yenileniyor...';
+    userFriendlyMessage = 'Google Drive oturum anahtarının süresi doldu.';
   } else if (isScopeInsufficient) {
     userFriendlyMessage = 'Google Drive dosya erişim izni verilmedi. Giriş yaparken izin penceresindeki kutucuğu onaylayın.';
   }
@@ -333,8 +321,7 @@ export const parseGoogleDriveError = async (res: Response): Promise<GoogleDriveA
 };
 
 /**
- * Initialize auth state listener.
- * Automatically restores and renews tokens seamlessly.
+ * Initialize auth state listener completely silently without opening any popups.
  */
 export const initDriveAuth = (
   onAuthChange: (user: User | null, token: string | null) => void
@@ -355,16 +342,23 @@ export const initDriveAuth = (
         } catch {}
       }
 
-      let token = getStoredAccessToken();
-      // If token is missing or expired, attempt silent background refresh
-      if (!isTokenValid()) {
-        const freshToken = await ensureValidAccessToken(false);
-        if (freshToken) token = freshToken;
+      const validToken = isTokenValid() ? getStoredAccessToken() : null;
+      if (!validToken) {
+        clearStoredAccessToken();
       }
 
-      onAuthChange(user, token);
+      onAuthChange(user, validToken);
     } else {
-      onAuthChange(null, null);
+      const cachedUser = getCachedDriveUser();
+      const validToken = isTokenValid() ? getStoredAccessToken() : null;
+      if (!validToken) {
+        clearStoredAccessToken();
+      }
+      if (cachedUser) {
+        onAuthChange(cachedUser, validToken);
+      } else {
+        onAuthChange(null, null);
+      }
     }
   });
 

@@ -21,10 +21,10 @@ import { Play,
   Search, Save, Wand2, Lock, Unlock, FileText, FolderOpen, FilePlus,
   Book, Settings2, Settings, Clock, AlertCircle, LayoutGrid, Eraser, Presentation, Upload, CheckCircle2, 
   Plus, Trash2, Edit2, X, ArrowRightLeft, ArrowLeftRight, LayoutList, Ban, ChevronDown, ListFilter, Activity, Info, Download, Layers, MapPin, ImageIcon, ZoomIn, ZoomOut,
-  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive } from 'lucide-react';
+  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive, RefreshCw } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { GoogleDriveSyncModal } from './components/GoogleDriveSyncModal';
-import { initDriveAuth, uploadDriveBackupFile, findDriveBackupFile, getStoredAccessToken, ensureValidAccessToken } from './services/googleDriveService';
+import { initDriveAuth, uploadDriveBackupFile, findDriveBackupFile, downloadDriveBackupFile, getStoredAccessToken, ensureValidAccessToken, isTokenValid, clearStoredAccessToken } from './services/googleDriveService';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { MobileTimelineView } from './components/MobileTimelineView';
@@ -928,8 +928,12 @@ function App() {
     }
   });
   const [driveToken, setDriveToken] = useState<string | null>(() => {
-    return getStoredAccessToken();
+    return isTokenValid() ? getStoredAccessToken(true) : null;
   });
+  const [isBooting, setIsBooting] = useState<boolean>(true);
+  const [bootProgress, setBootProgress] = useState<number>(8);
+  const [bootStatusText, setBootStatusText] = useState<string>('Çalışma alanı hazırlanıyor...');
+  const [isReconnectingDrive, setIsReconnectingDrive] = useState<boolean>(false);
 
   const showToast = (message, type = 'success') => {
     setToast({ message: String(message), type });
@@ -1091,20 +1095,20 @@ function App() {
     };
   };
 
-  const applyFullBackupData = (rawParsedData: any) => {
+  const applyFullBackupData = (rawParsedData: any, silent: boolean = false) => {
     let parsedData = rawParsedData;
     if (typeof parsedData === 'string') {
       try {
         parsedData = JSON.parse(parsedData);
       } catch (e) {
         console.error('applyFullBackupData JSON parse error:', e);
-        showToast("Yedek dosyası verisi okunamadı.", "error");
+        if (!silent) showToast("Yedek dosyası verisi okunamadı.", "error");
         return;
       }
     }
 
     if (!parsedData || typeof parsedData !== 'object') {
-      showToast("Geçersiz veya boş yedek dosyası içeriği.", "error");
+      if (!silent) showToast("Geçersiz veya boş yedek dosyası içeriği.", "error");
       return;
     }
 
@@ -1393,7 +1397,7 @@ function App() {
       }
 
       setWorkspaceKey(prev => prev + 1);
-    } else {
+    } else if (!silent) {
       showToast("Yedek dosyası formatı geçersiz veya boş.", "error");
     }
   };
@@ -1433,6 +1437,122 @@ function App() {
     }
   }, [schedules, classSchedules, roomSchedules, teachers, classes, subjects, rooms, shortNames, classTeachers, unplacedCourses, schoolSettings, schoolInfo, constraints, lockedCells]);
 
+  // Silent Startup Sequence with Percentage Progress Bar (Zero Popups)
+  useEffect(() => {
+    let isCancelled = false;
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+    const runStartupSequence = async () => {
+      try {
+        if (isCancelled) return;
+        setBootProgress(18);
+        setBootStatusText('Yerel çalışma alanı ve oturum kontrol ediliyor...');
+        await wait(110);
+
+        const validToken = isTokenValid() ? getStoredAccessToken(true) : null;
+
+        if (validToken) {
+          if (isCancelled) return;
+          setDriveToken(validToken);
+          setBootProgress(44);
+          setBootStatusText('Google Drive bağlantısı kuruluyor...');
+
+          try {
+            const syncTask = (async () => {
+              const backupFile = await findDriveBackupFile(validToken);
+              if (backupFile?.id && !isCancelled) {
+                setBootProgress(74);
+                setBootStatusText('Buluttaki güncel yedek verileri yükleniyor...');
+                const cloudData = await downloadDriveBackupFile(validToken, backupFile.id);
+                if (cloudData && !isWorkspaceDataEmpty(cloudData) && !isCancelled) {
+                  setBootProgress(92);
+                  setBootStatusText('Ders ve nöbet tabloları eşitleniyor...');
+                  applyFullBackupData(cloudData, true);
+                  const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                  localStorage.setItem('kuantum_drive_last_sync', nowStr);
+                }
+              }
+            })();
+
+            const timeoutTask = new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('STARTUP_SYNC_TIMEOUT')), 4500)
+            );
+
+            await Promise.race([syncTask, timeoutTask]);
+          } catch (syncErr: any) {
+            if (syncErr?.status === 401 || syncErr?.isTokenExpired) {
+              clearStoredAccessToken();
+              if (!isCancelled) setDriveToken(null);
+            }
+          }
+        } else {
+          clearStoredAccessToken();
+          if (!isCancelled) setDriveToken(null);
+          if (isCancelled) return;
+          setBootProgress(48);
+          setBootStatusText('Yerel çalışma alanı verileri yükleniyor...');
+          await wait(130);
+          if (isCancelled) return;
+          setBootProgress(82);
+          setBootStatusText('Ders ve nöbet tabloları hazırlanıyor...');
+          await wait(130);
+        }
+
+        if (isCancelled) return;
+        setBootProgress(100);
+        setBootStatusText('Hazır');
+        await wait(160);
+        if (!isCancelled) {
+          setIsBooting(false);
+        }
+      } catch (e) {
+        if (!isCancelled) {
+          setBootProgress(100);
+          setIsBooting(false);
+        }
+      }
+    };
+
+    runStartupSequence();
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  const handleQuickDriveReconnect = async (e?: React.MouseEvent | React.PointerEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (isReconnectingDrive) return;
+    setIsReconnectingDrive(true);
+    try {
+      const token = await ensureValidAccessToken(true);
+      if (token) {
+        setDriveToken(token);
+        showToast('Google Drive bağlantısı yenilendi, güncel yedek kontrol ediliyor...');
+        try {
+          const backupFile = await findDriveBackupFile(token);
+          if (backupFile?.id) {
+            const cloudData = await downloadDriveBackupFile(token, backupFile.id);
+            if (cloudData && !isWorkspaceDataEmpty(cloudData)) {
+              applyFullBackupData(cloudData, true);
+              const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+              localStorage.setItem('kuantum_drive_last_sync', nowStr);
+              showToast('Google Drive üzerindeki güncel yedek başarıyla yüklendi.');
+            }
+          }
+        } catch (syncErr) {
+          console.warn('Yeniden bağlanma sonrası yedek kontrol uyarısı:', syncErr);
+        }
+      }
+    } catch (err) {
+      console.warn('Drive yeniden bağlanma hatası:', err);
+    } finally {
+      setIsReconnectingDrive(false);
+    }
+  };
+
   const autoSyncToDrive = useMemo(() => {
     return debounce(async (token: string, data: any) => {
       try {
@@ -1440,7 +1560,8 @@ function App() {
           console.log('Otomatik Drive eşitleme atlandı: Çalışma alanı boş, mevcut bulut yedeği korundu.');
           return;
         }
-        const activeToken = (await ensureValidAccessToken(false)) || token;
+        const activeToken = await ensureValidAccessToken(false);
+        if (!activeToken) return;
         const file = await findDriveBackupFile(activeToken);
         await uploadDriveBackupFile(activeToken, data, file?.id);
         const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
@@ -1452,14 +1573,15 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const activeToken = driveToken || getStoredAccessToken();
+    if (isBooting) return;
+    const activeToken = isTokenValid() ? (driveToken || getStoredAccessToken(true)) : null;
     if (driveUser && activeToken && localStorage.getItem('kuantum_drive_autosync') === 'true') {
       const fullData = getFullBackupData();
       if (!isWorkspaceDataEmpty(fullData)) {
         autoSyncToDrive(activeToken, fullData);
       }
     }
-  }, [schedules, unplacedCourses, teachers, classes, schoolSettings, driveUser, driveToken]);
+  }, [schedules, unplacedCourses, teachers, classes, schoolSettings, driveUser, driveToken, isBooting]);
 
   // Global Shortcut Listener (Ctrl+K for Spotlight, Esc for Brush)
   useEffect(() => {
@@ -7225,7 +7347,46 @@ const handleModalCreatePoolCard = () => {
         }}
       />
 
-            <GoogleDriveSyncModal
+      <AnimatePresence>
+        {isBooting && (
+          <motion.div
+            key="startup-boot-overlay"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed inset-0 z-[9999] bg-slate-950 text-white flex flex-col items-center justify-center p-6 select-none"
+          >
+            <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center shadow-2xl">
+              <div className="w-12 h-12 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center mb-4">
+                <Cloud className="w-6 h-6 text-indigo-400" />
+              </div>
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-100">
+                Kuantum Pro
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-400 mt-1.5 min-h-[20px]">
+                {bootStatusText}
+              </p>
+
+              <div className="w-full mt-6">
+                <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
+                  <span>Google Drive & Çalışma Alanı</span>
+                  <span className="font-mono tabular-nums font-bold text-indigo-300">
+                    %{Math.min(100, Math.max(0, Math.round(bootProgress)))}
+                  </span>
+                </div>
+                <div className="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                  <div
+                    className="h-full bg-gradient-to-r from-indigo-600 to-cyan-400 transition-all duration-150 ease-out rounded-full"
+                    style={{ width: `${Math.min(100, Math.max(0, bootProgress))}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <GoogleDriveSyncModal
         isOpen={isDriveModalOpen}
         onClose={() => setIsDriveModalOpen(false)}
         currentUser={driveUser}
@@ -7297,26 +7458,48 @@ const handleModalCreatePoolCard = () => {
              <kbd className="hidden lg:inline-block bg-slate-950 text-[9px] text-indigo-300 font-mono px-1.5 py-0.5 rounded border border-slate-800">Ctrl + K</kbd>
            </button>
 
-           {/* Google Drive Sync Button */}
-           <button 
-             onClick={() => setIsDriveModalOpen(true)}
-             onPointerDown={() => setIsDriveModalOpen(true)}
-             className={`flex-1 sm:flex-initial min-w-max min-h-[38px] sm:min-h-[40px] border px-2.5 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs shrink-0 active:scale-95 touch-manipulation cursor-pointer ${
-               driveUser 
-                 ? 'bg-emerald-950/90 hover:bg-emerald-900 active:bg-emerald-950 border-emerald-500/70 text-emerald-300 ring-1 ring-emerald-500/30' 
-                 : 'bg-indigo-950/80 hover:bg-indigo-900 active:bg-indigo-950 border-indigo-500/60 text-indigo-200'
-             }`}
-             title="Google Drive Senkronizasyonu (Telefon & Bilgisayar)"
-           >
-             {driveUser?.photoURL ? (
-               <img src={driveUser.photoURL} alt="" className="w-4 h-4 rounded-full border border-emerald-400 object-cover shrink-0" referrerPolicy="no-referrer" />
-             ) : (
-               <Cloud className={`w-3.5 h-3.5 ${driveUser ? 'text-emerald-400' : 'text-indigo-400'} shrink-0`} />
-             )}
-             <span className="hidden sm:inline truncate">{driveUser ? 'Drive Eşitlendi' : 'Drive Eşitle'}</span>
-             <span className="sm:hidden font-extrabold">Drive</span>
-             {driveUser && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>}
-           </button>
+           {/* Google Drive Sync & Compact Reconnect Controls */}
+           {driveUser && !driveToken ? (
+             <div className="flex items-center gap-1 flex-1 sm:flex-initial shrink-0">
+               <button
+                 type="button"
+                 onClick={handleQuickDriveReconnect}
+                 disabled={isReconnectingDrive}
+                 className="flex-1 sm:flex-initial min-w-max min-h-[38px] sm:min-h-[40px] bg-amber-950/90 hover:bg-amber-900 active:bg-amber-950 border border-amber-500/70 text-amber-200 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs shrink-0 active:scale-95 touch-manipulation cursor-pointer"
+                 title="Google Drive oturum anahtarının süresi doldu. Tek tıkla yeniden bağlanın."
+               >
+                 <RefreshCw className={`w-3.5 h-3.5 text-amber-400 shrink-0 ${isReconnectingDrive ? 'animate-spin' : ''}`} />
+                 <span className="whitespace-nowrap">{isReconnectingDrive ? 'Bağlanıyor...' : 'Yeniden Bağlan'}</span>
+               </button>
+               <button
+                 type="button"
+                 onClick={() => setIsDriveModalOpen(true)}
+                 className="min-h-[38px] sm:min-h-[40px] px-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 rounded-xl flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                 title="Google Drive Senkronizasyon Ayarları"
+               >
+                 <Cloud className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+               </button>
+             </div>
+           ) : (
+             <button 
+               onClick={() => setIsDriveModalOpen(true)}
+               onPointerDown={() => setIsDriveModalOpen(true)}
+               className={`flex-1 sm:flex-initial min-w-max min-h-[38px] sm:min-h-[40px] border px-2.5 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs shrink-0 active:scale-95 touch-manipulation cursor-pointer ${
+                 driveUser && driveToken
+                   ? 'bg-emerald-950/90 hover:bg-emerald-900 active:bg-emerald-950 border-emerald-500/70 text-emerald-300 ring-1 ring-emerald-500/30' 
+                   : 'bg-indigo-950/80 hover:bg-indigo-900 active:bg-indigo-950 border-indigo-500/60 text-indigo-200'
+               }`}
+               title="Google Drive Senkronizasyonu (Telefon & Bilgisayar)"
+             >
+               {driveUser?.photoURL ? (
+                 <img src={driveUser.photoURL} alt="" className="w-4 h-4 rounded-full border border-emerald-400 object-cover shrink-0" referrerPolicy="no-referrer" />
+               ) : (
+                 <Cloud className={`w-3.5 h-3.5 ${driveUser && driveToken ? 'text-emerald-400' : 'text-indigo-400'} shrink-0`} />
+               )}
+               <span className="hidden sm:inline truncate">{driveUser && driveToken ? 'Drive Eşitlendi' : 'Drive Eşitle'}</span>
+               <span className="sm:hidden font-extrabold">Drive</span>
+             </button>
+           )}
 
            {/* Export & Reporting Button */}
            <button 
