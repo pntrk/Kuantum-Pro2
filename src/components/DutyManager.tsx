@@ -5,7 +5,7 @@ import {
   UserCheck, Search, HelpCircle, RefreshCw, RotateCcw, FileText, Settings, Edit, Check,
   ChevronLeft, ChevronRight, Filter, BookOpen, Clock, Layers, Sparkles, LayoutDashboard, Zap,
   Share2, ChevronDown, ChevronUp, ArrowUp, ArrowDown, CheckCheck, CalendarRange, CalendarDays,
-  FileSpreadsheet, Lock, Unlock, Compass
+  FileSpreadsheet, Lock, Unlock, Compass, MessageCircle, Copy, Eye, Edit3
 } from 'lucide-react';
 import DutySettingsModal from './DutySettingsModal';
 import DutySummaryTab from './DutySummaryTab';
@@ -51,8 +51,19 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
   const [quickCoverTeacher, setQuickCoverTeacher] = useState('');
   const [quickCoverStatus, setQuickCoverStatus] = useState('raporlu');
   const [showShareModal, setShowShareModal] = useState(false);
+  const [sharePreviewMode, setSharePreviewMode] = useState<'preview' | 'edit'>('preview');
+  const [customShareText, setCustomShareText] = useState('');
+  const [shareCopied, setShareCopied] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+
+  useEffect(() => {
+    if (showShareModal) {
+      setCustomShareText(generateShareText());
+      setSharePreviewMode('preview');
+      setShareCopied(false);
+    }
+  }, [showShareModal]);
 
   useEffect(() => {
     if (activeTab === 'settings') {
@@ -110,58 +121,119 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     return st.charAt(0).toLocaleUpperCase('tr-TR') + st.slice(1);
   };
 
+  const renderWhatsAppInline = (text: string) => {
+    const tokens = text.split(/(\*[^*\n]+\*|_[^_\n]+_)/g);
+    return tokens.map((token, idx) => {
+      if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
+        return <strong key={idx} className="font-bold text-slate-900">{token.slice(1, -1)}</strong>;
+      }
+      if (token.startsWith('_') && token.endsWith('_') && token.length > 2) {
+        return <em key={idx} className="italic text-slate-600">{token.slice(1, -1)}</em>;
+      }
+      return <React.Fragment key={idx}>{token}</React.Fragment>;
+    });
+  };
+
   const generateShareText = () => {
     const dObj = coverDay;
     const dName = dObj ? dObj.name : '';
     const dateFormatted = getFormattedDate(selectedCoverDate);
     const displayDate = dName && !dateFormatted.includes(dName) ? `${dateFormatted} ${dName}` : dateFormatted;
-    
-    let text = `Tarih: ${displayDate}\n`;
-    text += `Bugün okulumuzda bulunmayan öğretmenlerimiz ve boş derslerine girecek nöbetçi öğretmen listesi aşağıdadır:\n\n`;
+
+    const coverDateObj = selectedCoverDate ? parseDateLocal(selectedCoverDate) : null;
+    const resolvedAdmin = coverDateObj && selectedCoverDayId > 0
+      ? getAdminForDutyDate({
+          date: coverDateObj,
+          weekDayId: selectedCoverDayId,
+          adminSchedule,
+          eligibleDutyAdmins: dutyAdmins.filter(adm => !isPrincipal(adm)),
+          activeDays,
+          rotateAdmins: alternateAdmins,
+          academicYearStartDate,
+          isPrincipal
+        })
+      : (adminSchedule[selectedCoverDayId] || '');
 
     const absentTeachersList = teachers.filter(t => (teacherStatuses[`${selectedCoverDate}_${t}`] || 'aktif') !== 'aktif');
-    
-    if (absentTeachersList.length === 0) {
-       text += "Bugün tüm öğretmenlerimiz okulda görevlerinin başındadır.";
-       return text;
-    }
-
     const periodsCount = dObj ? (dObj.periods || 8) : 8;
 
-    absentTeachersList.forEach(absent => {
-        const rawStatus = teacherStatuses[`${selectedCoverDate}_${absent}`] || 'raporlu';
-        const statusLabel = formatStatusLabel(rawStatus);
-        text += `Gelmeyen Personel: *${absent}* (${statusLabel})\n`;
-        const hasSched = coverDayScheduleIdx >= 0 ? schedules[absent]?.[coverDayScheduleIdx] : null;
-        if (hasSched && dObj) {
-            let hasAnyLessonInFirst7 = false;
-            let hasAnyLessonAllDay = false;
-            for (let pIdx = 0; pIdx < periodsCount; pIdx++) {
-                const hasLesson = hasSched[pIdx];
-                if (isActualLesson(hasLesson)) {
-                    hasAnyLessonAllDay = true;
-                    // 8 ve 9. ders saatlerine (pIdx >= 7) nöbetçi öğretmen girmeyeceği için WhatsApp duyurusuna dahil edilmez
-                    if (pIdx >= 7) continue;
+    let text = `📢 *GÜNLÜK NÖBET VE DERS GÖREVLENDİRME TEBLİĞİ*\n`;
+    text += `📅 *Tarih:* ${displayDate}\n`;
+    if (resolvedAdmin) {
+      text += `👑 *Nöbetçi İdareci:* ${resolvedAdmin}\n`;
+    }
 
-                    hasAnyLessonInFirst7 = true;
-                    const { classes: lClasses, subject: lSubject } = extractLessonClassAndSubject(hasLesson, absent, coverDayScheduleIdx, pIdx, classSchedules);
-                    const classLabel = lClasses ? `Sınıf: ${lClasses}` : 'Sınıf Belirtilmedi';
-                    const subjectLabel = lSubject || 'Ders';
-                    const key = `${selectedCoverDate}_${absent}_${pIdx}`;
-                    const covering = coverAssignments[key];
-                    text += `- ${pIdx + 1}. Ders (${classLabel} | ${subjectLabel}): ${covering ? `*${covering}*` : 'ATANMADI'}\n`;
-                }
+    if (absentTeachersList.length === 0) {
+      text += `━━━━━━━━━━━━━━━━━━━━\n`;
+      text += `🟢 *TAM KADRO GÖREV BAŞINDA*\n`;
+      text += `🌟 Bugün tüm öğretmenlerimiz okulumuzda görevlerinin başındadır.\n\n`;
+      text += `✨ _Tüm öğretmenlerimize iyi dersler dileriz._`;
+      return text;
+    }
+
+    let totalCovered = 0;
+    let totalUncovered = 0;
+    let bodyBlocks = '';
+
+    const getStatusBadgeEmoji = (raw: string) => {
+      const lower = (raw || '').toLowerCase().trim();
+      if (lower === 'raporlu') return '🏥🔴';
+      if (lower === 'izinli') return '🗓️🟡';
+      if (lower === 'görevli' || lower === 'gorevli') return '💼🔵';
+      if (lower === 'mazeretsiz') return '🚨🔴';
+      return '📌🟠';
+    };
+
+    absentTeachersList.forEach(absent => {
+      const rawStatus = teacherStatuses[`${selectedCoverDate}_${absent}`] || 'raporlu';
+      const statusLabel = formatStatusLabel(rawStatus);
+      const statusEmoji = getStatusBadgeEmoji(rawStatus);
+
+      bodyBlocks += `${statusEmoji} *Gelmeyen Öğretmen:* *${absent}* _(${statusLabel})_\n`;
+      const hasSched = coverDayScheduleIdx >= 0 ? schedules[absent]?.[coverDayScheduleIdx] : null;
+      if (hasSched && dObj) {
+        let hasAnyLessonInFirst7 = false;
+        let hasAnyLessonAllDay = false;
+        for (let pIdx = 0; pIdx < periodsCount; pIdx++) {
+          const hasLesson = hasSched[pIdx];
+          if (isActualLesson(hasLesson)) {
+            hasAnyLessonAllDay = true;
+            // 8 ve 9. ders saatlerine (pIdx >= 7) nöbetçi öğretmen girmeyeceği için WhatsApp duyurusuna dahil edilmez
+            if (pIdx >= 7) continue;
+
+            hasAnyLessonInFirst7 = true;
+            const { classes: lClasses, subject: lSubject } = extractLessonClassAndSubject(hasLesson, absent, coverDayScheduleIdx, pIdx, classSchedules);
+            const classLabel = lClasses ? `🏫 ${lClasses}` : '🏫 Sınıf Belirtilmedi';
+            const subjectLabel = lSubject || 'Ders';
+            const key = `${selectedCoverDate}_${absent}_${pIdx}`;
+            const covering = coverAssignments[key];
+            if (covering) {
+              totalCovered++;
+              bodyBlocks += `   🟢 *${pIdx + 1}. Ders* (${classLabel} · ${subjectLabel}) ➔ 👨‍🏫 *${covering}*\n`;
+            } else {
+              totalUncovered++;
+              bodyBlocks += `   🔴 *${pIdx + 1}. Ders* (${classLabel} · ${subjectLabel}) ➔ ⚠️ *ATANMADI*\n`;
             }
-            if (!hasAnyLessonAllDay) {
-                text += `- Bugün dersi bulunmamaktadır.\n`;
-            } else if (!hasAnyLessonInFirst7) {
-                text += `- İlk 7 saatte nöbetçi atanacak boş dersi bulunmamaktadır.\n`;
-            }
-        } else {
-            text += `- Bugün dersi bulunmamaktadır.\n`;
+          }
         }
-        text += `\n`;
+        if (!hasAnyLessonAllDay) {
+          bodyBlocks += `   ℹ️ _Bugün dersi bulunmamaktadır._\n`;
+        } else if (!hasAnyLessonInFirst7) {
+          bodyBlocks += `   ℹ️ _İlk 7 saatte nöbetçi atanacak boş dersi bulunmamaktadır._\n`;
+        }
+      } else {
+        bodyBlocks += `   ℹ️ _Bugün dersi bulunmamaktadır._\n`;
+      }
+      bodyBlocks += `\n`;
     });
+
+    text += `👥 *Gelmeyen:* ${absentTeachersList.length} Öğretmen`;
+    if (totalCovered > 0) text += ` · 🟢 *Atanan:* ${totalCovered} Ders`;
+    if (totalUncovered > 0) text += ` · 🔴 *Açık:* ${totalUncovered} Ders`;
+    text += `\n━━━━━━━━━━━━━━━━━━━━\n\n`;
+    text += bodyBlocks;
+    text += `━━━━━━━━━━━━━━━━━━━━\n`;
+    text += `✨ _Görev alan öğretmenlerimize teşekkür eder, verimli dersler dileriz._`;
 
     return text.trimEnd();
   };
@@ -4012,57 +4084,171 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       )}
 
       {/* Share Announcement Modal */}
-      {showShareModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4 touch-manipulation" onClick={() => setShowShareModal(false)}>
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] pb-6 sm:pb-0 animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 touch-manipulation" onClick={e => e.stopPropagation()}>
-             <div className="w-full flex justify-center pt-3 pb-1 sm:hidden shrink-0 touch-none touch-manipulation">
-               <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
-             </div>
-             <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0 touch-manipulation">
-                <h3 className="font-black text-slate-800 flex items-center gap-2 touch-manipulation">
-                  <FileText className="w-5 h-5 text-indigo-600" /> Tebliğ / Duyuru Paylaş
-                </h3>
-                <button onClick={() => setShowShareModal(false)} className="p-2 hover:bg-slate-200 rounded-full text-slate-500 transition-colors touch-manipulation">
-                  <X className="w-5 h-5" />
-                </button>
-             </div>
-             
-             <div className="p-5 flex-1 overflow-y-auto custom-scrollbar touch-manipulation">
-                <p className="text-xs text-slate-500 font-medium mb-3">Bu metni kopyalayarak WhatsApp vb. kanallardan idari gruplarınızla paylaşabilirsiniz.</p>
-                <textarea 
-                  readOnly 
-                  value={generateShareText()} 
-                  className="w-full h-[280px] sm:h-[350px] p-4 rounded-xl border border-slate-200 bg-slate-50 font-medium text-sm text-slate-700 outline-none resize-none focus:border-indigo-400"
-                ></textarea>
-             </div>
-             
-             <div className="p-4 border-t border-slate-200 sm:bg-slate-50 flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 shrink-0 touch-manipulation">
-                <button onClick={() => setShowShareModal(false)} className="w-full sm:w-auto px-4 py-2 font-bold text-slate-500 hover:text-slate-700 transition-colors min-h-[44px] flex items-center justify-center touch-manipulation">Kapat</button>
-                <button 
-                  onClick={() => {
-                     navigator.clipboard.writeText(generateShareText());
-                     if (window.navigator && window.navigator.vibrate) {
-                        window.navigator.vibrate(30);
-                     }
-                     setSuccessMessage("Metin panoya kopyalandı!");
-                     setTimeout(() => setSuccessMessage(''), 3000);
-                  }} 
-                  className="w-full sm:w-auto bg-slate-800 text-white px-4 py-2.5 rounded-xl font-bold transition-colors shadow-xs hover:bg-slate-900 flex items-center justify-center gap-2 min-h-[44px] active:scale-95 touch-manipulation"
-                >
-                   <ClipboardCheck className="w-4 h-4"/> Kopyala
-                </button>
-                <a 
-                  href={`https://wa.me/?text=${encodeURIComponent(generateShareText())}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:w-auto bg-emerald-600 text-white px-5 py-2.5 rounded-xl font-bold transition-colors shadow-xs hover:bg-emerald-700 flex items-center justify-center gap-2 min-h-[44px] active:scale-95 touch-manipulation"
-                >
-                   WhatsApp'ta Paylaş
-                </a>
-             </div>
+      {showShareModal && (() => {
+        const activeShareText = customShareText || generateShareText();
+        const absentCount = teachers.filter(t => (teacherStatuses[`${selectedCoverDate}_${t}`] || 'aktif') !== 'aktif').length;
+        const shareLines = activeShareText.split('\n');
+
+        return (
+          <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-[200] flex items-end sm:items-center justify-center sm:p-4 touch-manipulation" onClick={() => setShowShareModal(false)}>
+            <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[86vh] pb-0 animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 touch-manipulation" onClick={e => e.stopPropagation()}>
+               <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none touch-manipulation">
+                 <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
+               </div>
+               <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-slate-200 flex justify-between items-center gap-3 bg-gradient-to-r from-emerald-50/85 via-white to-slate-50 shrink-0 touch-manipulation">
+                  <div className="min-w-0">
+                    <h3 className="font-black text-slate-900 text-base sm:text-lg flex items-center gap-2 tracking-tight">
+                      <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <MessageCircle className="w-4 h-4" />
+                      </span>
+                      <span className="truncate">Tebliğ / Duyuru Paylaş</span>
+                    </h3>
+                    <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 pl-10 truncate tabular-nums">
+                      {getFormattedDate(selectedCoverDate)} · {absentCount > 0 ? `${absentCount} Gelmeyen` : 'Tam Kadro'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setShowShareModal(false)}
+                    aria-label="Kapat"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-200/80 active:scale-95 rounded-full text-slate-500 transition-all shrink-0 touch-manipulation"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+               </div>
+
+               <div className="p-3.5 sm:p-5 flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-3 touch-manipulation">
+                  <div className="flex items-center justify-between gap-2 shrink-0">
+                    <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/80">
+                      <button
+                        type="button"
+                        onClick={() => setSharePreviewMode('preview')}
+                        className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all touch-manipulation ${
+                          sharePreviewMode === 'preview'
+                            ? 'bg-white text-emerald-700 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-800'
+                        }`}
+                      >
+                        <Eye className="w-3.5 h-3.5" /> WhatsApp Görünümü
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSharePreviewMode('edit')}
+                        className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all touch-manipulation ${
+                          sharePreviewMode === 'edit'
+                            ? 'bg-white text-indigo-700 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-800'
+                        }`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" /> Metni Düzenle
+                      </button>
+                    </div>
+                    {sharePreviewMode === 'edit' && (
+                      <button
+                        type="button"
+                        onClick={() => setCustomShareText(generateShareText())}
+                        className="text-[11px] font-bold text-slate-500 hover:text-indigo-600 px-2 py-1.5 rounded-lg hover:bg-slate-100 whitespace-nowrap transition-colors touch-manipulation"
+                      >
+                        Sıfırla
+                      </button>
+                    )}
+                  </div>
+
+                  {sharePreviewMode === 'preview' ? (
+                    <div className="rounded-2xl bg-[#efeae2] border border-stone-200/90 p-3 sm:p-4 shadow-inner">
+                      <div className="bg-white rounded-2xl rounded-tl-xs border border-emerald-200/80 shadow-xs overflow-hidden">
+                        <div className="h-1.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-green-500" />
+                        <div className="p-3.5 sm:p-4 space-y-1 text-[13px] sm:text-sm leading-relaxed text-slate-700 break-words">
+                          {shareLines.map((line, i) => {
+                            if (!line.trim()) {
+                              return <div key={i} className="h-1.5" />;
+                            }
+                            if (line.trim().startsWith('━━')) {
+                              return <div key={i} className="my-2 border-t border-emerald-200/80" />;
+                            }
+                            if (line.startsWith('📢')) {
+                              return (
+                                <div key={i} className="text-emerald-800 font-extrabold text-[13.5px] sm:text-[15px] tracking-tight pb-1">
+                                  {renderWhatsAppInline(line)}
+                                </div>
+                              );
+                            }
+                            if (line.includes('ATANMADI')) {
+                              return (
+                                <div key={i} className="bg-rose-50/90 border border-rose-200/70 text-rose-800 rounded-lg px-2 py-1 -mx-1">
+                                  {renderWhatsAppInline(line)}
+                                </div>
+                              );
+                            }
+                            if (line.trimStart().startsWith('🟢')) {
+                              return (
+                                <div key={i} className="bg-emerald-50/55 rounded-lg px-2 py-0.5 -mx-1">
+                                  {renderWhatsAppInline(line)}
+                                </div>
+                              );
+                            }
+                            return (
+                              <div key={i} className={line.startsWith('   ') ? 'pl-2 sm:pl-3' : ''}>
+                                {renderWhatsAppInline(line)}
+                              </div>
+                            );
+                          })}
+                          <div className="pt-2 flex items-center justify-end gap-1 text-[11px] font-medium text-slate-400 select-none">
+                            <span>{new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
+                            <CheckCheck className="w-3.5 h-3.5 text-sky-500" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <textarea
+                      value={activeShareText}
+                      onChange={e => setCustomShareText(e.target.value)}
+                      className="w-full flex-1 min-h-[240px] sm:min-h-[310px] p-3.5 sm:p-4 rounded-xl border border-slate-200 bg-slate-50 font-medium text-sm text-slate-700 outline-none resize-none focus:border-emerald-500 focus:bg-white transition-colors"
+                    ></textarea>
+                  )}
+               </div>
+
+               <div className="px-3.5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:p-4 border-t border-slate-200 bg-slate-50 grid grid-cols-2 sm:flex sm:flex-row sm:justify-end gap-2 sm:gap-2.5 shrink-0 touch-manipulation">
+                  <button
+                    onClick={() => setShowShareModal(false)}
+                    className="col-span-1 order-2 sm:order-1 sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 sm:border-transparent bg-white sm:bg-transparent font-bold text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition-colors min-h-[44px] flex items-center justify-center whitespace-nowrap active:scale-95 touch-manipulation"
+                  >
+                    Kapat
+                  </button>
+                  <button
+                    onClick={() => {
+                       navigator.clipboard.writeText(activeShareText);
+                       if (window.navigator && window.navigator.vibrate) {
+                          window.navigator.vibrate(30);
+                       }
+                       setShareCopied(true);
+                       setSuccessMessage("Metin panoya kopyalandı!");
+                       setTimeout(() => setShareCopied(false), 2000);
+                       setTimeout(() => setSuccessMessage(''), 3000);
+                    }}
+                    className={`col-span-1 order-3 sm:order-2 sm:w-auto px-4 py-2.5 rounded-xl font-bold transition-all shadow-xs flex items-center justify-center gap-2 min-h-[44px] whitespace-nowrap active:scale-95 touch-manipulation ${
+                      shareCopied
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                        : 'bg-slate-800 text-white hover:bg-slate-900'
+                    }`}
+                  >
+                     {shareCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                     <span>{shareCopied ? 'Kopyalandı!' : 'Kopyala'}</span>
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(activeShareText)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="col-span-2 order-first sm:order-3 sm:w-auto bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white px-5 py-3 sm:py-2.5 rounded-xl font-black transition-all shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 min-h-[48px] sm:min-h-[44px] whitespace-nowrap active:scale-[0.98] touch-manipulation"
+                  >
+                     <MessageCircle className="w-5 h-5 shrink-0" />
+                     <span>WhatsApp'ta Paylaş</span>
+                  </a>
+               </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {printModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-900/40 sm:p-4 touch-manipulation" onClick={() => setPrintModalOpen(false)}>
