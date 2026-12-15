@@ -970,6 +970,16 @@ function App() {
             dutyData.lockedAssignments = JSON.parse(dutyLockedAssignments);
           } catch (e) {}
         }
+        try {
+          const liveStatuses = localStorage.getItem('ataturk_teacher_statuses');
+          if (liveStatuses) dutyData.teacherStatuses = JSON.parse(liveStatuses);
+          const liveCovers = localStorage.getItem('ataturk_cover_assignments');
+          if (liveCovers) dutyData.coverAssignments = JSON.parse(liveCovers);
+          const liveCoverLocks = localStorage.getItem('ataturk_cover_locked_keys');
+          if (liveCoverLocks) dutyData.lockedCoverKeys = JSON.parse(liveCoverLocks);
+          const liveCoverBatches = localStorage.getItem('ataturk_cover_batches');
+          if (liveCoverBatches) dutyData.coverBatchesByDate = JSON.parse(liveCoverBatches);
+        } catch (e) {}
         const academicStart = localStorage.getItem('ataturk_duty_academic_start_date');
         const rotateTeach = localStorage.getItem('ataturk_duty_rotate_teachers');
         const altAdmins = localStorage.getItem('ataturk_duty_alternate_admins');
@@ -1008,6 +1018,8 @@ function App() {
         const principalTitle = localStorage.getItem('ataturk_principal_title');
         const teacherStatuses = localStorage.getItem('ataturk_teacher_statuses');
         const coverAssignments = localStorage.getItem('ataturk_cover_assignments');
+        const lockedCoverKeys = localStorage.getItem('ataturk_cover_locked_keys');
+        const coverBatchesByDate = localStorage.getItem('ataturk_cover_batches');
         const userHolidays = localStorage.getItem('ataturk_duty_user_holidays');
         const printStart = localStorage.getItem('ataturk_duty_print_start');
         const printEnd = localStorage.getItem('ataturk_duty_print_end');
@@ -1037,6 +1049,8 @@ function App() {
             principal: { name: principalName, title: principalTitle },
             teacherStatuses: teacherStatuses ? JSON.parse(teacherStatuses) : undefined,
             coverAssignments: coverAssignments ? JSON.parse(coverAssignments) : undefined,
+            lockedCoverKeys: lockedCoverKeys ? JSON.parse(lockedCoverKeys) : undefined,
+            coverBatchesByDate: coverBatchesByDate ? JSON.parse(coverBatchesByDate) : undefined,
             printSettings: {
               printStartDate: printStart || undefined,
               printEndDate: printEnd || undefined,
@@ -1344,6 +1358,12 @@ function App() {
         }
         if (dd.coverAssignments) {
           localStorage.setItem('ataturk_cover_assignments', JSON.stringify(dd.coverAssignments));
+        }
+        if (dd.lockedCoverKeys) {
+          localStorage.setItem('ataturk_cover_locked_keys', JSON.stringify(dd.lockedCoverKeys));
+        }
+        if (dd.coverBatchesByDate) {
+          localStorage.setItem('ataturk_cover_batches', JSON.stringify(dd.coverBatchesByDate));
         }
         if (dd.userHolidays && Array.isArray(dd.userHolidays)) {
           localStorage.setItem('ataturk_duty_user_holidays', JSON.stringify(dd.userHolidays));

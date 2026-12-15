@@ -12,6 +12,7 @@ import DutySummaryTab from './DutySummaryTab';
 import DutyRangeTab from './DutyRangeTab';
 import { exportDutyRangeToExcel, exportWeeklyDutyToExcel } from '../utils/dutyExcelUtils';
 import { getAcademicWeekIndex, getShiftedTeachersForDay, getDefaultAcademicYearStart, getAdminForDutyDate, parseDateLocal, isOfficialHoliday, extractLessonClassAndSubject } from '../utils/dutyRotationUtils';
+import { CoverDistributionBatch, reconcileBatchesForDate, commitBatchesAndLocksForDate, hasAnyAssignedCoverForDate } from '../utils/dutyCoverBatchUtils';
 
 export default function DutyManager({ teachers = [], schedules = {}, classes = [], classSchedules = {}, schoolSettings }: any) {
   const [activeTab, setActiveTab] = useState('summary');
@@ -51,19 +52,36 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
   const [quickCoverTeacher, setQuickCoverTeacher] = useState('');
   const [quickCoverStatus, setQuickCoverStatus] = useState('raporlu');
   const [showShareModal, setShowShareModal] = useState(false);
+  const [shareBatchId, setShareBatchId] = useState<string>('AUTO');
   const [sharePreviewMode, setSharePreviewMode] = useState<'preview' | 'edit'>('preview');
   const [customShareText, setCustomShareText] = useState('');
   const [shareCopied, setShareCopied] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
 
+  const resolveShareBatchId = (requestedId: string, batches: CoverDistributionBatch[]): string => {
+    if (requestedId === 'AUTO') {
+      return batches.length > 1 ? batches[batches.length - 1].id : 'ALL';
+    }
+    if (requestedId !== 'ALL' && !batches.some(b => b.id === requestedId)) {
+      return batches.length > 1 ? batches[batches.length - 1].id : 'ALL';
+    }
+    return requestedId;
+  };
+
+  const openShareModal = (batchId?: string) => {
+    setShareBatchId(batchId || 'AUTO');
+    setShowShareModal(true);
+  };
+
   useEffect(() => {
     if (showShareModal) {
-      setCustomShareText(generateShareText());
+      const resolvedId = resolveShareBatchId(shareBatchId, effectiveBatchesForCoverDate);
+      setCustomShareText(generateShareText(resolvedId));
       setSharePreviewMode('preview');
       setShareCopied(false);
     }
-  }, [showShareModal]);
+  }, [showShareModal, shareBatchId]);
 
   useEffect(() => {
     if (activeTab === 'settings') {
@@ -108,7 +126,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         window.navigator.vibrate(50);
      }
      setShowQuickCoverModal(false);
-     setShowShareModal(true);
+     openShareModal();
   };
 
   const formatStatusLabel = (st?: string) => {
@@ -134,7 +152,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     });
   };
 
-  const generateShareText = () => {
+  const generateShareText = (batchId?: string) => {
     const dObj = coverDay;
     const dName = dObj ? dObj.name : '';
     const dateFormatted = getFormattedDate(selectedCoverDate);
@@ -154,10 +172,21 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         })
       : (adminSchedule[selectedCoverDayId] || '');
 
-    const absentTeachersList = teachers.filter(t => (teacherStatuses[`${selectedCoverDate}_${t}`] || 'aktif') !== 'aktif');
+    const allAbsentTeachers = teachers.filter(t => (teacherStatuses[`${selectedCoverDate}_${t}`] || 'aktif') !== 'aktif');
+    const batches = effectiveBatchesForCoverDate;
+    const targetBatch = batchId && batchId !== 'ALL'
+      ? batches.find(b => b.id === batchId)
+      : undefined;
+    const absentTeachersList = targetBatch ? targetBatch.teachers : allAbsentTeachers;
     const periodsCount = dObj ? (dObj.periods || 8) : 8;
 
-    let text = `📢 *GÜNLÜK NÖBET VE DERS GÖREVLENDİRME TEBLİĞİ*\n`;
+    const headline = targetBatch
+      ? (targetBatch.order > 1
+          ? `📢 *EK NÖBET VE DERS GÖREVLENDİRME TEBLİĞİ (${targetBatch.label})*`
+          : `📢 *GÜNLÜK NÖBET VE DERS GÖREVLENDİRME TEBLİĞİ (${targetBatch.label})*`)
+      : `📢 *GÜNLÜK NÖBET VE DERS GÖREVLENDİRME TEBLİĞİ*`;
+
+    let text = `${headline}\n`;
     text += `📅 *Tarih:* ${displayDate}\n`;
     if (resolvedAdmin) {
       text += `👑 *Nöbetçi İdareci:* ${resolvedAdmin}\n`;
@@ -184,7 +213,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       return '📌🟠';
     };
 
-    absentTeachersList.forEach(absent => {
+    const appendTeacherBlock = (absent: string) => {
       const rawStatus = teacherStatuses[`${selectedCoverDate}_${absent}`] || 'raporlu';
       const statusLabel = formatStatusLabel(rawStatus);
       const statusEmoji = getStatusBadgeEmoji(rawStatus);
@@ -209,7 +238,11 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             const covering = coverAssignments[key];
             if (covering) {
               totalCovered++;
-              bodyBlocks += `   🟢 *${pIdx + 1}. Ders* (${classLabel} · ${subjectLabel}) ➔ 👨‍🏫 *${covering}*\n`;
+              const samePeriodCount = Object.entries(coverAssignments).filter(
+                ([k, val]) => k.startsWith(`${selectedCoverDate}_`) && k.endsWith(`_${pIdx}`) && val === covering
+              ).length;
+              const multiNote = samePeriodCount > 1 ? ` _(Aynı derste ${samePeriodCount} sınıf)_` : '';
+              bodyBlocks += `   🟢 *${pIdx + 1}. Ders* (${classLabel} · ${subjectLabel}) ➔ 👨‍🏫 *${covering}*${multiNote}\n`;
             } else {
               totalUncovered++;
               bodyBlocks += `   🔴 *${pIdx + 1}. Ders* (${classLabel} · ${subjectLabel}) ➔ ⚠️ *ATANMADI*\n`;
@@ -225,7 +258,17 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         bodyBlocks += `   ℹ️ _Bugün dersi bulunmamaktadır._\n`;
       }
       bodyBlocks += `\n`;
-    });
+    };
+
+    if (!targetBatch && batches.length > 1) {
+      batches.forEach((b) => {
+        if (b.teachers.length === 0) return;
+        bodyBlocks += `${b.order > 1 ? '🆕' : '📌'} *${b.label}*${b.locked ? ' 🔒' : ''}\n`;
+        b.teachers.forEach(appendTeacherBlock);
+      });
+    } else {
+      absentTeachersList.forEach(appendTeacherBlock);
+    }
 
     text += `👥 *Gelmeyen:* ${absentTeachersList.length} Öğretmen`;
     if (totalCovered > 0) text += ` · 🟢 *Atanan:* ${totalCovered} Ders`;
@@ -611,10 +654,35 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     return cached ? JSON.parse(cached) : {};
   });
 
+  const [lockedCoverKeys, setLockedCoverKeys] = useState<Record<string, boolean>>(() => {
+    const cached = localStorage.getItem('ataturk_cover_locked_keys');
+    return cached ? JSON.parse(cached) : {};
+  });
+
+  const [coverBatchesByDate, setCoverBatchesByDate] = useState<Record<string, CoverDistributionBatch[]>>(() => {
+    const cached = localStorage.getItem('ataturk_cover_batches');
+    return cached ? JSON.parse(cached) : {};
+  });
+
   const [selectedCoverDate, setSelectedCoverDate] = useState<string>(() => {
     const d = new Date();
     return new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
   });
+
+  const absentTeachersForCoverDate = React.useMemo(() => {
+    if (!selectedCoverDate) return [];
+    return teachers.filter(t => (teacherStatuses[`${selectedCoverDate}_${t}`] || 'aktif') !== 'aktif');
+  }, [teachers, teacherStatuses, selectedCoverDate]);
+
+  const effectiveBatchesForCoverDate = React.useMemo(() => {
+    return reconcileBatchesForDate({
+      date: selectedCoverDate,
+      absentTeachers: absentTeachersForCoverDate,
+      existingBatches: coverBatchesByDate[selectedCoverDate],
+      coverAssignments,
+      lockedCoverKeys
+    });
+  }, [selectedCoverDate, absentTeachersForCoverDate, coverBatchesByDate, coverAssignments, lockedCoverKeys]);
 
   const getSelectedCoverDayId = () => {
     if (!selectedCoverDate) return -1;
@@ -792,6 +860,14 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
   }, [coverAssignments]);
 
   useEffect(() => {
+    localStorage.setItem('ataturk_cover_locked_keys', JSON.stringify(lockedCoverKeys));
+  }, [lockedCoverKeys]);
+
+  useEffect(() => {
+    localStorage.setItem('ataturk_cover_batches', JSON.stringify(coverBatchesByDate));
+  }, [coverBatchesByDate]);
+
+  useEffect(() => {
     localStorage.setItem('ataturk_duty_academic_start_date', academicYearStartDate);
   }, [academicYearStartDate]);
 
@@ -848,6 +924,12 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       if (dd.coverAssignments) {
         setCoverAssignments(dd.coverAssignments);
       }
+      if (dd.lockedCoverKeys) {
+        setLockedCoverKeys(dd.lockedCoverKeys);
+      }
+      if (dd.coverBatchesByDate) {
+        setCoverBatchesByDate(dd.coverBatchesByDate);
+      }
       if (dd.userHolidays && Array.isArray(dd.userHolidays)) {
         setUserHolidays(dd.userHolidays);
       }
@@ -901,8 +983,30 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       localStorage.setItem('ataturk_attention_rules', attentionRules);
       localStorage.setItem('ataturk_principal_name', principalName);
       localStorage.setItem('ataturk_principal_title', principalTitle);
+      // Lock currently assigned cover slots for the active cover date upon Save
+      let committedLockedKeys = lockedCoverKeys;
+      let committedBatchesByDate = coverBatchesByDate;
+      if (selectedCoverDate && hasAnyAssignedCoverForDate(selectedCoverDate, coverAssignments)) {
+        const { nextLockedKeys, nextBatches } = commitBatchesAndLocksForDate({
+          date: selectedCoverDate,
+          absentTeachers: absentTeachersForCoverDate,
+          existingBatches: coverBatchesByDate[selectedCoverDate],
+          coverAssignments,
+          lockedCoverKeys
+        });
+        committedLockedKeys = nextLockedKeys;
+        committedBatchesByDate = {
+          ...coverBatchesByDate,
+          [selectedCoverDate]: nextBatches
+        };
+        setLockedCoverKeys(committedLockedKeys);
+        setCoverBatchesByDate(committedBatchesByDate);
+      }
+
       localStorage.setItem('ataturk_teacher_statuses', JSON.stringify(teacherStatuses));
       localStorage.setItem('ataturk_cover_assignments', JSON.stringify(coverAssignments));
+      localStorage.setItem('ataturk_cover_locked_keys', JSON.stringify(committedLockedKeys));
+      localStorage.setItem('ataturk_cover_batches', JSON.stringify(committedBatchesByDate));
       localStorage.setItem('ataturk_duty_print_start', printStartDate);
       localStorage.setItem('ataturk_duty_print_end', printEndDate);
       localStorage.setItem('ataturk_duty_academic_start_date', academicYearStartDate);
@@ -945,6 +1049,8 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         },
         teacherStatuses,
         coverAssignments,
+        lockedCoverKeys: committedLockedKeys,
+        coverBatchesByDate: committedBatchesByDate,
         academicYearStartDate,
         rotateTeachers,
         alternateAdmins,
@@ -971,7 +1077,10 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       window.dispatchEvent(new CustomEvent('ataturk_duty_saved', { detail: dutyBackupObject }));
 
       setJustSaved(true);
-      setSuccessMessage('Tüm nöbet ayarları, çizelgeler ve idareci planlaması başarıyla kaydedildi; JSON yedeğine işlendi!');
+      const lockedSuffix = selectedCoverDate && hasAnyAssignedCoverForDate(selectedCoverDate, coverAssignments)
+        ? ' Mevcut nöbetçi atamaları kilitlendi.'
+        : '';
+      setSuccessMessage(`Tüm nöbet ayarları, çizelgeler ve idareci planlaması kaydedildi.${lockedSuffix}`);
       setTimeout(() => setJustSaved(false), 2500);
       setTimeout(() => setSuccessMessage(''), 4500);
     } catch (err) {
@@ -1472,7 +1581,71 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     }
   };
 
-  const handleAutoAssignCovers = (overrideStatuses?: Record<string, string>, targetTeacher?: string) => {
+  const commitCoversForDate = (targetDate?: string, specificBatchId?: string) => {
+    const dateKey = targetDate || selectedCoverDate;
+    if (!dateKey || !hasAnyAssignedCoverForDate(dateKey, coverAssignments)) return;
+
+    const absentForDate = teachers.filter(t => (teacherStatuses[`${dateKey}_${t}`] || 'aktif') !== 'aktif');
+    const currentBatches = reconcileBatchesForDate({
+      date: dateKey,
+      absentTeachers: absentForDate,
+      existingBatches: coverBatchesByDate[dateKey],
+      coverAssignments,
+      lockedCoverKeys
+    });
+
+    if (specificBatchId && specificBatchId !== 'ALL') {
+      const targetBatch = currentBatches.find(b => b.id === specificBatchId);
+      if (!targetBatch) return;
+      const teacherSet = new Set(targetBatch.teachers);
+      const nextLockedKeys = { ...lockedCoverKeys };
+      Object.entries(coverAssignments).forEach(([k, val]) => {
+        if (k.startsWith(`${dateKey}_`) && typeof val === 'string' && val.trim()) {
+          const rest = k.slice(`${dateKey}_`.length);
+          const lastUnderscore = rest.lastIndexOf('_');
+          const tName = lastUnderscore >= 0 ? rest.slice(0, lastUnderscore) : rest;
+          if (teacherSet.has(tName)) {
+            nextLockedKeys[k] = true;
+          }
+        }
+      });
+      const nowIso = new Date().toISOString();
+      const nextBatches = currentBatches.map(b =>
+        b.id === specificBatchId ? { ...b, locked: true, lockedAt: b.lockedAt || nowIso } : b
+      );
+      setLockedCoverKeys(nextLockedKeys);
+      setCoverBatchesByDate(prev => ({ ...prev, [dateKey]: nextBatches }));
+      return;
+    }
+
+    const { nextLockedKeys, nextBatches } = commitBatchesAndLocksForDate({
+      date: dateKey,
+      absentTeachers: absentForDate,
+      existingBatches: currentBatches,
+      coverAssignments,
+      lockedCoverKeys
+    });
+    setLockedCoverKeys(nextLockedKeys);
+    setCoverBatchesByDate(prev => ({ ...prev, [dateKey]: nextBatches }));
+  };
+
+  const toggleCoverSlotLock = (slotKey: string) => {
+    setLockedCoverKeys(prev => {
+      const next = { ...prev };
+      if (next[slotKey]) {
+        delete next[slotKey];
+      } else if (coverAssignments[slotKey]) {
+        next[slotKey] = true;
+      }
+      return next;
+    });
+  };
+
+  const handleAutoAssignCovers = (
+    overrideStatuses?: Record<string, string>,
+    targetTeacher?: string,
+    options?: { forceResetAll?: boolean }
+  ) => {
     if (!selectedCoverDate) {
       setErrorMessage("Lütfen geçerli bir tarih seçin.");
       setTimeout(() => setErrorMessage(''), 4000);
@@ -1502,6 +1675,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     }
 
     const statusesToUse = { ...(overrideStatuses || teacherStatuses) };
+    const forceResetAll = Boolean(options?.forceResetAll);
 
     // If a specific target teacher is requested, ensure they are marked absent (default to 'izinli' if still 'aktif')
     if (targetTeacher) {
@@ -1515,11 +1689,45 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       }
     }
 
+    const allAbsentTeachers = teachers.filter(t => (statusesToUse[`${selectedCoverDate}_${t}`] || 'aktif') !== 'aktif');
+
+    let workingLockedKeys = { ...lockedCoverKeys };
+    let workingCovers = { ...coverAssignments };
+    let nextBatches: CoverDistributionBatch[] = [];
+
+    if (forceResetAll) {
+      const prefix = `${selectedCoverDate}_`;
+      Object.keys(workingLockedKeys).forEach(k => {
+        if (k.startsWith(prefix)) delete workingLockedKeys[k];
+      });
+      Object.keys(workingCovers).forEach(k => {
+        if (k.startsWith(prefix)) delete workingCovers[k];
+      });
+      nextBatches = allAbsentTeachers.length > 0
+        ? [{
+            id: 'batch_1',
+            order: 1,
+            label: '1. Dağıtım',
+            locked: false,
+            teachers: allAbsentTeachers
+          }]
+        : [];
+      setLockedCoverKeys(workingLockedKeys);
+    } else {
+      nextBatches = reconcileBatchesForDate({
+        date: selectedCoverDate,
+        absentTeachers: allAbsentTeachers,
+        existingBatches: coverBatchesByDate[selectedCoverDate],
+        coverAssignments: workingCovers,
+        lockedCoverKeys: workingLockedKeys
+      });
+    }
+
     // Determine candidate absent teachers to process
     let teachersToProcess: string[] = [];
     if (targetTeacher) {
       teachersToProcess = [targetTeacher];
-    } else if (selectedTeacherForCover && selectedTeacherForCover !== 'ALL') {
+    } else if (!forceResetAll && selectedTeacherForCover && selectedTeacherForCover !== 'ALL') {
       teachersToProcess = [selectedTeacherForCover];
       const curStat = statusesToUse[`${selectedCoverDate}_${selectedTeacherForCover}`] || 'aktif';
       if (curStat === 'aktif') {
@@ -1529,8 +1737,34 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           [`${selectedCoverDate}_${selectedTeacherForCover}`]: 'izinli'
         }));
       }
+    } else if (forceResetAll) {
+      teachersToProcess = allAbsentTeachers;
     } else {
-      teachersToProcess = teachers.filter(t => (statusesToUse[`${selectedCoverDate}_${t}`] || 'aktif') !== 'aktif');
+      const unlockedBatches = nextBatches.filter(b => !b.locked);
+      if (unlockedBatches.length > 0) {
+        teachersToProcess = unlockedBatches.flatMap(b => b.teachers);
+      } else {
+        // All batches on this date are locked; check if there are any unassigned mandatory slots left
+        const hasAnyUnassigned = allAbsentTeachers.some(t => {
+          const sched = schedules[t]?.[schedDayIdx];
+          if (!sched) return false;
+          const maxP = Math.min(curCoverDay.periods || 8, 7);
+          for (let p = 0; p < maxP; p++) {
+            if (isActualLesson(sched[p]) && !workingCovers[`${selectedCoverDate}_${t}_${p}`]) {
+              return true;
+            }
+          }
+          return false;
+        });
+
+        if (allAbsentTeachers.length > 0 && !hasAnyUnassigned) {
+          setCoverBatchesByDate(prev => ({ ...prev, [selectedCoverDate]: nextBatches }));
+          setSuccessMessage("Bu günün mevcut nöbet dağıtımı kilitli ve tüm dersler atanmış durumda. Yeni devamsız eklendiğinde ayrı ek dağıtım oluşturulur; baştan dağıtmak için 'Sıfırla & Dağıt' butonunu kullanabilirsiniz.");
+          setTimeout(() => setSuccessMessage(''), 5000);
+          return;
+        }
+        teachersToProcess = allAbsentTeachers;
+      }
 
       // If no teacher is currently marked absent, check if searchQuery exactly matches a teacher
       if (teachersToProcess.length === 0) {
@@ -1541,6 +1775,13 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             teachersToProcess = [matched];
             statusesToUse[`${selectedCoverDate}_${matched}`] = 'izinli';
             setTeacherStatuses(prev => ({ ...prev, [`${selectedCoverDate}_${matched}`]: 'izinli' }));
+            nextBatches = reconcileBatchesForDate({
+              date: selectedCoverDate,
+              absentTeachers: [...allAbsentTeachers, matched],
+              existingBatches: coverBatchesByDate[selectedCoverDate],
+              coverAssignments: workingCovers,
+              lockedCoverKeys: workingLockedKeys
+            });
           }
         }
       }
@@ -1590,29 +1831,63 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       return;
     }
 
-    const newCovers = { ...coverAssignments };
+    const newCovers = { ...workingCovers };
+    // Gelmeyen personelin sadece ilk 7 dersi (pIdx 0..6) için otomatik dağıtım yapılır.
+    // 8 ve 9. dersler isteğe bağlı olduğu için nöbetçi öğretmene dağıtılmaz.
+    const maxPeriodsToDistribute = Math.min(curCoverDay.periods || 8, 7);
+    const teachersToProcessSet = new Set(teachersToProcess);
 
     // Initialize counts for fair distribution across duty teachers
     const coverCounts: Record<string, number> = {};
     dutyTeachersForDay.forEach(t => { coverCounts[t] = 0; });
     if (dutyAdminForDay) coverCounts[dutyAdminForDay] = 0;
 
-    // Pre-calculate counts from existing assignments for this day
+    // Pre-calculate counts from existing assignments that will NOT be overwritten
     Object.keys(newCovers).forEach(key => {
       if (key.startsWith(`${selectedCoverDate}_`)) {
-        const assigned = newCovers[key];
-        if (assigned && coverCounts[assigned] !== undefined) {
-          coverCounts[assigned]++;
+        const prefixLen = `${selectedCoverDate}_`.length;
+        const remainder = key.slice(prefixLen);
+        const lastSep = remainder.lastIndexOf('_');
+        const slotTeacher = lastSep >= 0 ? remainder.slice(0, lastSep) : '';
+        const slotPIdx = lastSep >= 0 ? parseInt(remainder.slice(lastSep + 1), 10) : -1;
+        const willReassign =
+          !forceResetAll &&
+          !workingLockedKeys[key] &&
+          teachersToProcessSet.has(slotTeacher) &&
+          slotPIdx >= 0 &&
+          slotPIdx < maxPeriodsToDistribute;
+
+        if (!willReassign) {
+          const assigned = newCovers[key];
+          if (assigned && coverCounts[assigned] !== undefined) {
+            coverCounts[assigned]++;
+          }
         }
       }
     });
 
+    const getConcurrentPeriodCount = (staffName: string, periodIdx: number, currentSlotKey: string): number => {
+      let count = 0;
+      Object.entries(newCovers).forEach(([k, val]) => {
+        if (k.startsWith(`${selectedCoverDate}_`) && k.endsWith(`_${periodIdx}`) && val === staffName && k !== currentSlotKey) {
+          count++;
+        }
+      });
+      return count;
+    };
+
+    const isAdminEligibleToday = Boolean(
+      dutyAdminForDay &&
+      resolvedAdmin &&
+      (statusesToUse[`${selectedCoverDate}_${resolvedAdmin}`] || 'aktif') === 'aktif'
+    );
+
     let assignedCount = 0;
+    let multiClassAssignedCount = 0;
+    let adminAssignedCount = 0;
     let totalLessonsCount = 0;
+    let skippedLockedCount = 0;
     let noDutyAvailableCount = 0;
-    // Gelmeyen personelin sadece ilk 7 dersi (pIdx 0..6) için otomatik dağıtım yapılır.
-    // 8 ve 9. dersler isteğe bağlı olduğu için nöbetçi öğretmene dağıtılmaz.
-    const maxPeriodsToDistribute = Math.min(curCoverDay.periods || 8, 7);
 
     teachersToProcess.forEach(teacher => {
       const teacherSched = schedules[teacher]?.[schedDayIdx];
@@ -1624,53 +1899,63 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           totalLessonsCount++;
           const key = `${selectedCoverDate}_${teacher}_${pIdx}`;
 
-          // Find free duty teachers for this period
-          const freeDutyTeachers = dutyTeachersForDay.filter(dt => {
-            // Cannot cover self
-            if (dt === teacher) return false;
+          // Protect already saved/shared locked cover slots from automatic overwrites
+          if (!forceResetAll && workingLockedKeys[key] && newCovers[key]) {
+            skippedLockedCount++;
+            continue;
+          }
 
-            // Duty teacher must be active today
+          // Eligible duty teachers: active today, not the absent teacher, and NO own lesson in period pIdx
+          const eligibleDutyTeachers = dutyTeachersForDay.filter(dt => {
+            if (dt === teacher) return false;
             const dtStatus = statusesToUse[`${selectedCoverDate}_${dt}`] || 'aktif';
             if (dtStatus !== 'aktif') return false;
-
-            // Duty teacher must NOT have a lesson in their own schedule in this period
             const ownLesson = schedules[dt]?.[schedDayIdx]?.[pIdx];
             if (ownLesson && isActualLesson(ownLesson)) return false;
-
-            // Duty teacher must NOT already be assigned to cover another class in this period
-            const isAlreadyCovering = Object.entries(newCovers).some(([k, val]) => {
-              return k.startsWith(`${selectedCoverDate}_`) && k.endsWith(`_${pIdx}`) && val === dt && k !== key;
-            });
-            if (isAlreadyCovering) return false;
-
             return true;
           });
 
-          if (freeDutyTeachers.length > 0) {
-            // Sort by:
-            // 1. Least covers today (fair distribution)
-            // 2. Least total weekly duties
-            freeDutyTeachers.sort((a, b) => {
+          // Tier 1: Duty teachers not covering any other class in this period
+          const strictFreeDutyTeachers = eligibleDutyTeachers.filter(
+            dt => getConcurrentPeriodCount(dt, pIdx, key) === 0
+          );
+
+          // Tier 2: Duty teachers with free own period, allowed to cover multiple classes in same period
+          const multiCoverDutyTeachers = eligibleDutyTeachers.filter(
+            dt => getConcurrentPeriodCount(dt, pIdx, key) > 0
+          );
+
+          if (strictFreeDutyTeachers.length > 0) {
+            strictFreeDutyTeachers.sort((a, b) => {
               const diffCovers = (coverCounts[a] || 0) - (coverCounts[b] || 0);
               if (diffCovers !== 0) return diffCovers;
               return getWeeklyDutyCount(a) - getWeeklyDutyCount(b);
             });
 
-            const selected = freeDutyTeachers[0];
+            const selected = strictFreeDutyTeachers[0];
             newCovers[key] = selected;
             coverCounts[selected] = (coverCounts[selected] || 0) + 1;
             assignedCount++;
-          } else if (dutyAdminForDay) {
-            const isAdminCovering = Object.entries(newCovers).some(([k, val]) => {
-              return k.startsWith(`${selectedCoverDate}_`) && k.endsWith(`_${pIdx}`) && val === dutyAdminForDay && k !== key;
+          } else if (multiCoverDutyTeachers.length > 0) {
+            multiCoverDutyTeachers.sort((a, b) => {
+              const diffConcurrent = getConcurrentPeriodCount(a, pIdx, key) - getConcurrentPeriodCount(b, pIdx, key);
+              if (diffConcurrent !== 0) return diffConcurrent;
+              const diffCovers = (coverCounts[a] || 0) - (coverCounts[b] || 0);
+              if (diffCovers !== 0) return diffCovers;
+              return getWeeklyDutyCount(a) - getWeeklyDutyCount(b);
             });
-            if (!isAdminCovering) {
-              newCovers[key] = dutyAdminForDay;
-              coverCounts[dutyAdminForDay] = (coverCounts[dutyAdminForDay] || 0) + 1;
-              assignedCount++;
-            } else {
-              noDutyAvailableCount++;
-            }
+
+            const selected = multiCoverDutyTeachers[0];
+            newCovers[key] = selected;
+            coverCounts[selected] = (coverCounts[selected] || 0) + 1;
+            assignedCount++;
+            multiClassAssignedCount++;
+          } else if (dutyAdminForDay && isAdminEligibleToday && resolvedAdmin !== teacher) {
+            // Tier 3: Only when NO duty teacher has a free period in pIdx, assign Nöbetçi İdareci
+            newCovers[key] = dutyAdminForDay;
+            coverCounts[dutyAdminForDay] = (coverCounts[dutyAdminForDay] || 0) + 1;
+            assignedCount++;
+            adminAssignedCount++;
           } else {
             noDutyAvailableCount++;
           }
@@ -1679,25 +1964,49 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     });
 
     setCoverAssignments(newCovers);
+    setCoverBatchesByDate(prev => ({
+      ...prev,
+      [selectedCoverDate]: nextBatches
+    }));
+
+    const hasLockedBatches = nextBatches.some(b => b.locked);
+    const activeBatch = nextBatches.find(b => !b.locked);
+
+    const extraNotes: string[] = [];
+    if (multiClassAssignedCount > 0) {
+      extraNotes.push(`${multiClassAssignedCount} derste aynı saatte çoklu sınıf vekaleti`);
+    }
+    if (adminAssignedCount > 0) {
+      extraNotes.push(`${adminAssignedCount} derste boşta nöbetçi kalmadığı için Nöbetçi İdareci görevi`);
+    }
+    const extraSuffix = extraNotes.length > 0 ? ` (${extraNotes.join(', ')})` : '';
 
     if (totalLessonsCount === 0) {
       setErrorMessage(`${teachersToProcess.length === 1 ? teachersToProcess[0] : 'Seçilen personellerin'} bugün (${curCoverDay.name}) ilk 7 saatte yerleşmiş dersi bulunmuyor (8 ve 9. saatler isteğe bağlıdır).`);
       setTimeout(() => setErrorMessage(''), 4000);
     } else if (assignedCount > 0) {
-      if (noDutyAvailableCount > 0) {
-        setSuccessMessage(`${assignedCount} derse uygun boş nöbetçi öğretmen atandı (${noDutyAvailableCount} derste tüm nöbetçilerin dersi dolu olduğu için atanamadı). Not: 8 ve 9. dersler isteğe bağlı olduğundan dağıtıma dahil edilmedi.`);
+      if (forceResetAll) {
+        setSuccessMessage(`Tüm günün kilitleri sıfırlandı ve ${assignedCount} boş ders yeniden dağıtıldı${extraSuffix}.`);
+      } else if (hasLockedBatches && activeBatch && activeBatch.order > 1) {
+        setSuccessMessage(`Önceki dağıtımlar korundu; ${activeBatch.label} için ${assignedCount} derse vekalet atandı${extraSuffix}.`);
+      } else if (noDutyAvailableCount > 0) {
+        setSuccessMessage(`${assignedCount} derse vekalet atandı${extraSuffix} (${noDutyAvailableCount} derste uygun nöbetçi/idareci bulunamadı).`);
       } else {
         const msgPrefix = teachersToProcess.length === 1 ? `${teachersToProcess[0]} için ` : '';
-        setSuccessMessage(`${msgPrefix}${assignedCount} boş derse (ilk 7 saat) o saatte dersi olmayan nöbetçi öğretmenler dengeli olarak yerleştirildi! (8 ve 9. dersler isteğe bağlıdır)`);
+        setSuccessMessage(`${msgPrefix}${assignedCount} boş derse (ilk 7 saat) dengeli vekalet dağıtımı yapıldı${extraSuffix}.`);
       }
+      setTimeout(() => setSuccessMessage(''), 5000);
+    } else if (skippedLockedCount > 0 && noDutyAvailableCount === 0) {
+      setSuccessMessage("Kilitli atamalar korundu. Değiştirmek istediğiniz dersin kilidini açabilir veya 'Tümünü Sıfırla ve Yeniden Dağıt' butonunu kullanabilirsiniz.");
       setTimeout(() => setSuccessMessage(''), 4500);
     } else {
-      setErrorMessage(`Dersi boş olan nöbetçi öğretmen bulunamadı! Nöbetçi öğretmenlerin ilk 7 ders saatinde kendi dersleri bulunmaktadır.`);
+      setErrorMessage(`Dersi boş olan nöbetçi öğretmen veya aktif nöbetçi idareci bulunamadı!`);
       setTimeout(() => setErrorMessage(''), 5000);
     }
   };
 
   const handlePrintCoverReport = () => {
+    commitCoversForDate(selectedCoverDate);
     const list = [];
     Object.keys(coverAssignments).forEach(key => {
       if (key.startsWith(`${selectedCoverDate}_`)) {
@@ -3461,6 +3770,12 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             setTeacherStatuses={setTeacherStatuses}
             coverAssignments={coverAssignments}
             setCoverAssignments={setCoverAssignments}
+            lockedCoverKeys={lockedCoverKeys}
+            setLockedCoverKeys={setLockedCoverKeys}
+            toggleCoverSlotLock={toggleCoverSlotLock}
+            coverBatchesForDay={effectiveBatchesForCoverDate}
+            setCoverBatchesByDate={setCoverBatchesByDate}
+            commitCoversForDate={commitCoversForDate}
             selectedCoverDate={selectedCoverDate}
             setSelectedCoverDate={setSelectedCoverDate}
             selectedCoverDayId={selectedCoverDayId}
@@ -3481,6 +3796,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             getWeeklyDutyCount={getWeeklyDutyCount}
             setShowQuickCoverModal={setShowQuickCoverModal}
             setShowShareModal={setShowShareModal}
+            openShareModal={openShareModal}
             setIsSettingsModalOpen={setIsSettingsModalOpen}
             setSelectingCell={setSelectingCell}
             setActiveTab={setActiveTab}
@@ -4085,8 +4401,14 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
       {/* Share Announcement Modal */}
       {showShareModal && (() => {
-        const activeShareText = customShareText || generateShareText();
-        const absentCount = teachers.filter(t => (teacherStatuses[`${selectedCoverDate}_${t}`] || 'aktif') !== 'aktif').length;
+        const resolvedBatchScope = resolveShareBatchId(shareBatchId, effectiveBatchesForCoverDate);
+        const activeShareText = customShareText || generateShareText(resolvedBatchScope);
+        const targetBatchObj = resolvedBatchScope !== 'ALL'
+          ? effectiveBatchesForCoverDate.find(b => b.id === resolvedBatchScope)
+          : undefined;
+        const absentCount = targetBatchObj
+          ? targetBatchObj.teachers.length
+          : absentTeachersForCoverDate.length;
         const shareLines = activeShareText.split('\n');
 
         return (
@@ -4104,7 +4426,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                       <span className="truncate">Tebliğ / Duyuru Paylaş</span>
                     </h3>
                     <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 pl-10 truncate tabular-nums">
-                      {getFormattedDate(selectedCoverDate)} · {absentCount > 0 ? `${absentCount} Gelmeyen` : 'Tam Kadro'}
+                      {getFormattedDate(selectedCoverDate)} · {targetBatchObj ? `${targetBatchObj.label} · ` : ''}{absentCount > 0 ? `${absentCount} Gelmeyen` : 'Tam Kadro'}
                     </p>
                   </div>
                   <button
@@ -4117,6 +4439,37 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                </div>
 
                <div className="p-3.5 sm:p-5 flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-3 touch-manipulation">
+                  {effectiveBatchesForCoverDate.length > 1 && (
+                    <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80 overflow-x-auto shrink-0">
+                      {[...effectiveBatchesForCoverDate].reverse().map(batch => (
+                        <button
+                          key={batch.id}
+                          type="button"
+                          onClick={() => setShareBatchId(batch.id)}
+                          className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all touch-manipulation ${
+                            resolvedBatchScope === batch.id
+                              ? 'bg-white text-emerald-700 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {batch.locked ? <Lock className="w-3 h-3 text-emerald-600 shrink-0" /> : <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />}
+                          <span>{batch.label} ({batch.teachers.length})</span>
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setShareBatchId('ALL')}
+                        className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all touch-manipulation ${
+                          resolvedBatchScope === 'ALL'
+                            ? 'bg-white text-indigo-700 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Tüm Gün ({absentTeachersForCoverDate.length})
+                      </button>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between gap-2 shrink-0">
                     <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/80">
                       <button
@@ -4145,7 +4498,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                     {sharePreviewMode === 'edit' && (
                       <button
                         type="button"
-                        onClick={() => setCustomShareText(generateShareText())}
+                        onClick={() => setCustomShareText(generateShareText(resolvedBatchScope))}
                         className="text-[11px] font-bold text-slate-500 hover:text-indigo-600 px-2 py-1.5 rounded-lg hover:bg-slate-100 whitespace-nowrap transition-colors touch-manipulation"
                       >
                         Sıfırla
@@ -4218,13 +4571,14 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                   <button
                     onClick={() => {
                        navigator.clipboard.writeText(activeShareText);
+                       commitCoversForDate(selectedCoverDate, resolvedBatchScope);
                        if (window.navigator && window.navigator.vibrate) {
                           window.navigator.vibrate(30);
                        }
                        setShareCopied(true);
-                       setSuccessMessage("Metin panoya kopyalandı!");
+                       setSuccessMessage("Metin panoya kopyalandı ve mevcut atamalar kilitlendi!");
                        setTimeout(() => setShareCopied(false), 2000);
-                       setTimeout(() => setSuccessMessage(''), 3000);
+                       setTimeout(() => setSuccessMessage(''), 3500);
                     }}
                     className={`col-span-1 order-3 sm:order-2 sm:w-auto px-4 py-2.5 rounded-xl font-bold transition-all shadow-xs flex items-center justify-center gap-2 min-h-[44px] whitespace-nowrap active:scale-95 touch-manipulation ${
                       shareCopied
@@ -4239,6 +4593,11 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                     href={`https://wa.me/?text=${encodeURIComponent(activeShareText)}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      commitCoversForDate(selectedCoverDate, resolvedBatchScope);
+                      setSuccessMessage("WhatsApp paylaşımı başlatıldı; mevcut nöbet atamaları kilitlendi.");
+                      setTimeout(() => setSuccessMessage(''), 3500);
+                    }}
                     className="col-span-2 order-first sm:order-3 sm:w-auto bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white px-5 py-3 sm:py-2.5 rounded-xl font-black transition-all shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 min-h-[48px] sm:min-h-[44px] whitespace-nowrap active:scale-[0.98] touch-manipulation"
                   >
                      <MessageCircle className="w-5 h-5 shrink-0" />

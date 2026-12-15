@@ -7,9 +7,10 @@ import {
   Share2, ChevronDown, ChevronUp, Copy, Sparkles, Send,
   Clock, ArrowRight, UserX, CheckCheck, Info,
   LayoutGrid, Table2, SlidersHorizontal, Eye, ArrowRightLeft, Book,
-  GraduationCap, BookOpen
+  GraduationCap, BookOpen, Lock, Unlock, RotateCcw
 } from 'lucide-react';
 import { getAcademicWeekIndex, getShiftedTeachersForDay, getAdminForDutyDate, extractLessonClassAndSubject } from '../utils/dutyRotationUtils';
+import { CoverDistributionBatch } from '../utils/dutyCoverBatchUtils';
 
 interface DutySummaryTabProps {
   teachers: string[];
@@ -27,6 +28,12 @@ interface DutySummaryTabProps {
   setTeacherStatuses: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   coverAssignments: Record<string, string>;
   setCoverAssignments: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  lockedCoverKeys?: Record<string, boolean>;
+  setLockedCoverKeys?: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  toggleCoverSlotLock?: (slotKey: string) => void;
+  coverBatchesForDay?: CoverDistributionBatch[];
+  setCoverBatchesByDate?: React.Dispatch<React.SetStateAction<Record<string, CoverDistributionBatch[]>>>;
+  commitCoversForDate?: (targetDate?: string, specificBatchId?: string) => void;
   selectedCoverDate: string;
   setSelectedCoverDate: (d: string) => void;
   selectedCoverDayId: number | string;
@@ -49,14 +56,15 @@ interface DutySummaryTabProps {
   getFormattedDate: (d: string) => string;
   shiftCoverDate: (days: number) => void;
   setTodayCoverDate: () => void;
-  handleAutoAssignCovers: (statuses?: Record<string, string>, onlyForTeacher?: string) => void;
+  handleAutoAssignCovers: (statuses?: Record<string, string>, onlyForTeacher?: string, options?: { forceResetAll?: boolean }) => void;
   handlePrintCoverReport: () => void;
-  generateShareText: () => string;
+  generateShareText: (batchId?: string) => string;
   isActualLesson: (l: any) => boolean;
   getLessonCount: (teacher: string, dIdx: number) => number;
   getWeeklyDutyCount: (teacher: string) => number;
   setShowQuickCoverModal: (v: boolean) => void;
   setShowShareModal: (v: boolean) => void;
+  openShareModal?: (batchId?: string) => void;
   setIsSettingsModalOpen: (v: boolean) => void;
   setSelectingCell: (cell: { loc: string; dayId: number; dIdx: number } | null) => void;
   setActiveTab: (tab: string) => void;
@@ -87,6 +95,12 @@ export default function DutySummaryTab({
   setTeacherStatuses,
   coverAssignments,
   setCoverAssignments,
+  lockedCoverKeys = {},
+  setLockedCoverKeys = () => {},
+  toggleCoverSlotLock = () => {},
+  coverBatchesForDay = [],
+  setCoverBatchesByDate = () => {},
+  commitCoversForDate = () => {},
   selectedCoverDate,
   setSelectedCoverDate,
   coverDay,
@@ -104,6 +118,8 @@ export default function DutySummaryTab({
   isActualLesson = () => true,
   getLessonCount = () => 0,
   getWeeklyDutyCount = () => 0,
+  setShowShareModal = () => {},
+  openShareModal,
   setIsSettingsModalOpen = () => {},
   setSelectingCell = () => {},
   setActiveTab = () => {},
@@ -117,6 +133,9 @@ export default function DutySummaryTab({
 }: DutySummaryTabProps) {
   // Main Sub-views: 'vacant' (Boş Dersler & Vekalet), 'duties' (Bugünkü Nöbetçiler), 'attendance' (İzin & Raporlar)
   const [activeSubView, setActiveSubView] = useState<'vacant' | 'duties' | 'attendance'>('vacant');
+  const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
+  const [summaryShareScope, setSummaryShareScope] = useState<string>('AUTO');
+  const [collapsedAbsentTeachers, setCollapsedAbsentTeachers] = useState<Record<string, boolean>>({});
   
   // Modals & Popups (Multi-Teacher Selection)
   const [showAddAbsentModal, setShowAddAbsentModal] = useState(false);
@@ -236,14 +255,6 @@ export default function DutySummaryTab({
     return dutyLocations.flatMap(loc => getAssignedTeachersForLoc(loc));
   }, [dutyLocations, getAssignedTeachersForLoc]);
 
-  // Available duty staff for today (including duty admin)
-  const dutyStaffForDay = useMemo(() => {
-    return Array.from(new Set([
-      ...(dutyAdminForDay ? [dutyAdminForDay + ' (İdareci)'] : []),
-      ...assignedTeachers
-    ]));
-  }, [dutyAdminForDay, assignedTeachers]);
-
   // Absent teachers for the selected date
   const absentTeachersList = useMemo(() => {
     return teachers.filter(t => (teacherStatuses[`${selectedCoverDate}_${t}`] || 'aktif') !== 'aktif');
@@ -287,18 +298,124 @@ export default function DutySummaryTab({
     };
   };
 
-  // Helper to get free duty staff for a given period
-  const getFreeDutyStaffForPeriod = (pIdx: number, excludeTeacher?: string) => {
-    return dutyStaffForDay.filter(dt => {
-      if (excludeTeacher && dt === excludeTeacher) return false;
-      if (dt.includes('(İdareci)')) return true;
+  // Map of `${pIdx}_${coveringStaff}` -> concurrent cover assignments in the same period
+  const samePeriodCoversMap = useMemo(() => {
+    const map: Record<string, Array<{ key: string; absentTeacher: string; classes: string; subject: string }>> = {};
+    vacantLessonsForDay.forEach(slot => {
+      if (slot.covering) {
+        const mapKey = `${slot.pIdx}_${slot.covering}`;
+        if (!map[mapKey]) map[mapKey] = [];
+        map[mapKey].push({
+          key: slot.key,
+          absentTeacher: slot.teacher,
+          classes: slot.classes,
+          subject: slot.subject
+        });
+      }
+    });
+    return map;
+  }, [vacantLessonsForDay]);
+
+  // Helper to get ordered duty staff options for a period:
+  // 1. Completely free duty teachers (no own lesson, no other cover in pIdx)
+  // 2. Duty teachers with free own period already covering 1+ class in pIdx (multi-class allowed)
+  // 3. Duty Admin fallback (prioritized first ONLY when no duty teacher has a free period in pIdx)
+  const getStaffOptionsForPeriod = useCallback((
+    pIdx: number,
+    excludeTeacher: string,
+    currentSlotKey: string,
+    currentCovering: string
+  ) => {
+    const uniqueDutyTeachers: string[] = Array.from(new Set<string>(assignedTeachers));
+    const eligibleDutyTeachers = uniqueDutyTeachers.filter(dt => {
+      if (dt === excludeTeacher) return false;
       const dtStatus = teacherStatuses[`${selectedCoverDate}_${dt}`] || 'aktif';
       if (dtStatus !== 'aktif') return false;
       const ownLesson = selectedCoverDIdx >= 0 && schedules[dt]?.[selectedCoverDIdx]?.[pIdx];
       if (ownLesson && isActualLesson(ownLesson)) return false;
       return true;
     });
-  };
+
+    const getOtherSlotsInPeriod = (staffName: string) =>
+      (samePeriodCoversMap[`${pIdx}_${staffName}`] || []).filter(item => item.key !== currentSlotKey);
+
+    const getTodayTotalCount = (staffName: string) =>
+      vacantLessonsForDay.filter(v => v.covering === staffName && v.key !== currentSlotKey).length;
+
+    const strictFree = eligibleDutyTeachers
+      .filter(dt => getOtherSlotsInPeriod(dt).length === 0)
+      .sort((a, b) => getTodayTotalCount(a) - getTodayTotalCount(b))
+      .map(dt => {
+        const todayCount = getTodayTotalCount(dt);
+        return {
+          value: dt,
+          label: todayCount > 0 ? `${dt} (${todayCount} vekalet · bu ders boş)` : `${dt} (Boş)`,
+          tier: 'free' as const
+        };
+      });
+
+    const multiCover = eligibleDutyTeachers
+      .filter(dt => getOtherSlotsInPeriod(dt).length > 0)
+      .sort((a, b) => {
+        const diffConc = getOtherSlotsInPeriod(a).length - getOtherSlotsInPeriod(b).length;
+        if (diffConc !== 0) return diffConc;
+        return getTodayTotalCount(a) - getTodayTotalCount(b);
+      })
+      .map(dt => {
+        const others = getOtherSlotsInPeriod(dt);
+        const classNames = others.map(o => o.classes || o.absentTeacher).join(', ');
+        return {
+          value: dt,
+          label: `${dt} (${classNames} ile aynı ders · Çoklu vekalet)`,
+          tier: 'multi' as const
+        };
+      });
+
+    const adminName = dutyAdminForDay ? `${dutyAdminForDay} (İdareci)` : '';
+    const isAdminActive = Boolean(
+      dutyAdminForDay &&
+      dutyAdminForDay !== excludeTeacher &&
+      (teacherStatuses[`${selectedCoverDate}_${dutyAdminForDay}`] || 'aktif') === 'aktif'
+    );
+
+    const hasFreeDutyTeacher = eligibleDutyTeachers.length > 0;
+    const adminOption = adminName && isAdminActive
+      ? [{
+          value: adminName,
+          label: hasFreeDutyTeacher
+            ? `${adminName} (Yedek — Nöbetçi öğretmen varsa öncelik öğretmende)`
+            : `${adminName} (Önerilen — Boşta nöbetçi öğretmen yok)`,
+          tier: 'admin' as const
+        }]
+      : [];
+
+    const ordered = hasFreeDutyTeacher
+      ? [...strictFree, ...multiCover, ...adminOption]
+      : [...adminOption, ...strictFree, ...multiCover];
+
+    if (currentCovering && !ordered.some(opt => opt.value === currentCovering)) {
+      ordered.unshift({
+        value: currentCovering,
+        label: currentCovering,
+        tier: 'admin' as const
+      });
+    }
+
+    return {
+      options: ordered,
+      hasFreeDutyTeacher
+    };
+  }, [
+    assignedTeachers,
+    teacherStatuses,
+    selectedCoverDate,
+    selectedCoverDIdx,
+    schedules,
+    isActualLesson,
+    samePeriodCoversMap,
+    vacantLessonsForDay,
+    dutyAdminForDay
+  ]);
 
   // Group vacant lessons by absent teacher
   const absentTeachersWithLessons = useMemo(() => {
@@ -445,6 +562,9 @@ export default function DutySummaryTab({
   // Actions for Multi-Teacher Modal
   const handleAddAbsentSubmit = (autoAssign: boolean = false) => {
     const nextStatuses = { ...teacherStatuses };
+    const nextCovers = { ...coverAssignments };
+    const nextLocks = { ...lockedCoverKeys };
+    const removedTeachers: string[] = [];
     let selectedCount = 0;
     let totalVacantLessons = 0;
 
@@ -464,15 +584,31 @@ export default function DutySummaryTab({
         totalVacantLessons += tLessons;
       } else {
         delete nextStatuses[key];
-        Object.keys(coverAssignments).forEach(k => {
-          if (k.startsWith(`${selectedCoverDate}_${t}_`)) {
-            delete coverAssignments[k];
-          }
+        removedTeachers.push(t);
+        const slotPrefix = `${selectedCoverDate}_${t}_`;
+        Object.keys(nextCovers).forEach(k => {
+          if (k.startsWith(slotPrefix)) delete nextCovers[k];
+        });
+        Object.keys(nextLocks).forEach(k => {
+          if (k.startsWith(slotPrefix)) delete nextLocks[k];
         });
       }
     });
 
     setTeacherStatuses(nextStatuses);
+    if (removedTeachers.length > 0) {
+      setCoverAssignments(nextCovers);
+      setLockedCoverKeys(nextLocks);
+      const removedSet = new Set(removedTeachers);
+      setCoverBatchesByDate(prev => {
+        const list = prev[selectedCoverDate];
+        if (!list) return prev;
+        const cleaned = list
+          .map(b => ({ ...b, teachers: b.teachers.filter(t => !removedSet.has(t)) }))
+          .filter(b => b.teachers.length > 0);
+        return { ...prev, [selectedCoverDate]: cleaned };
+      });
+    }
     setShowAddAbsentModal(false);
 
     if (window.navigator && window.navigator.vibrate) {
@@ -481,11 +617,10 @@ export default function DutySummaryTab({
 
     if (autoAssign && selectedCount > 0) {
       handleAutoAssignCovers(nextStatuses);
-      setSuccessMessage(`${selectedCount} öğretmen (${totalVacantLessons} boş ders - ilk 7 saat) kaydedildi ve nöbetçilere otomatik dağıtıldı! (8 ve 9. dersler isteğe bağlıdır)`);
     } else {
       setSuccessMessage(`${selectedCount} öğretmen devamsız/izinli olarak güncellendi.`);
+      setTimeout(() => setSuccessMessage(''), 4000);
     }
-    setTimeout(() => setSuccessMessage(''), 4000);
   };
 
   const handleToggleTeacherSelect = (teacher: string) => {
@@ -611,12 +746,31 @@ export default function DutySummaryTab({
     };
   }, [selectedAbsentTeachers, selectedCoverDIdx, schedules, isActualLesson]);
 
+  const clearTeacherLocksAndBatch = (teacher: string) => {
+    const slotPrefix = `${selectedCoverDate}_${teacher}_`;
+    setLockedCoverKeys(prev => {
+      const next = { ...prev };
+      Object.keys(next).forEach(k => {
+        if (k.startsWith(slotPrefix)) delete next[k];
+      });
+      return next;
+    });
+    setCoverBatchesByDate(prev => {
+      const list = prev[selectedCoverDate];
+      if (!list) return prev;
+      const cleaned = list
+        .map(b => ({ ...b, teachers: b.teachers.filter(t => t !== teacher) }))
+        .filter(b => b.teachers.length > 0);
+      return { ...prev, [selectedCoverDate]: cleaned };
+    });
+  };
+
   const handleRemoveAbsentTeacher = (teacher: string) => {
     const nextStatuses = { ...teacherStatuses };
     delete nextStatuses[`${selectedCoverDate}_${teacher}`];
     setTeacherStatuses(nextStatuses);
 
-    // Remove cover assignments for this teacher
+    // Remove cover assignments & locks for this teacher
     const nextCovers = { ...coverAssignments };
     Object.keys(nextCovers).forEach(k => {
       if (k.startsWith(`${selectedCoverDate}_${teacher}_`)) {
@@ -624,6 +778,7 @@ export default function DutySummaryTab({
       }
     });
     setCoverAssignments(nextCovers);
+    clearTeacherLocksAndBatch(teacher);
 
     setSuccessMessage(`${teacher} okulda (aktif) olarak güncellendi.`);
     setTimeout(() => setSuccessMessage(''), 3000);
@@ -633,7 +788,7 @@ export default function DutySummaryTab({
     const nextStatuses = { ...teacherStatuses };
     if (status === 'aktif') {
       delete nextStatuses[`${selectedCoverDate}_${teacher}`];
-      // remove covers
+      // remove covers & locks
       const nextCovers = { ...coverAssignments };
       Object.keys(nextCovers).forEach(k => {
         if (k.startsWith(`${selectedCoverDate}_${teacher}_`)) {
@@ -641,6 +796,7 @@ export default function DutySummaryTab({
         }
       });
       setCoverAssignments(nextCovers);
+      clearTeacherLocksAndBatch(teacher);
       setSuccessMessage(`${teacher} okulda (aktif) yapıldı.`);
     } else {
       nextStatuses[`${selectedCoverDate}_${teacher}`] = status;
@@ -849,315 +1005,551 @@ export default function DutySummaryTab({
                 </div>
               ) : (
                 <div className="flex flex-col gap-3 touch-manipulation">
-                  {/* Compact Header Bar for Quick Add & Auto Assign */}
-                  <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs touch-manipulation">
-                    <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap touch-manipulation">
-                      <span className="text-[11px] sm:text-xs font-black text-slate-800 flex flex-wrap items-center gap-1.5 touch-manipulation">
-                        <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-black">
-                          {absentTeachersList.length} Gelmeyen
-                        </span>
-                        <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-medium">
-                          {totalVacantCount} Boş Ders
-                        </span>
-                        {unassignedVacantCount > 0 && (
-                          <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold">
-                            {unassignedVacantCount} Bekliyor
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 w-full sm:w-auto touch-manipulation">
-                      <button
-                        onClick={handleOpenAddAbsentModal}
-                        className="flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-[11px] sm:text-xs font-bold px-2.5 py-2 sm:px-3 sm:py-2 rounded-xl flex items-center justify-center gap-1 min-h-[40px] sm:min-h-[42px] touch-manipulation active:scale-95 transition-all shadow-2xs"
-                      >
-                        <Plus className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">+ Personel Ekle</span>
-                      </button>
-                      <button
-                        onClick={() => handleAutoAssignCovers()}
-                        disabled={absentTeachersList.length === 0}
-                        className="flex-1 sm:flex-none bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-[11px] sm:text-xs font-bold px-2.5 py-2 sm:px-3 sm:py-2 rounded-xl flex items-center justify-center gap-1 min-h-[40px] sm:min-h-[42px] touch-manipulation active:scale-95 transition-all shadow-2xs disabled:opacity-50"
-                      >
-                        <Wand2 className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">⚡ Dağıt</span>
-                      </button>
-                    </div>
-                  </div>
-                  {absentTeachersWithLessons.map(({ teacher, status, lessons, totalLessons, mandatoryCount, optionalCount, coveredMandatory, coveredLessons }) => {
-                    const isAllCovered = mandatoryCount > 0 ? coveredMandatory === mandatoryCount : (totalLessons > 0 && coveredLessons === totalLessons);
+                  {/* Compact Header Bar for Quick Add, Incremental Auto Assign & Reset */}
+                  {(() => {
+                    const lockedSlotsCount = vacantLessonsForDay.filter(l => l.covering && lockedCoverKeys[l.key]).length;
+                    const hasLockedBatch = coverBatchesForDay.some(b => b.locked);
+                    const hasUnlockedBatch = coverBatchesForDay.some(b => !b.locked);
+                    const canReset = absentTeachersList.length > 0 && (assignedVacantCount > 0 || lockedSlotsCount > 0 || hasLockedBatch);
 
                     return (
-                      <div 
-                        key={teacher}
-                        className={`bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col border-l-4 ${
-                          status === 'raporlu' ? 'border-l-rose-500' :
-                          status === 'izinli' ? 'border-l-amber-500' :
-                          status === 'görevli' ? 'border-l-blue-500' : 'border-l-slate-400'
-                        }`}
-                      >
-                        {/* Teacher Header Bar */}
-                        <div className="p-2.5 sm:p-4 bg-slate-50/50 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 touch-manipulation">
-                          <div className="flex items-center gap-2.5 touch-manipulation">
-                            <div className="p-2 bg-white rounded-xl shadow-2xs border border-slate-100 shrink-0">
-                              <UserX className={`w-4 h-4 sm:w-5 sm:h-5 ${
-                                status === 'raporlu' ? 'text-rose-500' :
-                                status === 'izinli' ? 'text-amber-500' :
-                                status === 'görevli' ? 'text-blue-500' : 'text-slate-500'
-                              }`} />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap mb-0.5 touch-manipulation">
-                                <span className="font-black text-slate-800 text-xs sm:text-base break-words" title={teacher}>{teacher}</span>
-                                <span className={`text-[9px] sm:text-[10px] font-black uppercase px-1.5 py-0.2 rounded-md ${
-                                  status === 'raporlu' ? 'bg-rose-50 text-rose-600' :
-                                  status === 'izinli' ? 'bg-amber-50 text-amber-600' :
-                                  status === 'görevli' ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-600'
-                                }`}>
-                                  {status}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-slate-500 font-medium flex-wrap touch-manipulation">
-                                <span className="flex items-center gap-0.5 touch-manipulation">
-                                  <Clock className="w-3 h-3 text-slate-400" /> İlk 7 Saat: {mandatoryCount} Ders
-                                  {optionalCount > 0 && (
-                                    <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200/60 px-1.5 py-0.2 rounded font-semibold ml-1">
-                                      +{optionalCount} İsteğe Bağlı
-                                    </span>
-                                  )}
-                                </span>
-                                <span>•</span>
-                                <span className="flex items-center gap-0.5 touch-manipulation">
-                                  <CheckCircle2 className={`w-3 h-3 ${mandatoryCount > 0 && coveredMandatory === mandatoryCount ? 'text-emerald-500' : 'text-slate-400'}`} /> {coveredMandatory} / {mandatoryCount} Zorunlu Atandı
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Top Controls for Teacher (Mobile & Desktop Responsive) */}
-                          <div className="flex items-center gap-1.5 w-full sm:w-auto justify-end shrink-0 touch-manipulation pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                            <button
-                              onClick={() => handleAutoAssignCovers(undefined, teacher)}
-                              className="flex-1 sm:flex-initial bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-800 border border-amber-200/90 font-bold text-[10px] sm:text-xs px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] active:scale-95 transition-all shadow-2xs touch-manipulation"
-                              title="Bu öğretmenin boş derslerine nöbetçi dağıt"
-                            >
-                              <Wand2 className="w-3.5 h-3.5 shrink-0 text-amber-600" />
-                              <span className="truncate">Otomatik Dağıt</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleRemoveAbsentTeacher(teacher)}
-                              className="flex-1 sm:flex-initial bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-slate-600 font-bold text-[10px] sm:text-xs px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] active:scale-95 transition-all shadow-2xs touch-manipulation"
-                              title="İzni kaldır ve okulda yap"
-                            >
-                              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">Okulda Yap</span>
-                            </button>
-                          </div>
+                      <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-2.5 bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-2xs touch-manipulation">
+                        <div className="flex items-center gap-x-2 gap-y-1 text-xs text-slate-600 font-semibold flex-wrap tabular-nums touch-manipulation">
+                          <span className="font-black text-slate-900">{absentTeachersList.length} Gelmeyen</span>
+                          <span aria-hidden="true" className="text-slate-300">·</span>
+                          <span>{totalVacantCount} Boş Ders</span>
+                          {unassignedVacantCount > 0 && (
+                            <>
+                              <span aria-hidden="true" className="text-slate-300">·</span>
+                              <span className="text-rose-700 font-bold">{unassignedVacantCount} Vekil Bekliyor</span>
+                            </>
+                          )}
+                          {lockedSlotsCount > 0 && (
+                            <>
+                              <span aria-hidden="true" className="text-slate-300">·</span>
+                              <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                                <Lock className="w-3 h-3 shrink-0" /> {lockedSlotsCount} Kilitli
+                              </span>
+                            </>
+                          )}
                         </div>
-
-                        {/* Lessons Grid */}
-                        <div className="p-2.5 sm:p-4">
-                          {lessons.length === 0 ? (
-                            <div className="text-xs text-slate-500 font-medium p-3.5 bg-slate-50 rounded-xl text-center flex items-center justify-center gap-2 border border-slate-100 touch-manipulation">
-                              <Clock className="w-4 h-4 text-slate-400" />
-                              Bu öğretmenin bugün programında dersi bulunmamaktadır.
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
-                              {lessons.map(slot => {
-                                const freeStaff = getFreeDutyStaffForPeriod(slot.pIdx, teacher);
-                                const isOptional = slot.pIdx >= 7;
-
-                                return (
-                                  <div
-                                    key={slot.pIdx}
-                                    className={`p-3 sm:p-3.5 rounded-xl border flex flex-col gap-2.5 transition-all ${
-                                      slot.covering
-                                        ? 'bg-emerald-50/40 border-emerald-200/80 shadow-2xs'
-                                        : isOptional
-                                          ? 'bg-slate-50/80 border-slate-200 shadow-2xs'
-                                          : 'bg-rose-50/40 border-rose-200/80 shadow-2xs'
-                                    }`}
-                                  >
-                                    {/* Period & Lesson Info */}
-                                    <div className="flex items-center justify-between touch-manipulation">
-                                      <span className="font-bold text-[11px] text-slate-600 flex items-center gap-1 bg-white px-2 py-0.5 rounded-md border border-slate-100 shadow-2xs touch-manipulation">
-                                        <Clock className="w-3 h-3 text-indigo-500" />
-                                        {slot.periodNumber}. Ders
-                                        {isOptional && (
-                                          <span className="text-[9px] text-amber-700 font-bold bg-amber-100/70 px-1.5 py-0.2 rounded ml-0.5">
-                                            İsteğe Bağlı
-                                          </span>
-                                        )}
-                                      </span>
-
-                                      {slot.covering ? (
-                                        <span className="text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md flex items-center gap-1 touch-manipulation">
-                                          <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Atandı
-                                        </span>
-                                      ) : isOptional ? (
-                                        <span className="text-[10px] font-bold uppercase bg-slate-200/80 text-slate-600 px-2 py-0.5 rounded-md">
-                                          İsteğe Bağlı (Gerekmez)
-                                        </span>
-                                      ) : (
-                                        <span className="text-[10px] font-bold uppercase bg-rose-100 text-rose-800 px-2 py-0.5 rounded-md">
-                                          Vekil Bekliyor
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    {/* Lesson Details with Prominent Class Badge */}
-                                    <div className="flex flex-col gap-1.5">
-                                      {/* Sınıf Bilgisi - Belirgin ve Net Rozet */}
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-900 border border-indigo-200/80 px-2.5 py-1 rounded-lg text-xs font-black shadow-2xs">
-                                          <GraduationCap className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                          <span>Sınıf: <strong className="text-indigo-950 font-black">{slot.classes || 'Belirtilmedi'}</strong></span>
-                                        </span>
-                                      </div>
-
-                                      {/* Ders Bilgisi */}
-                                      <div className="font-bold text-slate-800 text-xs sm:text-sm truncate flex items-center gap-1.5">
-                                        <BookOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                        <span>{slot.subject || (slot.lessonText !== slot.classes ? slot.lessonText : '') || 'Ders'}</span>
-                                      </div>
-                                    </div>
-
-                                    {/* Duty Teacher Assignment Dropdown with Auto Size Optimization */}
-                                    <div className="pt-2 border-t border-slate-100 flex flex-col gap-1 touch-manipulation">
-                                      <div className="flex items-center justify-between">
-                                        <label className="text-[10px] font-bold text-slate-500 uppercase flex items-center gap-1 touch-manipulation">
-                                          <CheckCircle2 className="w-3 h-3 text-slate-400" /> Nöbetçi Atama:
-                                        </label>
-                                        {slot.covering && (
-                                          <span className="text-[9.5px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
-                                            Seçildi
-                                          </span>
-                                        )}
-                                      </div>
-                                      <div className="flex items-center gap-1.5 touch-manipulation">
-                                        <div className="relative flex-1 min-w-0 touch-manipulation">
-                                          <select
-                                            value={slot.covering}
-                                            onChange={(e) => {
-                                              const next = { ...coverAssignments, [slot.key]: e.target.value };
-                                              if (!e.target.value) delete next[slot.key];
-                                              setCoverAssignments(next);
-                                            }}
-                                            title={slot.covering ? `Atanan Nöbetçi: ${slot.covering}` : (isOptional ? 'İsteğe Bağlı Nöbetçi' : 'Nöbetçi Öğretmen Seçiniz')}
-                                            style={getAutoTeacherNameStyles(slot.covering)}
-                                            className={`w-full py-1.5 pl-2 pr-6 font-bold rounded-lg border outline-none cursor-pointer min-h-[40px] transition-all appearance-none ${
-                                              slot.covering
-                                                ? 'bg-emerald-50/70 text-emerald-950 border-emerald-300 shadow-2xs font-black'
-                                                : isOptional
-                                                  ? 'bg-white text-slate-500 border-slate-200'
-                                                  : 'bg-white text-slate-700 border-slate-200 focus:border-indigo-400 focus:shadow-2xs'
-                                            }`}
-                                          >
-                                            <option value="" className="text-xs">{isOptional ? '-- İsteğe Bağlı (Nöbetçi Atanmadı) --' : '-- Seçiniz --'}</option>
-                                            {freeStaff.map(s => (
-                                              <option key={s} value={s} className="text-xs py-1 text-slate-900 font-medium">{s}</option>
-                                            ))}
-                                          </select>
-                                          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                                        </div>
-                                        {slot.covering && (
-                                          <button
-                                            onClick={() => {
-                                              const next = { ...coverAssignments };
-                                              delete next[slot.key];
-                                              setCoverAssignments(next);
-                                            }}
-                                            className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors min-h-[38px] min-w-[34px] w-[34px] h-[38px] flex items-center justify-center shrink-0 border border-rose-200 bg-white shadow-2xs active:scale-95 touch-manipulation"
-                                            title="Atamayı Kaldır"
-                                          >
-                                            <X className="w-3.5 h-3.5" />
-                                          </button>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
+                        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto touch-manipulation">
+                          <button
+                            onClick={handleOpenAddAbsentModal}
+                            className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation active:scale-95 transition-all shadow-2xs"
+                          >
+                            <Plus className="w-4 h-4 shrink-0" />
+                            <span>Personel Ekle</span>
+                          </button>
+                          <button
+                            onClick={() => handleAutoAssignCovers()}
+                            disabled={absentTeachersList.length === 0}
+                            title={hasLockedBatch && hasUnlockedBatch ? 'Mevcut kilitli dağıtımı bozmadan yeni eklenenleri dağıt' : 'Kilitli olmayan boş derslere otomatik nöbetçi ata'}
+                            className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation active:scale-95 transition-all shadow-2xs disabled:opacity-50"
+                          >
+                            <Wand2 className="w-4 h-4 shrink-0" />
+                            <span>{hasLockedBatch && hasUnlockedBatch ? 'Ek Grubu Dağıt' : 'Dağıt'}</span>
+                          </button>
+                          {canReset && (
+                            <button
+                              onClick={() => setShowResetConfirmModal(true)}
+                              title="Tüm kilitleri kaldır ve tüm devamsızlar için baştan dağıtım yap"
+                              className="col-span-2 sm:col-span-1 sm:w-auto bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 hover:border-rose-300 text-xs font-bold px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation active:scale-95 transition-all shadow-2xs"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                              <span>Tümünü Sıfırla ve Yeniden Dağıt</span>
+                            </button>
                           )}
                         </div>
                       </div>
                     );
-                  })}
+                  })()}
+
+                  {(() => {
+                    type AbsentCardItem = (typeof absentTeachersWithLessons)[number];
+                    const teacherCardMap = new Map<string, AbsentCardItem>(
+                      absentTeachersWithLessons.map(item => [item.teacher, item] as [string, AbsentCardItem])
+                    );
+                    const batchesToRender: CoverDistributionBatch[] =
+                      coverBatchesForDay.length > 0
+                        ? coverBatchesForDay
+                        : [{
+                            id: 'batch_1',
+                            order: 1,
+                            label: '1. Dağıtım',
+                            locked: false,
+                            teachers: absentTeachersWithLessons.map(x => x.teacher)
+                          }];
+                    const hasMultipleBatches = batchesToRender.length > 1;
+
+                    return batchesToRender.map(batch => {
+                      const batchItems = batch.teachers
+                        .map(t => teacherCardMap.get(t))
+                        .filter((x): x is AbsentCardItem => Boolean(x));
+                      if (batchItems.length === 0) return null;
+
+                      const batchMandatory = batchItems.reduce((sum, x) => sum + x.mandatoryCount, 0);
+                      const batchCoveredMandatory = batchItems.reduce((sum, x) => sum + x.coveredMandatory, 0);
+                      const batchHasAnyCovered = batchItems.some(x => x.coveredLessons > 0);
+
+                      return (
+                        <div key={batch.id} className="flex flex-col gap-2.5 touch-manipulation">
+                          {/* Batch Group Header (shown clearly whenever locked or multiple waves exist) */}
+                          {(hasMultipleBatches || batch.locked) && (
+                            <div className={`px-3 sm:px-3.5 py-2.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors ${
+                              batch.locked
+                                ? 'bg-emerald-50/60 border-emerald-200/90'
+                                : 'bg-indigo-50/60 border-indigo-200/90'
+                            }`}>
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                                  batch.locked ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'
+                                }`}>
+                                  {batch.locked ? <Lock className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <h5 className="font-black text-slate-900 text-xs sm:text-sm tracking-tight">
+                                      {batch.label}
+                                    </h5>
+                                    <span className={`text-[11px] font-bold ${batch.locked ? 'text-emerald-700' : 'text-indigo-700'}`}>
+                                      · {batch.locked ? 'Kilitli (Korunuyor)' : 'Yeni Ek Dağıtım'}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-slate-600 font-medium tabular-nums truncate">
+                                    {batchItems.length} Öğretmen · {batchCoveredMandatory}/{batchMandatory} Zorunlu Ders
+                                  </p>
+                                </div>
+                              </div>
+                              <div className={`grid ${!batch.locked && hasMultipleBatches ? 'grid-cols-2' : 'grid-cols-1'} sm:flex items-center gap-1.5 w-full sm:w-auto shrink-0`}>
+                                {!batch.locked && hasMultipleBatches && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAutoAssignCovers()}
+                                    className="min-h-[44px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition-all shadow-2xs touch-manipulation"
+                                  >
+                                    <Wand2 className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Bu Grubu Dağıt</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={!batchHasAnyCovered && batchMandatory === 0}
+                                  onClick={() => {
+                                    if (openShareModal) {
+                                      openShareModal(batch.id);
+                                    } else {
+                                      setShowShareModal(true);
+                                    }
+                                  }}
+                                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition-all shadow-2xs touch-manipulation ${
+                                    batch.locked
+                                      ? 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50'
+                                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                  }`}
+                                >
+                                  <Send className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{batch.order > 1 ? 'Ek Duyuruyu Paylaş' : 'Duyuru Paylaş'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {batchItems.map(({ teacher, status, lessons, mandatoryCount, optionalCount, coveredMandatory }) => {
+                            const isCollapsed = Boolean(collapsedAbsentTeachers[teacher]);
+                            const allMandatoryCovered = mandatoryCount > 0 && coveredMandatory === mandatoryCount;
+
+                            return (
+                              <div
+                                key={teacher}
+                                className="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden flex flex-col"
+                              >
+                                {/* Teacher Header Bar */}
+                                <div className="p-3 sm:p-4 bg-slate-50/60 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5 touch-manipulation">
+                                  <div className="flex items-start sm:items-center gap-2.5 min-w-0 touch-manipulation">
+                                    <div className="p-2 bg-white rounded-xl shadow-2xs border border-slate-200/80 shrink-0 mt-0.5 sm:mt-0">
+                                      <UserX className={`w-4 h-4 sm:w-5 sm:h-5 ${
+                                        status === 'raporlu' ? 'text-rose-500' :
+                                        status === 'izinli' ? 'text-amber-500' :
+                                        status === 'görevli' ? 'text-blue-500' : 'text-slate-500'
+                                      }`} />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5 flex-wrap mb-0.5 touch-manipulation">
+                                        <span className="font-black text-slate-900 text-sm sm:text-base break-words" title={teacher}>{teacher}</span>
+                                        <span className={`text-[11px] font-bold uppercase ${
+                                          status === 'raporlu' ? 'text-rose-600' :
+                                          status === 'izinli' ? 'text-amber-600' :
+                                          status === 'görevli' ? 'text-blue-600' : 'text-slate-600'
+                                        }`}>
+                                          · {status}
+                                        </span>
+                                        {batch.locked && (
+                                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                                            · <Lock className="w-3 h-3" /> {batch.label}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-slate-500 font-medium flex-wrap tabular-nums touch-manipulation">
+                                        <span className="inline-flex items-center gap-1">
+                                          <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                                          <span>İlk 7 Saat: {mandatoryCount} Ders</span>
+                                          {optionalCount > 0 && (
+                                            <span className="text-amber-700 font-semibold">(+{optionalCount} İsteğe Bağlı)</span>
+                                          )}
+                                        </span>
+                                        <span aria-hidden="true">·</span>
+                                        <span className={`inline-flex items-center gap-1 font-semibold ${allMandatoryCovered ? 'text-emerald-700' : 'text-slate-600'}`}>
+                                          <CheckCircle2 className={`w-3 h-3 shrink-0 ${allMandatoryCovered ? 'text-emerald-600' : 'text-slate-400'}`} />
+                                          <span>{coveredMandatory} / {mandatoryCount} Atandı</span>
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Top Controls for Teacher (Mobile 44px Touch Ergonomics) */}
+                                  <div className="grid grid-cols-[1fr_1fr_auto] sm:flex items-center gap-1.5 w-full sm:w-auto justify-end shrink-0 touch-manipulation pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70">
+                                    <button
+                                      onClick={() => handleAutoAssignCovers(undefined, teacher)}
+                                      className="bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-800 border border-amber-200/90 font-bold text-xs px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap active:scale-95 transition-all shadow-2xs touch-manipulation"
+                                      title="Kilitli olmayan boş derslere nöbetçi dağıt"
+                                    >
+                                      <Wand2 className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                                      <span>Otomatik Dağıt</span>
+                                    </button>
+
+                                    <button
+                                      onClick={() => handleRemoveAbsentTeacher(teacher)}
+                                      className="bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-slate-600 font-bold text-xs px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap active:scale-95 transition-all shadow-2xs touch-manipulation"
+                                      title="İzni kaldır ve okulda yap"
+                                    >
+                                      <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Okulda Yap</span>
+                                    </button>
+
+                                    {lessons.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setCollapsedAbsentTeachers(prev => ({ ...prev, [teacher]: !prev[teacher] }))}
+                                        aria-label={isCollapsed ? `${teacher} derslerini göster` : `${teacher} derslerini gizle`}
+                                        title={isCollapsed ? 'Dersleri Göster' : 'Dersleri Daralt'}
+                                        className="min-h-[44px] min-w-[44px] bg-white border border-slate-200 hover:bg-slate-100 text-slate-500 rounded-xl flex items-center justify-center active:scale-95 transition-all touch-manipulation"
+                                      >
+                                        {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Lessons Grid */}
+                                {!isCollapsed && (
+                                  <div className="p-2.5 sm:p-4">
+                                    {lessons.length === 0 ? (
+                                      <div className="text-xs text-slate-500 font-medium p-3.5 bg-slate-50 rounded-xl text-center flex items-center justify-center gap-2 border border-slate-100 touch-manipulation">
+                                        <Clock className="w-4 h-4 text-slate-400" />
+                                        Bu öğretmenin bugün programında dersi bulunmamaktadır.
+                                      </div>
+                                    ) : (
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
+                                        {lessons.map(slot => {
+                                          const staffInfo = getStaffOptionsForPeriod(slot.pIdx, teacher, slot.key, slot.covering);
+                                          const isOptional = slot.pIdx >= 7;
+                                          const isSlotLocked = Boolean(slot.covering && lockedCoverKeys[slot.key]);
+                                          const isAdminCover = Boolean(slot.covering && slot.covering.includes('(İdareci)'));
+                                          const concurrentOthers = slot.covering
+                                            ? (samePeriodCoversMap[`${slot.pIdx}_${slot.covering}`] || []).filter(item => item.key !== slot.key)
+                                            : [];
+
+                                          return (
+                                            <div
+                                              key={slot.pIdx}
+                                              className={`p-3 sm:p-3.5 rounded-xl border flex flex-col gap-2 transition-all ${
+                                                slot.covering
+                                                  ? isAdminCover
+                                                    ? 'bg-amber-50/45 border-amber-200/90 shadow-2xs'
+                                                    : isSlotLocked
+                                                      ? 'bg-emerald-50/55 border-emerald-300/90 shadow-2xs'
+                                                      : 'bg-emerald-50/35 border-emerald-200/80 shadow-2xs'
+                                                  : isOptional
+                                                    ? 'bg-slate-50/80 border-slate-200 shadow-2xs'
+                                                    : 'bg-rose-50/40 border-rose-200/80 shadow-2xs'
+                                              }`}
+                                            >
+                                              {/* Period & Lock/Status Header */}
+                                              <div className="flex items-center justify-between gap-2 touch-manipulation">
+                                                <span className="font-bold text-xs text-slate-800 flex items-center gap-1 tabular-nums touch-manipulation">
+                                                  <Clock className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                                                  <span>{slot.periodNumber}. Ders</span>
+                                                  {isOptional && (
+                                                    <span className="text-[11px] text-amber-700 font-semibold">
+                                                      · İsteğe Bağlı
+                                                    </span>
+                                                  )}
+                                                </span>
+
+                                                {slot.covering ? (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => toggleCoverSlotLock(slot.key)}
+                                                    title={isSlotLocked ? 'Bu atama kilitli. Kilidi açmak için tıklayın.' : 'Atamayı kilitle'}
+                                                    className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1 whitespace-nowrap min-h-[36px] transition-colors touch-manipulation active:scale-95 ${
+                                                      isSlotLocked
+                                                        ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200/80'
+                                                        : 'bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300'
+                                                    }`}
+                                                  >
+                                                    {isSlotLocked ? <Lock className="w-3 h-3 text-emerald-700 shrink-0" /> : <Unlock className="w-3 h-3 text-slate-400 shrink-0" />}
+                                                    <span>{isSlotLocked ? 'Kilitli' : 'Atandı'}</span>
+                                                  </button>
+                                                ) : isOptional ? (
+                                                  <span className="text-[11px] font-semibold text-slate-500">
+                                                    İsteğe Bağlı
+                                                  </span>
+                                                ) : (
+                                                  <span className="text-[11px] font-bold text-rose-700">
+                                                    Vekil Bekliyor
+                                                  </span>
+                                                )}
+                                              </div>
+
+                                              {/* Compact Single-Row Class & Subject Info */}
+                                              <div className="flex items-center gap-1.5 text-xs min-w-0 flex-wrap">
+                                                <span className="inline-flex items-center gap-1 font-black text-indigo-950 shrink-0">
+                                                  <GraduationCap className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                                  <span>{slot.classes || 'Sınıf Yok'}</span>
+                                                </span>
+                                                <span aria-hidden="true" className="text-slate-300">·</span>
+                                                <span className="inline-flex items-center gap-1 font-semibold text-slate-700 truncate min-w-0">
+                                                  <BookOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                                  <span className="truncate">{slot.subject || (slot.lessonText !== slot.classes ? slot.lessonText : '') || 'Ders'}</span>
+                                                </span>
+                                              </div>
+
+                                              {/* Duty Teacher Assignment Dropdown (44px mobile target, manual edit always allowed) */}
+                                              <div className="pt-2 border-t border-slate-200/60 flex flex-col gap-1.5 touch-manipulation">
+                                                <div className="flex items-center justify-between gap-2">
+                                                  <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1 touch-manipulation">
+                                                    <CheckCircle2 className="w-3 h-3 text-slate-400 shrink-0" />
+                                                    <span>Nöbetçi Atama</span>
+                                                  </label>
+                                                  {isSlotLocked ? (
+                                                    <span className="text-[10px] font-semibold text-emerald-700">
+                                                      Düzenlenebilir
+                                                    </span>
+                                                  ) : !slot.covering && !isOptional && !staffInfo.hasFreeDutyTeacher ? (
+                                                    <span className="text-[10px] font-semibold text-amber-700">
+                                                      Nöbetçiler Dolu · İdareci
+                                                    </span>
+                                                  ) : null}
+                                                </div>
+
+                                                <div className="flex items-center gap-1.5 touch-manipulation">
+                                                  <div className="relative flex-1 min-w-0 touch-manipulation">
+                                                    <select
+                                                      value={slot.covering}
+                                                      onChange={(e) => {
+                                                        const nextVal = e.target.value;
+                                                        const next = { ...coverAssignments, [slot.key]: nextVal };
+                                                        if (!nextVal) {
+                                                          delete next[slot.key];
+                                                          setLockedCoverKeys(prev => {
+                                                            if (!prev[slot.key]) return prev;
+                                                            const cp = { ...prev };
+                                                            delete cp[slot.key];
+                                                            return cp;
+                                                          });
+                                                        }
+                                                        setCoverAssignments(next);
+                                                      }}
+                                                      title={slot.covering ? `Atanan Nöbetçi: ${slot.covering}` : (isOptional ? 'İsteğe Bağlı Nöbetçi' : 'Nöbetçi Öğretmen Seçiniz')}
+                                                      style={getAutoTeacherNameStyles(slot.covering)}
+                                                      className={`w-full py-2 pl-2.5 pr-7 font-bold rounded-xl border outline-none cursor-pointer min-h-[44px] transition-all appearance-none ${
+                                                        slot.covering
+                                                          ? isAdminCover
+                                                            ? 'bg-white text-amber-950 border-amber-300 shadow-2xs font-black'
+                                                            : 'bg-white text-emerald-950 border-emerald-300 shadow-2xs font-black'
+                                                          : isOptional
+                                                            ? 'bg-white text-slate-500 border-slate-200'
+                                                            : 'bg-white text-slate-700 border-slate-200 focus:border-indigo-400 focus:shadow-2xs'
+                                                      }`}
+                                                    >
+                                                      <option value="" className="text-xs">{isOptional ? '-- İsteğe Bağlı --' : '-- Seçiniz --'}</option>
+                                                      {staffInfo.options.map(opt => (
+                                                        <option key={opt.value} value={opt.value} className="text-xs py-1 text-slate-900 font-medium">
+                                                          {opt.label}
+                                                        </option>
+                                                      ))}
+                                                    </select>
+                                                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                  </div>
+                                                  {slot.covering && (
+                                                    <button
+                                                      onClick={() => {
+                                                        const next = { ...coverAssignments };
+                                                        delete next[slot.key];
+                                                        setCoverAssignments(next);
+                                                        setLockedCoverKeys(prev => {
+                                                          if (!prev[slot.key]) return prev;
+                                                          const cp = { ...prev };
+                                                          delete cp[slot.key];
+                                                          return cp;
+                                                        });
+                                                      }}
+                                                      className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 border border-rose-200 bg-white shadow-2xs active:scale-95 touch-manipulation"
+                                                      title="Atamayı Kaldır"
+                                                    >
+                                                      <X className="w-4 h-4" />
+                                                    </button>
+                                                  )}
+                                                </div>
+
+                                                {/* Concurrent Multi-Class or Admin Fallback Context */}
+                                                {concurrentOthers.length > 0 && (
+                                                  <div className="bg-indigo-50/80 border border-indigo-200/70 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-indigo-900 leading-snug">
+                                                    Aynı derste {concurrentOthers.length + 1} sınıf vekaleti · Diğer: {concurrentOthers.map(o => o.classes || o.absentTeacher).join(', ')}
+                                                  </div>
+                                                )}
+                                                {isAdminCover && (
+                                                  <div className="bg-amber-50/90 border border-amber-200/80 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 leading-snug">
+                                                    Boşta nöbetçi öğretmen kalmadığı için Nöbetçi İdareci görevlendirildi.
+                                                  </div>
+                                                )}
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
               )}
 
               {/* WhatsApp & Announcement Card */}
-              <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-sm border border-indigo-900/40 flex flex-col gap-3 touch-manipulation">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 touch-manipulation">
-                  <div className="flex items-center gap-2 touch-manipulation">
-                    <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30">
-                      <Share2 className="w-5 h-5" />
+              {(() => {
+                const resolvedSummaryScope =
+                  summaryShareScope === 'AUTO'
+                    ? (coverBatchesForDay.length > 1 ? coverBatchesForDay[coverBatchesForDay.length - 1].id : 'ALL')
+                    : (summaryShareScope !== 'ALL' && !coverBatchesForDay.some(b => b.id === summaryShareScope)
+                        ? (coverBatchesForDay.length > 1 ? coverBatchesForDay[coverBatchesForDay.length - 1].id : 'ALL')
+                        : summaryShareScope);
+                const summaryShareMessage = generateShareText(resolvedSummaryScope);
+
+                return (
+                  <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-sm border border-indigo-900/40 flex flex-col gap-3 touch-manipulation">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 touch-manipulation">
+                      <div className="flex items-center gap-2.5 touch-manipulation">
+                        <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30 shrink-0">
+                          <Share2 className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h4 className="font-black text-white text-sm sm:text-base">
+                            Resmi Tebliğ ve WhatsApp Duyurusu
+                          </h4>
+                          <p className="text-xs text-indigo-200">
+                            Paylaşım veya kopyalama yaptığınızda mevcut dağıtım otomatik kilitlenir.
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => setShowPreviewText(!showPreviewText)}
+                        className="text-xs font-bold text-indigo-300 hover:text-white flex items-center gap-1 min-h-[42px] whitespace-nowrap touch-manipulation"
+                      >
+                        {showPreviewText ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        <span>{showPreviewText ? 'Metni Gizle' : 'Mesaj Metnini Gör'}</span>
+                      </button>
                     </div>
-                    <div>
-                      <h4 className="font-black text-white text-sm sm:text-base">
-                        Resmi Tebliğ ve WhatsApp Duyurusu
-                      </h4>
-                      <p className="text-xs text-indigo-200">
-                        Oluşan vekalet tablosunu anında öğretmenler grubuna iletin veya yazdırın.
-                      </p>
+
+                    {coverBatchesForDay.length > 1 && (
+                      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-white/10 border border-white/15 overflow-x-auto">
+                        {[...coverBatchesForDay].reverse().map(batch => (
+                          <button
+                            key={batch.id}
+                            type="button"
+                            onClick={() => setSummaryShareScope(batch.id)}
+                            className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all touch-manipulation ${
+                              resolvedSummaryScope === batch.id
+                                ? 'bg-white text-slate-900 shadow-xs'
+                                : 'text-indigo-100 hover:bg-white/10'
+                            }`}
+                          >
+                            {batch.locked ? <Lock className="w-3 h-3 text-emerald-500 shrink-0" /> : <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />}
+                            <span>{batch.label} ({batch.teachers.length})</span>
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setSummaryShareScope('ALL')}
+                          className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all touch-manipulation ${
+                            resolvedSummaryScope === 'ALL'
+                              ? 'bg-white text-indigo-950 shadow-xs'
+                              : 'text-indigo-100 hover:bg-white/10'
+                          }`}
+                        >
+                          Tüm Gün ({absentTeachersList.length})
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Collapsible Message Preview */}
+                    {showPreviewText && (
+                      <pre className="text-xs text-indigo-100 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto custom-scrollbar bg-black/40 p-3 rounded-xl border border-white/10">
+                        {summaryShareMessage}
+                      </pre>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(summaryShareMessage)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          commitCoversForDate(selectedCoverDate, resolvedSummaryScope);
+                          setSuccessMessage("WhatsApp paylaşımı başlatıldı; mevcut dağıtım kilitlendi.");
+                          setTimeout(() => setSuccessMessage(''), 3500);
+                        }}
+                        className="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-black text-xs sm:text-sm px-4 py-3 rounded-xl flex items-center justify-center gap-2 min-h-[48px] whitespace-nowrap shadow-sm transition-all active:scale-95 touch-manipulation"
+                      >
+                        <Send className="w-4 h-4 shrink-0" />
+                        <span>WhatsApp ile Paylaş</span>
+                      </a>
+
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(summaryShareMessage);
+                          commitCoversForDate(selectedCoverDate, resolvedSummaryScope);
+                          if (window.navigator && window.navigator.vibrate) {
+                            window.navigator.vibrate(30);
+                          }
+                          setSuccessMessage("Tebliğ metni kopyalandı ve mevcut dağıtım kilitlendi!");
+                          setTimeout(() => setSuccessMessage(''), 3500);
+                        }}
+                        className="bg-white/10 hover:bg-white/20 active:bg-white/30 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl flex items-center justify-center gap-2 min-h-[48px] whitespace-nowrap border border-white/15 transition-all active:scale-95 touch-manipulation"
+                      >
+                        <Copy className="w-4 h-4 text-indigo-300 shrink-0" />
+                        <span>Metni Kopyala</span>
+                      </button>
+
+                      <button
+                        onClick={handlePrintCoverReport}
+                        className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl flex items-center justify-center gap-2 min-h-[48px] whitespace-nowrap transition-all active:scale-95 touch-manipulation"
+                      >
+                        <Printer className="w-4 h-4 shrink-0" />
+                        <span>PDF / Yazdır</span>
+                      </button>
                     </div>
                   </div>
-
-                  <button
-                    onClick={() => setShowPreviewText(!showPreviewText)}
-                    className="text-xs font-bold text-indigo-300 hover:text-white flex items-center gap-1 min-h-[42px] touch-manipulation"
-                  >
-                    {showPreviewText ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    <span>{showPreviewText ? 'Metni Gizle' : 'Mesaj Metnini Gör'}</span>
-                  </button>
-                </div>
-
-                {/* Collapsible Message Preview */}
-                {showPreviewText && (
-                  <pre className="text-xs text-indigo-100 font-mono whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar bg-black/40 p-3 rounded-xl border border-white/10">
-                    {generateShareText()}
-                  </pre>
-                )}
-
-                {/* Action Buttons */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(generateShareText())}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-black text-xs sm:text-sm px-4 py-3 rounded-xl flex items-center justify-center gap-2 min-h-[48px] shadow-sm transition-all active:scale-95 touch-manipulation"
-                  >
-                    <Send className="w-4 h-4" />
-                    <span>WhatsApp ile Paylaş</span>
-                  </a>
-
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(generateShareText());
-                      if (window.navigator && window.navigator.vibrate) {
-                        window.navigator.vibrate(30);
-                      }
-                      setSuccessMessage("Tebliğ metni panoya kopyalandı!");
-                      setTimeout(() => setSuccessMessage(''), 3000);
-                    }}
-                    className="bg-white/10 hover:bg-white/20 active:bg-white/30 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl flex items-center justify-center gap-2 min-h-[48px] border border-white/15 transition-all active:scale-95 touch-manipulation"
-                  >
-                    <Copy className="w-4 h-4 text-indigo-300" />
-                    <span>Metni Kopyala</span>
-                  </button>
-
-                  <button
-                    onClick={handlePrintCoverReport}
-                    className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl flex items-center justify-center gap-2 min-h-[48px] transition-all active:scale-95 touch-manipulation"
-                  >
-                    <Printer className="w-4 h-4" />
-                    <span>PDF / Yazdır</span>
-                  </button>
-                </div>
-              </div>
+                );
+              })()}
 
             </div>
           )}
@@ -1764,10 +2156,32 @@ export default function DutySummaryTab({
                             {/* Assigned Cover Duty */}
                             <div className="pt-1 border-t border-slate-100">
                               {isCovered ? (
-                                <div className="bg-emerald-100/70 border border-emerald-200 text-emerald-950 font-bold text-xs p-2 rounded-lg flex items-center gap-1.5">
-                                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                                  <span>Vekil Nöbetçi: <strong>{slot.covering}</strong></span>
-                                </div>
+                                (() => {
+                                  const concurrentCount = (samePeriodCoversMap[`${slot.pIdx}_${slot.covering}`] || []).length;
+                                  const isAdminCover = slot.covering.includes('(İdareci)');
+                                  return (
+                                    <div className={`border font-bold text-xs p-2 rounded-lg flex flex-col gap-0.5 ${
+                                      isAdminCover
+                                        ? 'bg-amber-50/90 border-amber-200 text-amber-950'
+                                        : 'bg-emerald-100/70 border-emerald-200 text-emerald-950'
+                                    }`}>
+                                      <div className="flex items-center gap-1.5">
+                                        <ShieldCheck className={`w-4 h-4 shrink-0 ${isAdminCover ? 'text-amber-700' : 'text-emerald-700'}`} />
+                                        <span>Vekil Nöbetçi: <strong>{slot.covering}</strong></span>
+                                      </div>
+                                      {concurrentCount > 1 && (
+                                        <span className="text-[11px] font-semibold text-indigo-800 pl-5">
+                                          Aynı derste {concurrentCount} sınıf vekaleti
+                                        </span>
+                                      )}
+                                      {isAdminCover && (
+                                        <span className="text-[11px] font-semibold text-amber-800 pl-5">
+                                          Boşta nöbetçi kalmadığı için idareci yedek görevi
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })()
                               ) : isOptional ? (
                                 <div className="text-slate-400 italic text-[11px] py-1">
                                   8/9. saat isteğe bağlı olduğu için nöbetçi ataması gerekmez.
@@ -2009,60 +2423,63 @@ export default function DutySummaryTab({
       {/* ------------------------------------------------------------------ */}
       {showAddAbsentModal && (
         <div 
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-150 touch-manipulation"
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[200] flex items-end sm:items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4 animate-in fade-in duration-150 touch-manipulation"
           onClick={() => setShowAddAbsentModal(false)}
         >
           <div 
-            className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-xl overflow-hidden flex flex-col max-h-[92vh] touch-manipulation"
+            className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-2xl overflow-hidden flex flex-col h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] sm:h-[min(88vh,780px)] sm:max-h-[90vh] touch-manipulation"
             onClick={e => e.stopPropagation()}
           >
             {/* Modal Drag handle for mobile */}
-            <div className="w-full flex justify-center pt-3 pb-1 sm:hidden shrink-0 touch-manipulation">
-              <div className="w-12 h-1.5 bg-slate-300 rounded-full" />
+            <div className="w-full flex justify-center pt-2 pb-0.5 sm:hidden shrink-0 touch-manipulation">
+              <div className="w-10 h-1 bg-slate-300 rounded-full" />
             </div>
 
             {/* Modal Header */}
-            <div className="p-3.5 sm:p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50/80 shrink-0 touch-manipulation">
-              <div className="flex items-center gap-2.5 touch-manipulation">
-                <div className="p-2.5 bg-indigo-100 text-indigo-700 rounded-xl shadow-2xs">
-                  <UserX className="w-5 h-5" />
+            <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-slate-200 flex justify-between items-center gap-2 bg-slate-50/90 shrink-0 touch-manipulation">
+              <div className="flex items-center gap-2.5 min-w-0 touch-manipulation">
+                <div className="p-2 sm:p-2.5 bg-indigo-100 text-indigo-700 rounded-xl shadow-2xs shrink-0">
+                  <UserX className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
-                <div>
-                  <h3 className="font-black text-slate-800 text-base flex items-center gap-2 touch-manipulation">
-                    <span>Çoklu Gelmeyen / İzinli Öğretmen Seçimi</span>
+                <div className="min-w-0">
+                  <h3 className="font-black text-slate-800 text-sm sm:text-base truncate touch-manipulation">
+                    Gelmeyen / İzinli Öğretmen Seçimi
                   </h3>
-                  <p className="text-xs text-slate-500 font-medium">{getFormattedDate(selectedCoverDate)} • Toplu Seçim ve Dağıtım</p>
+                  <p className="text-[11px] sm:text-xs text-slate-500 font-medium tabular-nums truncate">
+                    {getFormattedDate(selectedCoverDate)} · {modalFilteredTeachers.length} Öğretmen
+                  </p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowAddAbsentModal(false)}
-                className="p-2 hover:bg-slate-200 rounded-full text-slate-500 min-h-[42px] min-w-[42px] flex items-center justify-center transition-colors touch-manipulation"
+                aria-label="Kapat"
+                className="p-2 hover:bg-slate-200 rounded-full text-slate-500 min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors shrink-0 touch-manipulation"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-3.5 sm:p-4 overflow-y-auto flex flex-col gap-3 flex-1 touch-manipulation">
+            <div className="p-3 sm:p-4 overflow-hidden flex flex-col gap-2 sm:gap-3 flex-1 min-h-0 touch-manipulation">
 
               {/* Search & Selection Controls */}
-              <div className="flex flex-col gap-2 touch-manipulation">
-                <div className="flex justify-between items-center touch-manipulation">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
-                    Öğretmenleri İşaretleyin & İzin Türü Seçin
+              <div className="flex flex-col gap-2 shrink-0 touch-manipulation">
+                <div className="flex justify-between items-center gap-2 touch-manipulation">
+                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider truncate">
+                    Öğretmen Listesi
                   </label>
-                  <div className="flex items-center gap-2 touch-manipulation">
+                  <div className="flex items-center gap-1.5 shrink-0 touch-manipulation">
                     <button
                       type="button"
                       onClick={() => handleSelectAllFilteredInModal(modalFilteredTeachers)}
-                      className="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200 active:scale-95 transition-all"
+                      className="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1.5 rounded-lg border border-indigo-200 min-h-[36px] active:scale-95 transition-all whitespace-nowrap"
                     >
                       + Tümünü Seç
                     </button>
                     <button
                       type="button"
                       onClick={() => setSelectedAbsentTeachers({})}
-                      className="text-xs font-bold text-slate-600 hover:text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 active:scale-95 transition-all"
+                      className="text-xs font-bold text-slate-600 hover:text-slate-800 bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200 min-h-[36px] active:scale-95 transition-all whitespace-nowrap"
                     >
                       Temizle
                     </button>
@@ -2078,23 +2495,24 @@ export default function DutySummaryTab({
                       placeholder="İsimle öğretmen ara..."
                       value={modalSearch}
                       onChange={e => setModalSearch(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-xs text-slate-800 outline-none focus:border-indigo-500 focus:bg-white min-h-[40px]"
+                      className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-base sm:text-sm text-slate-800 outline-none focus:border-indigo-500 focus:bg-white min-h-[42px]"
                     />
                     {modalSearch && (
                       <button 
                         onClick={() => setModalSearch('')} 
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                        aria-label="Aramayı temizle"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1.5"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-4 h-4" />
                       </button>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 sm:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold text-center touch-manipulation">
+                  <div className="grid grid-cols-3 sm:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold text-center shrink-0 touch-manipulation">
                     <button
                       type="button"
                       onClick={() => setModalFilter('has_lessons')}
-                      className={`px-2 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs min-h-[42px] flex items-center justify-center ${
+                      className={`px-2 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs min-h-[38px] flex items-center justify-center whitespace-nowrap ${
                         modalFilter === 'has_lessons' ? 'bg-white text-indigo-700 shadow-2xs font-black' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -2103,7 +2521,7 @@ export default function DutySummaryTab({
                     <button
                       type="button"
                       onClick={() => setModalFilter('all')}
-                      className={`px-2 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs min-h-[42px] flex items-center justify-center ${
+                      className={`px-2 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs min-h-[38px] flex items-center justify-center whitespace-nowrap ${
                         modalFilter === 'all' ? 'bg-white text-indigo-700 shadow-2xs font-black' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -2112,7 +2530,7 @@ export default function DutySummaryTab({
                     <button
                       type="button"
                       onClick={() => setModalFilter('selected')}
-                      className={`px-2 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs min-h-[42px] flex items-center justify-center ${
+                      className={`px-2 py-1.5 rounded-lg transition-all text-[11px] sm:text-xs min-h-[38px] flex items-center justify-center whitespace-nowrap ${
                         modalFilter === 'selected' ? 'bg-indigo-600 text-white shadow-2xs font-black' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -2122,8 +2540,8 @@ export default function DutySummaryTab({
                 </div>
               </div>
 
-              {/* Teacher Checkbox List */}
-              <div className="flex flex-col gap-1.5 max-h-[360px] sm:max-h-[420px] overflow-y-auto custom-scrollbar pr-1 touch-manipulation">
+              {/* Teacher Checkbox List (Flex-1 min-h-0 fills available modal height without overflowing header/footer) */}
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar flex flex-col gap-1.5 sm:gap-2 pr-0.5 touch-manipulation">
                 {modalFilteredTeachers.length === 0 ? (
                   <div className="p-8 text-center text-slate-400 text-xs font-medium border border-dashed border-slate-200 rounded-xl">
                     Aranan kriterde öğretmen bulunamadı.
@@ -2138,27 +2556,29 @@ export default function DutySummaryTab({
                       <div
                         key={teacher}
                         onClick={() => handleToggleTeacherSelect(teacher)}
-                        className={`p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer select-none active:scale-[0.99] ${
+                        className={`px-3 py-2.5 sm:p-3 rounded-xl border transition-all flex items-center justify-between gap-2.5 min-h-[48px] shrink-0 cursor-pointer select-none active:scale-[0.99] ${
                           isChecked
-                            ? 'bg-amber-50/60 border-amber-300 shadow-2xs'
+                            ? 'bg-amber-50/70 border-amber-300 shadow-2xs'
                             : 'bg-white border-slate-200 hover:bg-slate-50'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0 touch-manipulation">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1 touch-manipulation">
                           <input
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => {}} // handled by parent div onClick
-                            className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer pointer-events-none"
+                            className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer pointer-events-none shrink-0"
                           />
-                          <span className={`text-xs sm:text-sm font-bold truncate ${isChecked ? 'text-slate-900 font-black' : 'text-slate-700'}`}>
-                            {teacher}
-                          </span>
-                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-md shrink-0 ${
-                            lessonCount > 0 ? 'bg-slate-100 text-slate-700 border border-slate-200' : 'bg-slate-50 text-slate-400'
-                          }`}>
-                            {lessonCount > 0 ? `${lessonCount} Ders` : 'Dersi Yok'}
-                          </span>
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0 flex-1">
+                            <span className={`text-[13.5px] sm:text-sm leading-snug break-words ${isChecked ? 'text-slate-950 font-black' : 'text-slate-800 font-bold'}`}>
+                              {teacher}
+                            </span>
+                            <span className={`text-[11px] font-semibold tabular-nums shrink-0 ${
+                              lessonCount > 0 ? 'text-slate-500' : 'text-slate-400'
+                            }`}>
+                              {lessonCount > 0 ? `${lessonCount} Ders` : 'Dersi Yok'}
+                            </span>
+                          </div>
                         </div>
 
                         {/* Individual Status Selector for Checked Teacher */}
@@ -2167,7 +2587,7 @@ export default function DutySummaryTab({
                             <select
                               value={currentTeacherStatus}
                               onChange={e => handleSetTeacherStatusInModal(teacher, e.target.value)}
-                              className="text-xs font-black px-2 py-1 rounded-lg border border-amber-300 bg-white text-slate-800 outline-none shadow-2xs cursor-pointer focus:ring-2 focus:ring-amber-400"
+                              className="text-xs font-black px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-slate-800 outline-none shadow-2xs cursor-pointer min-h-[38px] focus:ring-2 focus:ring-amber-400"
                             >
                               <option value="raporlu">Raporlu</option>
                               <option value="izinli">İzinli</option>
@@ -2185,10 +2605,10 @@ export default function DutySummaryTab({
             </div>
 
             {/* Modal Actions & Footer Summary */}
-            <div className="p-3.5 sm:p-4 border-t border-slate-200 bg-slate-50 flex flex-col gap-2.5 shrink-0 touch-manipulation">
-              <div className="flex justify-between items-center text-xs font-black text-slate-700 bg-amber-100/60 border border-amber-200/80 px-3 py-2 rounded-xl touch-manipulation">
-                <span>Seçilen Personel: <strong>{modalSelectedStats.teacherCount} Öğretmen</strong></span>
-                <span>Dağıtılacak Ders (İlk 7 Saat): <strong className="text-amber-900">{modalSelectedStats.vacantLessonCount} Ders</strong></span>
+            <div className="px-3 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 border-t border-slate-200 bg-slate-50 flex flex-col gap-2 shrink-0 touch-manipulation">
+              <div className="flex justify-between items-center text-[11px] sm:text-xs font-bold text-slate-700 bg-amber-100/60 border border-amber-200/80 px-3 py-1.5 sm:py-2 rounded-xl tabular-nums touch-manipulation">
+                <span>Seçilen: <strong>{modalSelectedStats.teacherCount} Öğretmen</strong></span>
+                <span>İlk 7 Saat: <strong className="text-amber-900">{modalSelectedStats.vacantLessonCount} Ders</strong></span>
               </div>
 
               <div className="hidden sm:flex text-[11px] text-amber-900 bg-amber-50 border border-amber-200/80 px-3 py-2 rounded-xl items-center gap-2 font-medium">
@@ -2196,27 +2616,83 @@ export default function DutySummaryTab({
                 <span>Otomatik dağıtım sadece ilk 7 ders için yapılır. 8 ve 9. dersler isteğe bağlı olduğundan nöbetçilere dağıtılmaz.</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => handleAddAbsentSubmit(true)}
                   disabled={modalSelectedStats.teacherCount === 0}
-                  className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-xs sm:text-sm py-3 px-4 rounded-xl shadow-md flex items-center justify-center gap-2 min-h-[46px] active:scale-95 transition-all disabled:opacity-50 cursor-pointer touch-manipulation"
+                  className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-xs sm:text-sm py-2.5 px-3 sm:px-4 rounded-xl shadow-md flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap active:scale-95 transition-all disabled:opacity-50 cursor-pointer touch-manipulation"
                 >
                   <Wand2 className="w-4 h-4 shrink-0" />
-                  <span>⚡ Kaydet & Otomatik Dağıt</span>
+                  <span className="sm:hidden">Kaydet & Dağıt</span>
+                  <span className="hidden sm:inline">Kaydet & Otomatik Dağıt</span>
                 </button>
 
                 <button
                   onClick={() => handleAddAbsentSubmit(false)}
                   disabled={modalSelectedStats.teacherCount === 0}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm py-3 px-4 rounded-xl flex items-center justify-center gap-2 min-h-[44px] active:scale-95 transition-all disabled:opacity-50 cursor-pointer touch-manipulation"
+                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm py-2.5 px-3 sm:px-4 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap active:scale-95 transition-all disabled:opacity-50 cursor-pointer touch-manipulation"
                 >
                   <Check className="w-4 h-4 shrink-0" />
-                  <span>Sadece İzinli Kaydet</span>
+                  <span className="sm:hidden">Sadece Kaydet</span>
+                  <span className="hidden sm:inline">Sadece İzinli Kaydet</span>
                 </button>
               </div>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal for Full Reset & Redistribute */}
+      {showResetConfirmModal && (
+        <div
+          className="fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-[200] flex items-end sm:items-center justify-center sm:p-4 touch-manipulation"
+          onClick={() => setShowResetConfirmModal(false)}
+        >
+          <div
+            className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 touch-manipulation"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-rose-50/70">
+              <h4 className="font-black text-slate-900 text-base flex items-center gap-2">
+                <RotateCcw className="w-5 h-5 text-rose-600 shrink-0" />
+                <span>Tümünü Sıfırla ve Yeniden Dağıt</span>
+              </h4>
+              <button
+                onClick={() => setShowResetConfirmModal(false)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full hover:bg-rose-100 text-slate-500 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 text-sm text-slate-600 leading-relaxed space-y-2">
+              <p>
+                <strong className="text-slate-900">{getFormattedDate(selectedCoverDate)}</strong> tarihine ait tüm kilitli ve onaylı nöbetçi öğretmen atamaları sıfırlanacak; listedeki tüm gelmeyen öğretmenler için tek seferde baştan dağıtım yapılacaktır.
+              </p>
+              <p className="text-xs text-rose-700 font-semibold">
+                Daha önce WhatsApp üzerinden paylaştığınız görevlendirmeler değişebilir.
+              </p>
+            </div>
+            <div className="px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-200 bg-slate-50 flex flex-col-reverse sm:flex-row justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowResetConfirmModal(false)}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white font-bold text-slate-600 hover:bg-slate-100 min-h-[44px] whitespace-nowrap"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowResetConfirmModal(false);
+                  handleAutoAssignCovers(undefined, undefined, { forceResetAll: true });
+                }}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black flex items-center justify-center gap-2 min-h-[44px] whitespace-nowrap shadow-sm active:scale-95 transition-all"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span>Evet, Sıfırla ve Dağıt</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
