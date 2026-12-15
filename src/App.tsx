@@ -21,7 +21,7 @@ import { Play,
   Search, Save, Wand2, Lock, Unlock, FileText, FolderOpen, FilePlus,
   Book, Settings2, Settings, Clock, AlertCircle, LayoutGrid, Eraser, Presentation, Upload, CheckCircle2, 
   Plus, Trash2, Edit2, X, ArrowRightLeft, ArrowLeftRight, LayoutList, Ban, ChevronDown, ListFilter, Activity, Info, Download, Layers, MapPin, ImageIcon, ZoomIn, ZoomOut,
-  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive, RefreshCw } from 'lucide-react';
+  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive, RefreshCw, Undo2 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { GoogleDriveSyncModal } from './components/GoogleDriveSyncModal';
 import { initDriveAuth, uploadDriveBackupFile, findDriveBackupFile, downloadDriveBackupFile, getStoredAccessToken, ensureValidAccessToken, isTokenValid, clearStoredAccessToken } from './services/googleDriveService';
@@ -30,6 +30,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { MobileTimelineView } from './components/MobileTimelineView';
 import { MobileQuickActionSheet, MobileQuickActionTarget } from './components/MobileQuickActionSheet';
 import { SwapSimulationModal } from './components/SwapSimulationModal';
+import { EntityScheduleModal } from './components/EntityScheduleModal';
 
 export const normalizeTeacherName = (name: string, teachersList: string[] = [], shortNames: Record<string, string> = {}): string => {
   if (!name) return '';
@@ -425,7 +426,32 @@ function App() {
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const toolbarMenusRef = useRef<HTMLDivElement>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!viewMenuOpen && !displayMenuOpen && !actionsMenuOpen) return;
+    const handleOutsideClick = (ev: MouseEvent) => {
+      if (toolbarMenusRef.current && !toolbarMenusRef.current.contains(ev.target as Node)) {
+        setViewMenuOpen(false);
+        setDisplayMenuOpen(false);
+        setActionsMenuOpen(false);
+      }
+    };
+    const handleEscape = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setViewMenuOpen(false);
+        setDisplayMenuOpen(false);
+        setActionsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [viewMenuOpen, displayMenuOpen, actionsMenuOpen]);
   const [isTimetableExpanded, setIsTimetableExpanded] = useState(false);
   const [schoolSettings, setSchoolSettings] = useState(initialWs?.schoolSettings || DEFAULT_SETTINGS);
   const [workspaceKey, setWorkspaceKey] = useState(0);
@@ -835,6 +861,19 @@ function App() {
   const [mobileMovingCard, setMobileMovingCard] = useState<MobileQuickActionTarget | null>(null);
   const [poolDragOver, setPoolDragOver] = useState(false);
   const [activeDragging, setActiveDragging] = useState<{ source: string; subject: string; hours: number; cardData?: any; sourceEntity?: string; dIdx?: number; pIdx?: number } | null>(null);
+  const matrixScrollRef = useRef<HTMLDivElement | null>(null);
+  const matrixDragGhostRef = useRef<HTMLDivElement | null>(null);
+  const matrixPointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const matrixPointerDragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    dragObj: any;
+    lastHitKey: string | null;
+    overPool: boolean;
+  } | null>(null);
+  const matrixSuppressClickUntilRef = useRef<number>(0);
+  const latestMatrixDragDepsRef = useRef<any>({});
   const [hoveredDropTarget, setHoveredDropTarget] = useState<{
     rowKey: string;
     dIdx: number;
@@ -849,7 +888,15 @@ function App() {
     slotA: { entity: string; dIdx: number; pIdx: number; hours: number };
     cardB: any;
     slotB: { entity: string; dIdx: number; pIdx: number; hours: number };
+    entityType?: 'teacher' | 'class' | 'room' | 'subject';
   } | null>(null);
+  const [manualHistory, setManualHistory] = useState<Array<{
+    schedules: Record<string, string[][]>;
+    classSchedules: Record<string, string[][]>;
+    roomSchedules: Record<string, string[][]>;
+    unplacedCourses: any[];
+    label: string;
+  }>>([]);
   const [tableZoom, setTableZoom] = useState(100);
   const [timetableSearchQuery, setTimetableSearchQuery] = useState('');
   const [timetableDensity, setTimetableDensity] = useState<'compact' | 'normal' | 'spacious'>('normal');
@@ -3849,20 +3896,244 @@ function App() {
     };
   };
 
+  const pushManualHistory = (label: string) => {
+    const snapshot = {
+      schedules: JSON.parse(JSON.stringify(schedules)),
+      classSchedules: JSON.parse(JSON.stringify(classSchedules)),
+      roomSchedules: JSON.parse(JSON.stringify(roomSchedules)),
+      unplacedCourses: JSON.parse(JSON.stringify(unplacedCourses)),
+      label,
+    };
+    setManualHistory((prev) => [...prev.slice(-24), snapshot]);
+  };
+
+  const undoLastManualChange = () => {
+    setManualHistory((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setSchedules(last.schedules);
+      setClassSchedules(last.classSchedules);
+      setRoomSchedules(last.roomSchedules);
+      setUnplacedCourses(last.unplacedCourses);
+      showToast(`Geri alındı: ${last.label}`, "info");
+      return prev.slice(0, -1);
+    });
+  };
+
+  useEffect(() => {
+    const handleUndoShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || (e.target as HTMLElement)?.isContentEditable) {
+          return;
+        }
+        if (manualHistory.length > 0) {
+          e.preventDefault();
+          undoLastManualChange();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleUndoShortcut);
+    return () => window.removeEventListener('keydown', handleUndoShortcut);
+  }, [manualHistory]);
+
+  const collectDisplacedBlocks = (
+    cardData: any,
+    hours: number,
+    targetDIdx: number,
+    targetPIdx: number,
+    tSchedMap: Record<string, string[][]>,
+    cSchedMap: Record<string, string[][]>,
+    rSchedMap: Record<string, string[][]>,
+    destEntity: string,
+    activeEntityType: 'teacher' | 'class' | 'room' | 'subject',
+    existingCellVal?: string,
+    dragContext?: { source?: string; dIdx?: number; pIdx?: number; blockSize?: number }
+  ) => {
+    const dayPeriods = schoolSettings.weekDays[targetDIdx]?.periods || 15;
+    const displaced: Array<{
+      cardStr: string;
+      cardData: any;
+      dIdx: number;
+      pStart: number;
+      hours: number;
+      onTargetRow: boolean;
+    }> = [];
+    const seenMap = new Map<string, number>();
+
+    const isSameDraggedCard = (curP: number, parsed: any) => {
+      if (cardData?.id && parsed?.id) {
+        return parsed.id === cardData.id;
+      }
+      if (
+        dragContext?.source === 'timetable' &&
+        dragContext.dIdx === targetDIdx &&
+        typeof dragContext.pIdx === 'number'
+      ) {
+        const dragLen = dragContext.blockSize || cardData?.hours || 1;
+        if (curP >= dragContext.pIdx && curP < dragContext.pIdx + dragLen) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const scanGrid = (
+      grid: string[][] | undefined,
+      isTargetRowGrid: boolean,
+      allowExistingFallback: boolean
+    ) => {
+      for (let offset = 0; offset < hours; offset++) {
+        const curP = targetPIdx + offset;
+        if (curP >= dayPeriods) break;
+        let cellVal = grid?.[targetDIdx]?.[curP];
+        if (!cellVal && allowExistingFallback && offset === 0 && existingCellVal) {
+          cellVal = existingCellVal;
+        }
+        if (!cellVal || cellVal === '') continue;
+
+        const parsed = parseCellData(cellVal);
+        if (!parsed) continue;
+        if (isSameDraggedCard(curP, parsed)) continue;
+
+        // Expand to the full contiguous multi-hour block in this grid
+        let pStart = curP;
+        while (pStart > 0) {
+          const prevVal = grid?.[targetDIdx]?.[pStart - 1];
+          if (!prevVal) break;
+          const prevParsed = parseCellData(prevVal);
+          if (prevVal === cellVal || (parsed.id && prevParsed?.id === parsed.id)) {
+            pStart--;
+          } else {
+            break;
+          }
+        }
+        let pEnd = curP + 1;
+        while (pEnd < dayPeriods) {
+          const nextVal = grid?.[targetDIdx]?.[pEnd];
+          if (!nextVal) break;
+          const nextParsed = parseCellData(nextVal);
+          if (nextVal === cellVal || (parsed.id && nextParsed?.id === parsed.id)) {
+            pEnd++;
+          } else {
+            break;
+          }
+        }
+
+        const blockHours = Math.max(1, pEnd - pStart);
+        const dedupKey = parsed.id
+          ? `id:${parsed.id}`
+          : `pos:${targetDIdx}:${pStart}:${parsed.subject || ''}:${(parsed.teachers || []).join(',')}:${(parsed.classes || []).join(',')}`;
+
+        const existingIdx = seenMap.get(dedupKey);
+        if (existingIdx !== undefined) {
+          if (isTargetRowGrid) {
+            displaced[existingIdx].onTargetRow = true;
+          }
+          continue;
+        }
+
+        seenMap.set(dedupKey, displaced.length);
+        displaced.push({
+          cardStr: cellVal,
+          cardData: parsed,
+          dIdx: targetDIdx,
+          pStart,
+          hours: blockHours,
+          onTargetRow: isTargetRowGrid,
+        });
+      }
+    };
+
+    // 1. Scan the target row first so onTargetRow is accurately flagged
+    const targetRowGrid =
+      activeEntityType === 'teacher'
+        ? tSchedMap[destEntity]
+        : activeEntityType === 'class'
+        ? cSchedMap[destEntity]
+        : activeEntityType === 'room'
+        ? rSchedMap[destEntity]
+        : undefined;
+    scanGrid(targetRowGrid, true, true);
+
+    // 2. Scan every teacher, class, and room assigned to the dragged card
+    (cardData.teachers || []).forEach((t: string) => {
+      scanGrid(tSchedMap[t], activeEntityType === 'teacher' && t === destEntity, false);
+    });
+    (cardData.classes || []).forEach((c: string) => {
+      scanGrid(cSchedMap[c], activeEntityType === 'class' && c === destEntity, false);
+    });
+    (cardData.rooms || []).forEach((r: string) => {
+      scanGrid(rSchedMap[r], activeEntityType === 'room' && r === destEntity, false);
+    });
+
+    return displaced;
+  };
+
   const evaluateDropTarget = (
     currentDrag: any,
     targetRowKey: string,
     targetDIdx: number,
     targetPIdx: number,
-    existingCellVal?: any
+    existingCellVal?: any,
+    overrideEntityType?: 'teacher' | 'class' | 'room' | 'subject'
   ): { status: 'valid' | 'swap' | 'invalid'; isSwap: boolean; reason?: string; isPerfectSwap?: boolean } => {
     if (!currentDrag || !currentDrag.cardData) return { status: 'invalid', isSwap: false };
-    
+
+    const activeEntityType = (overrideEntityType || previewType) as 'teacher' | 'class' | 'room' | 'subject';
+    if (activeEntityType === 'subject') {
+      return { status: 'invalid', isSwap: false, reason: 'Ders görünümünde sürükle-bırak yapılamaz' };
+    }
+
     const cardData = currentDrag.cardData;
-    const hours = currentDrag.blockSize || 1;
+    const hours = currentDrag.blockSize || cardData.hours || 1;
     const dayPeriods = schoolSettings.weekDays[targetDIdx]?.periods || 15;
 
-    // 1. Same cell check (no operation needed)
+    // 1. STRICT SAME-ROW OWNERSHIP: Never allow moving or swapping across different teachers/classes/rooms
+    if (currentDrag.source === 'timetable') {
+      if (currentDrag.sourceEntity && currentDrag.sourceEntity !== targetRowKey) {
+        const entityReason =
+          activeEntityType === 'teacher'
+            ? 'Ders yalnızca kendi öğretmen satırında taşınabilir'
+            : activeEntityType === 'class'
+            ? 'Ders yalnızca kendi sınıf satırında taşınabilir'
+            : 'Ders yalnızca kendi derslik satırında taşınabilir';
+        return { status: 'invalid', isSwap: false, reason: entityReason };
+      }
+    } else if (currentDrag.source === 'pool') {
+      if (activeEntityType === 'teacher') {
+        const belongsToTeacher = (cardData.teachers || []).some(
+          (t: string) =>
+            t === targetRowKey ||
+            normalizeTeacherName(t, teachers, shortNames) === normalizeTeacherName(targetRowKey, teachers, shortNames)
+        );
+        if (!belongsToTeacher) {
+          return {
+            status: 'invalid',
+            isSwap: false,
+            reason: 'Bu kart yalnızca kendi öğretmeninin satırına bırakılabilir',
+          };
+        }
+      } else if (activeEntityType === 'class') {
+        if (!(cardData.classes || []).includes(targetRowKey)) {
+          return {
+            status: 'invalid',
+            isSwap: false,
+            reason: 'Bu kart yalnızca kendi sınıfının satırına bırakılabilir',
+          };
+        }
+      } else if (activeEntityType === 'room') {
+        if (cardData.rooms?.length > 0 && !cardData.rooms.includes(targetRowKey)) {
+          return {
+            status: 'invalid',
+            isSwap: false,
+            reason: 'Bu kart yalnızca kendi dersliğinin satırına bırakılabilir',
+          };
+        }
+      }
+    }
+
+    // 2. Same cell check (no operation needed)
     if (
       currentDrag.source === 'timetable' &&
       currentDrag.sourceEntity === targetRowKey &&
@@ -3872,152 +4143,224 @@ function App() {
       return { status: 'invalid', isSwap: false, reason: 'Aynı hücre' };
     }
 
-    // 2. Day bounds check
+    // 3. Day bounds check
     if (targetPIdx + hours > dayPeriods) {
       return { status: 'invalid', isSwap: false, reason: 'Gün saat sınırını aşıyor' };
     }
 
-    // 3. Locked cell check: Is target cell/entity locked?
-    for (let i = 0; i < Math.min(hours, dayPeriods - targetPIdx); i++) {
+    const cardTeachers: string[] = cardData.teachers || [];
+    const cardClasses: string[] = cardData.classes || [];
+    const cardRooms: string[] = cardData.rooms || [];
+
+    // 4. Collect ALL lessons colliding at [targetPIdx .. targetPIdx + hours - 1] across target row + card's entities
+    const displacedBlocks = collectDisplacedBlocks(
+      cardData,
+      hours,
+      targetDIdx,
+      targetPIdx,
+      schedules,
+      classSchedules,
+      roomSchedules,
+      targetRowKey,
+      activeEntityType,
+      existingCellVal,
+      currentDrag
+    );
+
+    // 5. Locked cell check: target span AND every hour of every displaced colliding block
+    for (let i = 0; i < hours; i++) {
       const curP = targetPIdx + i;
       if (lockedCells[`${targetRowKey}-${targetDIdx}-${curP}`]) {
         return { status: 'invalid', isSwap: false, reason: 'Hedef hücre kilitli' };
       }
-      if (cardData.teachers?.some((t: string) => lockedCells[`${t}-${targetDIdx}-${curP}`])) {
-        return { status: 'invalid', isSwap: false, reason: 'Öğretmen kilitli' };
+      if (cardTeachers.some((t: string) => lockedCells[`${t}-${targetDIdx}-${curP}`])) {
+        return { status: 'invalid', isSwap: false, reason: 'Öğretmen bu saatte kilitli' };
       }
-      if (cardData.classes?.some((c: string) => lockedCells[`${c}-${targetDIdx}-${curP}`])) {
-        return { status: 'invalid', isSwap: false, reason: 'Sınıf kilitli' };
+      if (cardClasses.some((c: string) => lockedCells[`${c}-${targetDIdx}-${curP}`])) {
+        return { status: 'invalid', isSwap: false, reason: 'Sınıf bu saatte kilitli' };
       }
-      if (cardData.rooms?.some((r: string) => lockedCells[`${r}-${targetDIdx}-${curP}`])) {
-        return { status: 'invalid', isSwap: false, reason: 'Derslik kilitli' };
+      if (cardRooms.some((r: string) => lockedCells[`${r}-${targetDIdx}-${curP}`])) {
+        return { status: 'invalid', isSwap: false, reason: 'Derslik bu saatte kilitli' };
       }
     }
 
-    // 4. Closed hours constraints check
-    if (cardData.teachers?.length) {
-      for (const t of cardData.teachers) {
-        for (let i = 0; i < Math.min(hours, dayPeriods - targetPIdx); i++) {
-          if (constraints.teachers?.[t]?.includes(`${targetDIdx}-${targetPIdx + i}`)) {
-            return { status: 'invalid', isSwap: false, reason: 'Öğretmen için kapalı saat' };
-          }
+    for (const disp of displacedBlocks) {
+      for (let i = 0; i < disp.hours; i++) {
+        const p = disp.pStart + i;
+        if (
+          disp.cardData.teachers?.some((t: string) => lockedCells[`${t}-${targetDIdx}-${p}`]) ||
+          disp.cardData.classes?.some((c: string) => lockedCells[`${c}-${targetDIdx}-${p}`]) ||
+          disp.cardData.rooms?.some((r: string) => lockedCells[`${r}-${targetDIdx}-${p}`])
+        ) {
+          return {
+            status: 'invalid',
+            isSwap: false,
+            reason: `Hedefte kilitli ders var (${disp.cardData.subject || 'Kilitli'})`,
+          };
         }
       }
     }
-    if (cardData.classes?.length) {
-      for (const cl of cardData.classes) {
-        for (let i = 0; i < Math.min(hours, dayPeriods - targetPIdx); i++) {
-          if (constraints.classes?.[cl]?.includes(`${targetDIdx}-${targetPIdx + i}`)) {
-            return { status: 'invalid', isSwap: false, reason: 'Sınıf için kapalı saat' };
-          }
+
+    // 6. Closed hours constraints check for dragged card
+    for (const t of cardTeachers) {
+      for (let i = 0; i < hours; i++) {
+        if (constraints.teachers?.[t]?.includes(`${targetDIdx}-${targetPIdx + i}`)) {
+          return { status: 'invalid', isSwap: false, reason: `${t} için kapalı saat` };
         }
       }
     }
-    if (cardData.rooms?.length) {
-      for (const r of cardData.rooms) {
-        for (let i = 0; i < Math.min(hours, dayPeriods - targetPIdx); i++) {
-          if (constraints.rooms?.[r]?.includes(`${targetDIdx}-${targetPIdx + i}`)) {
-            return { status: 'invalid', isSwap: false, reason: 'Derslik için kapalı saat' };
-          }
+    for (const cl of cardClasses) {
+      for (let i = 0; i < hours; i++) {
+        if (constraints.classes?.[cl]?.includes(`${targetDIdx}-${targetPIdx + i}`)) {
+          return { status: 'invalid', isSwap: false, reason: `${cl} sınıfı için kapalı saat` };
+        }
+      }
+    }
+    for (const r of cardRooms) {
+      for (let i = 0; i < hours; i++) {
+        if (constraints.rooms?.[r]?.includes(`${targetDIdx}-${targetPIdx + i}`)) {
+          return { status: 'invalid', isSwap: false, reason: `${r} dersliği için kapalı saat` };
         }
       }
     }
     if (cardData.subject) {
-      for (let i = 0; i < Math.min(hours, dayPeriods - targetPIdx); i++) {
+      for (let i = 0; i < hours; i++) {
         if (constraints.subjects?.[cardData.subject]?.includes(`${targetDIdx}-${targetPIdx + i}`)) {
-          return { status: 'invalid', isSwap: false, reason: 'Ders için kapalı saat' };
+          return { status: 'invalid', isSwap: false, reason: `${cardData.subject} dersi için kapalı saat` };
         }
       }
     }
 
-    // 5. Check if placing here causes collision with other lessons
-    for (let i = 0; i < Math.min(hours, dayPeriods - targetPIdx); i++) {
-      const curP = targetPIdx + i;
-      // Teacher collision in another class
-      if (cardData.teachers?.length) {
-        for (const t of cardData.teachers) {
-          const tSched = schedules[t]?.[targetDIdx]?.[curP];
-          if (tSched) {
-            const parsed = parseCellData(tSched);
-            if (parsed && parsed.id !== cardData.id) {
-              if (!(currentDrag.source === 'timetable' && currentDrag.dIdx === targetDIdx && currentDrag.pIdx === curP)) {
-                // If it's the exact target slot being evaluated for swap, we will handle in step 6
-                if (t === targetRowKey && i === 0 && existingCellVal) {
-                  // Handled in step 6
-                } else {
-                  return { status: 'invalid', isSwap: false, reason: `${t} öğretmeni başka sınıfta derste` };
-                }
-              }
-            }
+    // 7. No displaced lessons -> clean move to empty slot
+    if (displacedBlocks.length === 0) {
+      return { status: 'valid', isSwap: false, reason: 'Uygun — boş saate taşı' };
+    }
+
+    // Helper to build a short human-readable label for a displaced card
+    const formatDisplacedLabel = (dCard: any) => {
+      const sub = dCard.subject || 'Ders';
+      const detail =
+        activeEntityType === 'teacher'
+          ? (dCard.classes || []).join(', ') || (dCard.teachers || []).join(', ')
+          : activeEntityType === 'class'
+          ? (dCard.teachers || []).join(', ')
+          : (dCard.classes || []).join(', ');
+      return detail ? `${sub} (${detail})` : sub;
+    };
+
+    // 8. Pool drop with collision -> colliding lesson(s) move to unassigned pool
+    if (currentDrag.source === 'pool') {
+      const label =
+        displacedBlocks.length === 1
+          ? `"${formatDisplacedLabel(displacedBlocks[0].cardData)}" havuza alınır`
+          : `Çakışan ${displacedBlocks.length} ders havuza alınır`;
+      return {
+        status: 'swap',
+        isSwap: true,
+        reason: label,
+        isPerfectSwap: false,
+      };
+    }
+
+    // 9. Timetable-to-timetable within the SAME row:
+    // Bilateral swap is ONLY allowed when there is 1 displaced lesson ON THE SAME ROW
+    // and it fits cleanly at (sourceDIdx, sourcePIdx) with zero overlap, zero closed hours, zero collisions.
+    if (displacedBlocks.length === 1 && displacedBlocks[0].onTargetRow) {
+      const disp = displacedBlocks[0];
+      const sourceDIdx = currentDrag.dIdx;
+      const sourcePIdx = currentDrag.pIdx;
+      const sourceDayMax = schoolSettings.weekDays[sourceDIdx]?.periods || 15;
+
+      const overlapsTargetSpan =
+        sourceDIdx === targetDIdx &&
+        !(sourcePIdx + disp.hours <= targetPIdx || sourcePIdx >= targetPIdx + hours);
+
+      let canReturnCleanly = sourcePIdx + disp.hours <= sourceDayMax && !overlapsTargetSpan;
+
+      if (canReturnCleanly) {
+        for (let i = 0; i < disp.hours; i++) {
+          const sp = sourcePIdx + i;
+          if (
+            disp.cardData.teachers?.some((t: string) => constraints.teachers?.[t]?.includes(`${sourceDIdx}-${sp}`)) ||
+            disp.cardData.classes?.some((c: string) => constraints.classes?.[c]?.includes(`${sourceDIdx}-${sp}`)) ||
+            disp.cardData.rooms?.some((r: string) => constraints.rooms?.[r]?.includes(`${sourceDIdx}-${sp}`)) ||
+            (disp.cardData.subject && constraints.subjects?.[disp.cardData.subject]?.includes(`${sourceDIdx}-${sp}`))
+          ) {
+            canReturnCleanly = false;
+            break;
+          }
+
+          const hasSourceCollision =
+            disp.cardData.teachers?.some((t: string) => {
+              const v = schedules[t]?.[sourceDIdx]?.[sp];
+              if (!v) return false;
+              const p = parseCellData(v);
+              return p && p.id !== cardData.id && p.id !== disp.cardData.id;
+            }) ||
+            disp.cardData.classes?.some((c: string) => {
+              const v = classSchedules[c]?.[sourceDIdx]?.[sp];
+              if (!v) return false;
+              const p = parseCellData(v);
+              return p && p.id !== cardData.id && p.id !== disp.cardData.id;
+            }) ||
+            disp.cardData.rooms?.some((r: string) => {
+              const v = roomSchedules[r]?.[sourceDIdx]?.[sp];
+              if (!v) return false;
+              const p = parseCellData(v);
+              return p && p.id !== cardData.id && p.id !== disp.cardData.id;
+            });
+
+          if (hasSourceCollision) {
+            canReturnCleanly = false;
+            break;
           }
         }
       }
-      // Class collision in another subject
-      if (cardData.classes?.length) {
-        for (const c of cardData.classes) {
-          const cSched = classSchedules[c]?.[targetDIdx]?.[curP];
-          if (cSched) {
-            const parsed = parseCellData(cSched);
-            if (parsed && parsed.id !== cardData.id) {
-              if (!(currentDrag.source === 'timetable' && currentDrag.dIdx === targetDIdx && currentDrag.pIdx === curP)) {
-                if (c === targetRowKey && i === 0 && existingCellVal) {
-                  // Handled in step 6
-                } else {
-                  return { status: 'invalid', isSwap: false, reason: `${c} sınıfının bu saatte başka dersi var` };
-                }
-              }
-            }
-          }
-        }
-      }
+
+      return {
+        status: 'swap',
+        isSwap: true,
+        reason: canReturnCleanly
+          ? `"${formatDisplacedLabel(disp.cardData)}" ile karşılıklı takas`
+          : `Takas yapılamıyor — "${formatDisplacedLabel(disp.cardData)}" havuza alınır`,
+        isPerfectSwap: canReturnCleanly,
+      };
     }
 
-    // 6. Existing lesson check (SWAP check)
-    const checkSched = previewType === 'teacher' ? schedules[targetRowKey] :
-                       previewType === 'class' ? classSchedules[targetRowKey] :
-                       previewType === 'room' ? roomSchedules[targetRowKey] :
-                       previewType === 'subject' ? subjectSchedules[targetRowKey] : null;
+    // Otherwise (displaced lesson belongs to another teacher/class colliding at target, or multiple displaced lessons):
+    // Displace all colliding lesson(s) cleanly to the unassigned pool!
+    const displaceReason =
+      displacedBlocks.length === 1
+        ? `Takas yapılamıyor — "${formatDisplacedLabel(displacedBlocks[0].cardData)}" havuza alınır`
+        : `Takas yapılamıyor — çakışan ${displacedBlocks.length} ders havuza alınır`;
 
-    let targetVal = existingCellVal;
-    if (!targetVal && checkSched) {
-      targetVal = checkSched[targetDIdx]?.[targetPIdx];
-    }
-
-    if (targetVal && targetVal !== '') {
-      const parsedTarget = parseCellData(targetVal);
-      if (parsedTarget && parsedTarget.id !== cardData.id) {
-        // Check if existing target card is locked
-        let targetCardLocked = false;
-        parsedTarget.teachers?.forEach((t: string) => {
-          if (lockedCells[`${t}-${targetDIdx}-${targetPIdx}`]) targetCardLocked = true;
-        });
-        parsedTarget.classes?.forEach((c: string) => {
-          if (lockedCells[`${c}-${targetDIdx}-${targetPIdx}`]) targetCardLocked = true;
-        });
-
-        if (targetCardLocked) {
-          return { status: 'invalid', isSwap: false, reason: 'Hedef kart kilitli' };
-        }
-
-        return { 
-          status: 'swap', 
-          isSwap: true, 
-          reason: currentDrag.source === 'timetable' ? 'Karşılıklı Takas Et' : 'Havuza Aktararak Takas Et',
-          isPerfectSwap: true
-        };
-      }
-    }
-
-    return { status: 'valid', isSwap: false, reason: 'Boş Hücreye Taşı (Tam Uygun)' };
+    return {
+      status: 'swap',
+      isSwap: true,
+      reason: displaceReason,
+      isPerfectSwap: false,
+    };
   };
 
-  const getCellCompatibility = (rowKey: string, absDIdx: number, pIdx: number, blockSize: number, cellVal?: any): 'valid' | 'swap' | 'invalid' | 'source' | null => {
+  const getCellCompatibility = (
+    rowKey: string,
+    absDIdx: number,
+    pIdx: number,
+    blockSize: number,
+    cellVal?: any,
+    overrideEntityType?: 'teacher' | 'class' | 'room' | 'subject'
+  ): 'valid' | 'swap' | 'invalid' | 'source' | null => {
     if (!activeDragging) return null;
-    if (activeDragging.source === 'timetable' && activeDragging.sourceEntity === rowKey && activeDragging.dIdx === absDIdx && activeDragging.pIdx === pIdx) {
+    if (
+      activeDragging.source === 'timetable' &&
+      activeDragging.sourceEntity === rowKey &&
+      activeDragging.dIdx === absDIdx &&
+      activeDragging.pIdx === pIdx
+    ) {
       return 'source';
     }
     const currentDrag = draggedItemRef.current || activeDragging;
-    const res = evaluateDropTarget(currentDrag, rowKey, absDIdx, pIdx, cellVal);
+    const res = evaluateDropTarget(currentDrag, rowKey, absDIdx, pIdx, cellVal, overrideEntityType);
     return res.status;
   };
 
@@ -4025,8 +4368,18 @@ function App() {
     cardA: any,
     slotA: { entity: string; dIdx: number; pIdx: number; hours: number },
     cardB: any,
-    slotB: { entity: string; dIdx: number; pIdx: number; hours: number }
+    slotB: { entity: string; dIdx: number; pIdx: number; hours: number },
+    mode: 'swap' | 'displace' = 'swap'
   ) => {
+    const hoursA = slotA.hours || cardA.hours || cardA.span || 1;
+    const hoursB = slotB.hours || cardB.hours || cardB.span || 1;
+
+    pushManualHistory(
+      mode === 'displace'
+        ? `"${cardA.subject}" taşıma ("${cardB.subject}" havuza)`
+        : `"${cardA.subject}" ⇄ "${cardB.subject}" takası`
+    );
+
     const newTSched = JSON.parse(JSON.stringify(schedules));
     const newCSched = JSON.parse(JSON.stringify(classSchedules));
     const newRSched = JSON.parse(JSON.stringify(roomSchedules));
@@ -4046,44 +4399,400 @@ function App() {
         classes: card.classes || [],
         rooms: card.rooms || [],
         subject: card.subject || '',
-        hours: h
+        hours: h,
+        span: h
       });
       for (let i = 0; i < h; i++) {
         card.teachers?.forEach((t: string) => {
-          if (!newTSched[t]) newTSched[t] = Array.from({length: 7}, () => Array(15).fill(''));
+          if (!newTSched[t]) newTSched[t] = Array.from({ length: 7 }, () => Array(15).fill(''));
           if (!newTSched[t][d]) newTSched[t][d] = Array(15).fill('');
           newTSched[t][d][p + i] = cardStr;
         });
         card.classes?.forEach((cl: string) => {
-          if (!newCSched[cl]) newCSched[cl] = Array.from({length: 7}, () => Array(15).fill(''));
+          if (!newCSched[cl]) newCSched[cl] = Array.from({ length: 7 }, () => Array(15).fill(''));
           if (!newCSched[cl][d]) newCSched[cl][d] = Array(15).fill('');
           newCSched[cl][d][p + i] = cardStr;
         });
         card.rooms?.forEach((r: string) => {
-          if (!newRSched[r]) newRSched[r] = Array.from({length: 7}, () => Array(15).fill(''));
+          if (!newRSched[r]) newRSched[r] = Array.from({ length: 7 }, () => Array(15).fill(''));
           if (!newRSched[r][d]) newRSched[r][d] = Array(15).fill('');
           newRSched[r][d][p + i] = cardStr;
         });
       }
     };
 
-    removeCardAt(cardA, slotA.dIdx, slotA.pIdx, slotA.hours || 1);
-    removeCardAt(cardB, slotB.dIdx, slotB.pIdx, slotB.hours || 1);
+    removeCardAt(cardA, slotA.dIdx, slotA.pIdx, hoursA);
+    removeCardAt(cardB, slotB.dIdx, slotB.pIdx, hoursB);
 
-    placeCardAt(cardA, slotB.dIdx, slotB.pIdx, slotA.hours || 1);
-    placeCardAt(cardB, slotA.dIdx, slotA.pIdx, slotB.hours || 1);
+    placeCardAt(cardA, slotB.dIdx, slotB.pIdx, hoursA);
+
+    if (mode === 'displace') {
+      setUnplacedCourses((prev) => [
+        ...prev,
+        {
+          id: cardB.id || generateId(),
+          teachers: cardB.teachers || [],
+          classes: cardB.classes || [],
+          rooms: cardB.rooms || [],
+          subject: cardB.subject || '',
+          hours: hoursB,
+          failCount: 0
+        }
+      ]);
+      setSchedules(newTSched);
+      setClassSchedules(newCSched);
+      setRoomSchedules(newRSched);
+      setSwapSimulationModal(null);
+      showToast(`"${cardA.subject}" taşındı; "${cardB.subject}" dağıtım havuzuna aktarıldı.`, 'info');
+      return;
+    }
+
+    placeCardAt(cardB, slotA.dIdx, slotA.pIdx, hoursB);
 
     setSchedules(newTSched);
     setClassSchedules(newCSched);
     setRoomSchedules(newRSched);
     setSwapSimulationModal(null);
-    showToast(`"${cardA.subject}" ile "${cardB.subject}" dersleri başarıyla takas edildi!`, "success");
+    showToast(`"${cardA.subject}" ile "${cardB.subject}" dersleri başarıyla takas edildi.`, 'success');
+  };
+
+  const handlePlaceInspectedCard = (card: any, dayIdx: number, periodIdx: number) => {
+    if (!card) return;
+    const hours = card.hours || card.span || 1;
+    const maxPeriods = schoolSettings.weekDays?.[dayIdx]?.periods || 15;
+    if (periodIdx < 0 || periodIdx + hours > maxPeriods) {
+      showToast('Seçilen saat blok uzunluğu için uygun değil.', 'error');
+      return;
+    }
+
+    pushManualHistory(`"${card.subject}" denetçiden yerleştirme`);
+
+    const newTSched = JSON.parse(JSON.stringify(schedules));
+    const newCSched = JSON.parse(JSON.stringify(classSchedules));
+    const newRSched = JSON.parse(JSON.stringify(roomSchedules));
+
+    const cardStr = JSON.stringify({
+      id: card.id || generateId(),
+      teachers: card.teachers || [],
+      classes: card.classes || [],
+      rooms: card.rooms || [],
+      subject: card.subject || '',
+      hours,
+      span: hours
+    });
+
+    for (let i = 0; i < hours; i++) {
+      const p = periodIdx + i;
+      (card.teachers || []).forEach((t: string) => {
+        if (!newTSched[t]) newTSched[t] = Array.from({ length: 7 }, () => Array(15).fill(''));
+        if (!newTSched[t][dayIdx]) newTSched[t][dayIdx] = Array(15).fill('');
+        newTSched[t][dayIdx][p] = cardStr;
+      });
+      (card.classes || []).forEach((cl: string) => {
+        if (!newCSched[cl]) newCSched[cl] = Array.from({ length: 7 }, () => Array(15).fill(''));
+        if (!newCSched[cl][dayIdx]) newCSched[cl][dayIdx] = Array(15).fill('');
+        newCSched[cl][dayIdx][p] = cardStr;
+      });
+      (card.rooms || []).forEach((r: string) => {
+        if (!newRSched[r]) newRSched[r] = Array.from({ length: 7 }, () => Array(15).fill(''));
+        if (!newRSched[r][dayIdx]) newRSched[r][dayIdx] = Array(15).fill('');
+        newRSched[r][dayIdx][p] = cardStr;
+      });
+    }
+
+    setSchedules(newTSched);
+    setClassSchedules(newCSched);
+    setRoomSchedules(newRSched);
+    setUnplacedCourses((prev) => prev.filter((c) => c.id !== card.id));
+    setInspectingCard(null);
+    const dayName = schoolSettings.weekDays?.[dayIdx]?.name || `Gün ${dayIdx + 1}`;
+    showToast(`"${card.subject}" ${dayName} ${periodIdx + 1}. saate yerleştirildi.`, 'success');
   };
 
   const isDropTargetValid = (cardData: any, blockSize: number, targetDIdx: number, targetPIdx: number, dragInfo?: any) => {
     const evalRes = evaluateDropTarget(dragInfo || { cardData, blockSize }, dragInfo?.sourceEntity || '', targetDIdx, targetPIdx);
     return evalRes.status !== 'invalid';
   };
+
+  // Keep latest drag dependencies accessible to window pointer listeners with zero stale closures
+  latestMatrixDragDepsRef.current = {
+    evaluateDropTarget,
+    handleDropToTimetable: (
+      e: any,
+      destEntity: any,
+      targetDIdx: number,
+      targetPIdx: number,
+      targetBlockSize: number,
+      existingValue: any,
+      overrideEntityType?: 'teacher' | 'class' | 'room' | 'subject',
+      fallbackPayload?: any
+    ) => handleDropToTimetable(e, destEntity, targetDIdx, targetPIdx, targetBlockSize, existingValue, overrideEntityType, fallbackPayload),
+    handleDropToPool: (e: any, fallbackPayload?: any) => handleDropToPool(e, fallbackPayload),
+    schedules,
+    classSchedules,
+    roomSchedules,
+    previewType,
+    lockedCells,
+    showToast,
+  };
+
+  const getMatrixCellRawValue = (rowKey: string, dIdx: number, pIdx: number) => {
+    const deps = latestMatrixDragDepsRef.current;
+    if (deps.previewType === 'teacher') return deps.schedules?.[rowKey]?.[dIdx]?.[pIdx] || '';
+    if (deps.previewType === 'class') return deps.classSchedules?.[rowKey]?.[dIdx]?.[pIdx] || '';
+    if (deps.previewType === 'room') return deps.roomSchedules?.[rowKey]?.[dIdx]?.[pIdx] || '';
+    return '';
+  };
+
+  const startMatrixPointerDrag = (e: React.PointerEvent, dragObj: any) => {
+    // Allow normal touch tap-to-swap without interfering with mobile scrolling
+    if (e.pointerType === 'touch') return;
+    if (e.button !== 0) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('button, input, select, textarea, a')) return;
+
+    matrixPointerPosRef.current = { x: e.clientX, y: e.clientY };
+    matrixPointerDragRef.current = {
+      active: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      dragObj,
+      lastHitKey: null,
+      overPool: false,
+    };
+  };
+
+  useEffect(() => {
+    const cancelMatrixPointerDrag = () => {
+      const session = matrixPointerDragRef.current;
+      matrixPointerDragRef.current = null;
+      if (session?.active) {
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        draggedItemRef.current = null;
+        setActiveDragging(null);
+        setHoveredDropTarget(null);
+        setPoolDragOver(false);
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const session = matrixPointerDragRef.current;
+      if (!session) return;
+
+      const deps = latestMatrixDragDepsRef.current;
+      matrixPointerPosRef.current = { x: e.clientX, y: e.clientY };
+
+      if (!session.active) {
+        if (Math.hypot(e.clientX - session.startX, e.clientY - session.startY) < 5) {
+          return;
+        }
+
+        // Verify timetable card isn't locked before activating drag
+        if (session.dragObj.source === 'timetable') {
+          const cData = session.dragObj.cardData;
+          const bSize = session.dragObj.blockSize || 1;
+          const dIdx = session.dragObj.dIdx;
+          const pIdx = session.dragObj.pIdx;
+          const sEntity = session.dragObj.sourceEntity;
+          let isLocked = false;
+          for (let i = 0; i < bSize; i++) {
+            const curP = pIdx + i;
+            if (
+              deps.lockedCells?.[`${sEntity}-${dIdx}-${curP}`] ||
+              cData?.teachers?.some((t: string) => deps.lockedCells?.[`${t}-${dIdx}-${curP}`]) ||
+              cData?.classes?.some((c: string) => deps.lockedCells?.[`${c}-${dIdx}-${curP}`]) ||
+              cData?.rooms?.some((r: string) => deps.lockedCells?.[`${r}-${dIdx}-${curP}`])
+            ) {
+              isLocked = true;
+              break;
+            }
+          }
+          if (isLocked) {
+            matrixPointerDragRef.current = null;
+            deps.showToast?.('Kilitli kartlar sürüklenemez. Önce kilidi açın.', 'warning');
+            return;
+          }
+        }
+
+        session.active = true;
+        draggedItemRef.current = session.dragObj;
+        document.body.style.cursor = 'grabbing';
+        document.body.style.userSelect = 'none';
+
+        if (session.dragObj.source === 'pool') {
+          setActiveDragging({
+            source: 'pool',
+            subject: session.dragObj.cardData?.subject || '',
+            hours: session.dragObj.blockSize || 1,
+            cardData: session.dragObj.cardData,
+          });
+        } else {
+          setActiveDragging({
+            source: 'timetable',
+            subject: session.dragObj.cardData?.subject || '',
+            hours: session.dragObj.blockSize || 1,
+            cardData: session.dragObj.cardData,
+            sourceEntity: session.dragObj.sourceEntity,
+            dIdx: session.dragObj.dIdx,
+            pIdx: session.dragObj.pIdx,
+          });
+        }
+      }
+
+      // Move crisp floating ghost card directly via DOM ref (60fps, zero React re-renders)
+      if (matrixDragGhostRef.current) {
+        matrixDragGhostRef.current.style.transform = `translate3d(${e.clientX + 14}px, ${e.clientY + 14}px, 0)`;
+      }
+
+      // Gentle edge auto-scroll for the scrollable timetable matrix
+      const scrollEl = matrixScrollRef.current;
+      if (scrollEl) {
+        const rect = scrollEl.getBoundingClientRect();
+        const edge = 48;
+        if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+          if (e.clientX - rect.left < edge) scrollEl.scrollLeft -= 14;
+          else if (rect.right - e.clientX < edge) scrollEl.scrollLeft += 14;
+          if (e.clientY - rect.top < edge) scrollEl.scrollTop -= 12;
+          else if (rect.bottom - e.clientY < edge) scrollEl.scrollTop += 12;
+        }
+      }
+
+      const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+      const poolZone = hitEl?.closest('[data-matrix-drop-zone="pool"]');
+      if (poolZone && session.dragObj.source === 'timetable') {
+        if (!session.overPool) {
+          session.overPool = true;
+          session.lastHitKey = null;
+          setPoolDragOver(true);
+          setHoveredDropTarget(null);
+        }
+        return;
+      } else if (session.overPool) {
+        session.overPool = false;
+        setPoolDragOver(false);
+      }
+
+      const cellZone = hitEl?.closest('[data-matrix-drop-zone="cell"]') as HTMLElement | null;
+      if (cellZone) {
+        const rowKey = cellZone.dataset.rowKey || '';
+        const dIdx = Number(cellZone.dataset.dayIdx);
+        const pIdx = Number(cellZone.dataset.periodIdx);
+        const blockSize = Number(cellZone.dataset.blockSize || '1');
+        const hitKey = `${rowKey}|${dIdx}|${pIdx}`;
+
+        if (hitKey !== session.lastHitKey) {
+          session.lastHitKey = hitKey;
+          const existingVal = getMatrixCellRawValue(rowKey, dIdx, pIdx);
+          const evaluation = deps.evaluateDropTarget(session.dragObj, rowKey, dIdx, pIdx, existingVal);
+          const parsedTargetCard = existingVal ? parseCellData(existingVal) : null;
+          setHoveredDropTarget({
+            rowKey,
+            dIdx,
+            pIdx,
+            blockSize,
+            evaluation,
+            targetCardData: parsedTargetCard,
+          });
+        }
+      } else if (session.lastHitKey !== null) {
+        session.lastHitKey = null;
+        setHoveredDropTarget(null);
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      const session = matrixPointerDragRef.current;
+      if (!session) return;
+      matrixPointerDragRef.current = null;
+
+      if (!session.active) return;
+
+      // Suppress the synthetic click event that fires immediately after pointerup
+      matrixSuppressClickUntilRef.current = Date.now() + 260;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+
+      const deps = latestMatrixDragDepsRef.current;
+      const dragObj = session.dragObj;
+
+      draggedItemRef.current = null;
+      setActiveDragging(null);
+      setHoveredDropTarget(null);
+      setPoolDragOver(false);
+
+      const fallbackPayload =
+        dragObj.source === 'pool'
+          ? { source: 'pool', card: dragObj.card || dragObj.cardData }
+          : {
+              source: 'timetable',
+              sourceEntity: dragObj.sourceEntity,
+              dIdx: dragObj.dIdx,
+              pIdx: dragObj.pIdx,
+              blockSize: dragObj.blockSize,
+              targetValue: dragObj.targetValue,
+            };
+
+      const syntheticEvent = {
+        preventDefault: () => {},
+        dataTransfer: { getData: () => JSON.stringify(fallbackPayload) },
+      };
+
+      const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+      if (hitEl?.closest('[data-matrix-drop-zone="pool"]') && dragObj.source === 'timetable') {
+        deps.handleDropToPool(syntheticEvent, fallbackPayload);
+        return;
+      }
+
+      const cellZone = hitEl?.closest('[data-matrix-drop-zone="cell"]') as HTMLElement | null;
+      if (cellZone) {
+        const rowKey = cellZone.dataset.rowKey || '';
+        const dIdx = Number(cellZone.dataset.dayIdx);
+        const pIdx = Number(cellZone.dataset.periodIdx);
+        const blockSize = Number(cellZone.dataset.blockSize || '1');
+        const existingVal = getMatrixCellRawValue(rowKey, dIdx, pIdx);
+        deps.handleDropToTimetable(
+          syntheticEvent,
+          rowKey,
+          dIdx,
+          pIdx,
+          blockSize,
+          existingVal,
+          undefined,
+          fallbackPayload
+        );
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && matrixPointerDragRef.current?.active) {
+        cancelMatrixPointerDrag();
+      }
+    };
+
+    const onCaptureClick = (e: MouseEvent) => {
+      if (Date.now() < matrixSuppressClickUntilRef.current) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', cancelMatrixPointerDrag);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('click', onCaptureClick, true);
+
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', cancelMatrixPointerDrag);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('click', onCaptureClick, true);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, []);
 
   const handleDragStart = (e: any, sourceEntity: any, dIdx: number, pIdx: number, targetValue: any, blockSize: number) => {
      if (!targetValue) return; 
@@ -4097,9 +4806,14 @@ function App() {
          if (lockedCells[`${t}-${dIdx}-${pIdx + i}`]) isLocked = true;
        }
      });
+     cardData.classes?.forEach((c: string) => {
+       for (let i = 0; i < (blockSize || 1); i++) {
+         if (lockedCells[`${c}-${dIdx}-${pIdx + i}`]) isLocked = true;
+       }
+     });
      if (isLocked) {
        e.preventDefault();
-       showToast("Kilitli kartlar sürüklenebilir değil. Önce kilidi açın.", "warning");
+       showToast("Kilitli kartlar sürüklenemez. Önce kilidi açın.", "warning");
        return;
      }
 
@@ -4109,72 +4823,76 @@ function App() {
        blockSize: blockSize || 1,
        sourceEntity,
        dIdx,
-       pIdx
+       pIdx,
+       targetValue
      };
      draggedItemRef.current = dragObj;
-     setActiveDragging({ 
-       source: 'timetable', 
-       subject: cardData.subject || '', 
-       hours: blockSize || 1,
-       cardData,
-       sourceEntity,
-       dIdx,
-       pIdx
-     });
 
      e.dataTransfer.effectAllowed = 'move';
-     e.dataTransfer.setData('text/plain', JSON.stringify({ 
-       source: 'timetable', 
-       sourceEntity, 
-       dIdx, 
-       pIdx, 
-       targetValue, 
-       blockSize 
-     }));
+     try {
+       e.dataTransfer.setData('text/plain', JSON.stringify({ 
+         source: 'timetable', 
+         sourceEntity, 
+         dIdx, 
+         pIdx, 
+         targetValue, 
+         blockSize 
+       }));
+     } catch {
+       // Fallback ref guarantees reliable drops
+     }
 
-     const targetEl = e.currentTarget as HTMLElement;
-     setTimeout(() => {
-       if (targetEl) targetEl.classList.add('opacity-40');
-     }, 0);
+     requestAnimationFrame(() => {
+       if (draggedItemRef.current === dragObj) {
+         setActiveDragging({ 
+           source: 'timetable', 
+           subject: cardData.subject || '', 
+           hours: blockSize || 1,
+           cardData,
+           sourceEntity,
+           dIdx,
+           pIdx
+         });
+       }
+     });
   };
 
   const handlePoolDragStart = (e: any, card: any) => {
      const dragObj = {
        source: 'pool',
        cardData: card,
+       card,
        blockSize: card?.hours || 1
      };
      draggedItemRef.current = dragObj;
-     setActiveDragging({ 
-       source: 'pool', 
-       subject: card?.subject || '', 
-       hours: card?.hours || 1,
-       cardData: card
-     });
 
      e.dataTransfer.effectAllowed = 'move';
-     e.dataTransfer.setData('text/plain', JSON.stringify({ 
-       source: 'pool', 
-       card 
-     }));
+     try {
+       e.dataTransfer.setData('text/plain', JSON.stringify({ 
+         source: 'pool', 
+         card 
+       }));
+     } catch {
+       // Fallback ref guarantees reliable drops
+     }
 
-     const targetEl = e.currentTarget as HTMLElement;
-     setTimeout(() => {
-       if (targetEl) targetEl.classList.add('opacity-40');
-     }, 0);
+     requestAnimationFrame(() => {
+       if (draggedItemRef.current === dragObj) {
+         setActiveDragging({ 
+           source: 'pool', 
+           subject: card?.subject || '', 
+           hours: card?.hours || 1,
+           cardData: card
+         });
+       }
+     });
   };
 
-  const handleDragEnd = (e?: any) => {
+  const handleDragEnd = () => {
      draggedItemRef.current = null;
      setActiveDragging(null);
      setHoveredDropTarget(null);
      setPoolDragOver(false);
-     document.querySelectorAll('.droppable-valid, .droppable-invalid, .droppable-swap').forEach(el => {
-       el.classList.remove('droppable-valid', 'droppable-invalid', 'droppable-swap');
-     });
-     if (e?.currentTarget) {
-       (e.currentTarget as HTMLElement).classList.remove('opacity-40');
-     }
   };
 
   const handleCellDragEnter = (e: React.DragEvent<HTMLElement>, targetRowKey: string, targetDIdx: number, targetPIdx: number, targetBlockSize: number, existingVal?: any) => {
@@ -4183,69 +4901,147 @@ function App() {
      if (!currentDrag) return;
 
      const evaluation = evaluateDropTarget(currentDrag, targetRowKey, targetDIdx, targetPIdx, existingVal);
-     const targetEl = e.currentTarget;
-     targetEl.classList.remove('droppable-valid', 'droppable-invalid', 'droppable-swap');
-
-     if (evaluation.status === 'swap') {
-       targetEl.classList.add('droppable-swap');
-     } else if (evaluation.status === 'valid') {
-       targetEl.classList.add('droppable-valid');
-     } else {
-       targetEl.classList.add('droppable-invalid');
-     }
-
      const parsedTargetCard = existingVal ? parseCellData(existingVal) : null;
-     setHoveredDropTarget({
-       rowKey: targetRowKey,
-       dIdx: targetDIdx,
-       pIdx: targetPIdx,
-       blockSize: targetBlockSize,
-       evaluation,
-       targetCardData: parsedTargetCard
+     setHoveredDropTarget((prev) => {
+       if (
+         prev &&
+         prev.rowKey === targetRowKey &&
+         prev.dIdx === targetDIdx &&
+         prev.pIdx === targetPIdx &&
+         prev.evaluation.status === evaluation.status
+       ) {
+         return prev;
+       }
+       return {
+         rowKey: targetRowKey,
+         dIdx: targetDIdx,
+         pIdx: targetPIdx,
+         blockSize: targetBlockSize,
+         evaluation,
+         targetCardData: parsedTargetCard,
+       };
      });
   };
 
   const handleCellDragLeave = (e: React.DragEvent<HTMLElement>) => {
      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-       e.currentTarget.classList.remove('droppable-valid', 'droppable-invalid', 'droppable-swap');
+       setHoveredDropTarget((prev) => prev ? prev : null);
      }
   };
 
   const handleCellDragOver = (e: React.DragEvent<HTMLElement>, targetRowKey: string, targetDIdx: number, targetPIdx: number, targetBlockSize: number, existingVal?: any) => {
      e.preventDefault();
-     e.dataTransfer.dropEffect = 'move';
-     const targetEl = e.currentTarget;
-     if (!targetEl.classList.contains('droppable-valid') && !targetEl.classList.contains('droppable-invalid') && !targetEl.classList.contains('droppable-swap')) {
-       const currentDrag = draggedItemRef.current || activeDragging;
-       if (currentDrag) {
-         const evaluation = evaluateDropTarget(currentDrag, targetRowKey, targetDIdx, targetPIdx, existingVal);
-         if (evaluation.status === 'swap') {
-           targetEl.classList.add('droppable-swap');
-         } else if (evaluation.status === 'valid') {
-           targetEl.classList.add('droppable-valid');
-         } else {
-           targetEl.classList.add('droppable-invalid');
-         }
-       }
+     const currentDrag = draggedItemRef.current || activeDragging;
+     if (!currentDrag) return;
+     const evaluation = evaluateDropTarget(currentDrag, targetRowKey, targetDIdx, targetPIdx, existingVal);
+     e.dataTransfer.dropEffect = evaluation.status === 'invalid' ? 'none' : 'move';
+
+     if (
+       !hoveredDropTarget ||
+       hoveredDropTarget.rowKey !== targetRowKey ||
+       hoveredDropTarget.dIdx !== targetDIdx ||
+       hoveredDropTarget.pIdx !== targetPIdx ||
+       hoveredDropTarget.evaluation.status !== evaluation.status
+     ) {
+       const parsedTargetCard = existingVal ? parseCellData(existingVal) : null;
+       setHoveredDropTarget({
+         rowKey: targetRowKey,
+         dIdx: targetDIdx,
+         pIdx: targetPIdx,
+         blockSize: targetBlockSize,
+         evaluation,
+         targetCardData: parsedTargetCard,
+       });
      }
   };
 
   const handleCellDrop = (e: React.DragEvent<HTMLElement>, destEntity: any, targetDIdx: number, targetPIdx: number, targetBlockSize: number, existingValue: any) => {
-     e.currentTarget.classList.remove('droppable-valid', 'droppable-invalid', 'droppable-swap');
-     document.querySelectorAll('.droppable-valid, .droppable-invalid, .droppable-swap').forEach(el => {
-       el.classList.remove('droppable-valid', 'droppable-invalid', 'droppable-swap');
-     });
+     const fallback = draggedItemRef.current;
+     const fallbackPayload = fallback
+       ? fallback.source === 'pool'
+         ? { source: 'pool', card: fallback.card || fallback.cardData }
+         : {
+             source: 'timetable',
+             sourceEntity: fallback.sourceEntity,
+             dIdx: fallback.dIdx,
+             pIdx: fallback.pIdx,
+             blockSize: fallback.blockSize,
+             targetValue: fallback.targetValue,
+           }
+       : undefined;
+
      draggedItemRef.current = null;
      setActiveDragging(null);
      setHoveredDropTarget(null);
      setPoolDragOver(false);
-     handleDropToTimetable(e, destEntity, targetDIdx, targetPIdx, targetBlockSize, existingValue);
+     handleDropToTimetable(e, destEntity, targetDIdx, targetPIdx, targetBlockSize, existingValue, undefined, fallbackPayload);
   };
 
-  const handleDropToTimetable = (e: any, destEntity: any, targetDIdx: number, targetPIdx: number, targetBlockSize: number, existingValue: any) => {
+  const handleDropToTimetable = (
+    e: any,
+    destEntity: any,
+    targetDIdx: number,
+    targetPIdx: number,
+    targetBlockSize: number,
+    existingValue: any,
+    overrideEntityType?: 'teacher' | 'class' | 'room' | 'subject',
+    fallbackPayload?: any
+  ) => {
      e.preventDefault();
-     const payload = JSON.parse(e.dataTransfer.getData('text/plain') || "null");
+     const activeEntityType = (overrideEntityType || previewType) as 'teacher' | 'class' | 'room' | 'subject';
+
+     let payload: any = null;
+     try {
+       const raw = e?.dataTransfer?.getData?.('text/plain');
+       if (raw) payload = JSON.parse(raw);
+     } catch {
+       payload = null;
+     }
+     if (!payload && fallbackPayload) {
+       payload = fallbackPayload;
+     }
      if (!payload) return;
+
+     // Validate conflict/constraints via unified evaluator first to guarantee zero schedule corruption
+     const evalDragObj =
+       payload.source === 'pool'
+         ? { source: 'pool', cardData: payload.card, blockSize: payload.card?.hours || 1 }
+         : {
+             source: 'timetable',
+             sourceEntity: payload.sourceEntity,
+             dIdx: payload.dIdx,
+             pIdx: payload.pIdx,
+             blockSize: payload.blockSize || 1,
+             cardData: parseCellData(payload.targetValue),
+           };
+
+     if (!evalDragObj.cardData) return;
+
+     // Dropped on the exact same slot -> silent no-op
+     if (
+       payload.source === 'timetable' &&
+       payload.sourceEntity === destEntity &&
+       payload.dIdx === targetDIdx &&
+       payload.pIdx === targetPIdx
+     ) {
+       return;
+     }
+
+     const dropEval = evaluateDropTarget(
+       evalDragObj,
+       destEntity,
+       targetDIdx,
+       targetPIdx,
+       existingValue,
+       activeEntityType
+     );
+
+     if (dropEval.status === 'invalid') {
+       if (dropEval.reason && dropEval.reason !== 'Aynı hücre') {
+         showToast(`Taşınamadı: ${dropEval.reason}`, "error");
+       }
+       return;
+     }
 
      const newTSched = JSON.parse(JSON.stringify(schedules));
      const newCSched = JSON.parse(JSON.stringify(classSchedules));
@@ -4300,6 +5096,32 @@ function App() {
 
      const dayMaxPeriods = schoolSettings.weekDays[targetDIdx]?.periods || 8;
 
+     const pushDisplacedToPool = (item: { cardData: any; hours: number }) => {
+        const existingIds = new Set(newUnplaced.map((u) => u.id));
+        const nextId =
+          item.cardData.id && !existingIds.has(item.cardData.id)
+            ? item.cardData.id
+            : generateId();
+        newUnplaced.push({
+          id: nextId,
+          teachers: [...(item.cardData.teachers || [])],
+          classes: [...(item.cardData.classes || [])],
+          rooms: [...(item.cardData.rooms || [])],
+          subject: item.cardData.subject || '',
+          hours: item.hours,
+          failCount: 0,
+        });
+     };
+
+     const formatDisplacedOwner = (dCard: any) => {
+        const parts = [
+          dCard.subject || 'Ders',
+          dCard.classes?.length ? dCard.classes.join(', ') : '',
+          dCard.teachers?.length ? dCard.teachers.join(', ') : '',
+        ].filter(Boolean);
+        return parts.join(' · ');
+     };
+
      // 1. DRAG FROM POOL
      if (payload.source === 'pool') {
         const sourceHours = payload.card.hours || 1;
@@ -4312,160 +5134,77 @@ function App() {
             return;
         }
 
-        // Auto split if overflowing day bounds
+        const displacedItems = collectDisplacedBlocks(
+          sourceCardData,
+          fitHours,
+          targetDIdx,
+          targetPIdx,
+          newTSched,
+          newCSched,
+          newRSched,
+          destEntity,
+          activeEntityType,
+          existingValue,
+          { source: 'pool' }
+        );
+
+        // Save undo snapshot right before mutating
+        pushManualHistory(`"${sourceCardData.subject}" yerleşimi`);
+
         if (overflowHours > 0) {
             for (let k = 0; k < overflowHours; k++) {
                 newUnplaced.push({
                     id: generateId(),
-                    teachers: sourceCardData.teachers || [],
-                    classes: sourceCardData.classes || [],
-                    rooms: sourceCardData.rooms || [],
+                    teachers: [...(sourceCardData.teachers || [])],
+                    classes: [...(sourceCardData.classes || [])],
+                    rooms: [...(sourceCardData.rooms || [])],
                     subject: sourceCardData.subject || '',
                     hours: 1,
                     failCount: 0
                 });
             }
-            showToast(`Günün son saati aşıldığı için ${sourceHours} saatlik blok ders 1'er saatlik kartlara bölündü.`, "info");
         }
 
-        // Check target & subsequent periods in target span [targetPIdx ... targetPIdx + fitHours - 1]
-        const displacedItems: { cardStr: string; cardData: any; dIdx: number; pStart: number; hours: number }[] = [];
-        const seenIds = new Set<string>();
-
-        const checkSched = previewType === 'teacher' ? newTSched[destEntity] :
-                           previewType === 'class' ? newCSched[destEntity] :
-                           previewType === 'room' ? newRSched[destEntity] : null;
-
-        for (let offset = 0; offset < fitHours; offset++) {
-            const curTargetP = targetPIdx + offset;
-            let cellVal = checkSched?.[targetDIdx]?.[curTargetP];
-            if (!cellVal && offset === 0 && existingValue) {
-                cellVal = existingValue;
-            }
-            if (cellVal && cellVal !== '') {
-                const cData = parseCellData(cellVal);
-                const cardId = cData?.id || cellVal;
-                if (cData && !seenIds.has(cardId)) {
-                    seenIds.add(cardId);
-                    let pStart = curTargetP;
-                    while (pStart > 0 && checkSched?.[targetDIdx]?.[pStart - 1] === cellVal) {
-                        pStart--;
-                    }
-                    let pEnd = curTargetP;
-                    while (pEnd < dayMaxPeriods && checkSched?.[targetDIdx]?.[pEnd] === cellVal) {
-                        pEnd++;
-                    }
-                    const cardHours = Math.max(1, pEnd - pStart);
-                    displacedItems.push({
-                        cardStr: cellVal,
-                        cardData: cData,
-                        dIdx: targetDIdx,
-                        pStart,
-                        hours: cardHours
-                    });
-                }
-            }
-        }
-
-        // Check if any displaced cards are locked
-        const hasLockedDisplaced = displacedItems.some(item => {
-          return item.cardData.teachers?.some((t: string) => {
-            for (let i = 0; i < item.hours; i++) {
-              if (lockedCells[`${t}-${item.dIdx}-${item.pStart + i}`]) return true;
-            }
-            return false;
-          });
-        });
-        if (hasLockedDisplaced) {
-          showToast("Hedefteki ders kilitli olduğu için yer değiştirilemez!", "error");
-          return;
-        }
-
-        // Cleanly remove any existing/displaced cards from all entities
-        displacedItems.forEach(item => {
+        // Remove all displaced blocks across all schedule maps and move them to unassigned pool
+        displacedItems.forEach((item) => {
             executeRemoval(item.cardData, item.hours, item.dIdx, item.pStart);
-            newUnplaced.push({
-                id: item.cardData.id || generateId(),
-                teachers: item.cardData.teachers || [],
-                classes: item.cardData.classes || [],
-                rooms: item.cardData.rooms || [],
-                subject: item.cardData.subject || '',
-                hours: item.hours,
-                failCount: 0
-            });
+            pushDisplacedToPool(item);
         });
 
-        // Place the pool card (or the fitted split block)
-        let targetTeachers = [...(sourceCardData.teachers || [])];
-        let targetClasses = [...(sourceCardData.classes || [])];
-        let targetRooms = [...(sourceCardData.rooms || [])];
-        
-        if (previewType === 'teacher' && payload.sourceEntity !== destEntity) {
-            targetTeachers = targetTeachers.filter(t => t !== payload.sourceEntity);
-            if (!targetTeachers.includes(destEntity)) targetTeachers.push(destEntity);
-        }
-        if (previewType === 'class' && payload.sourceEntity !== destEntity) {
-            targetClasses = targetClasses.filter(c => c !== payload.sourceEntity);
-            if (!targetClasses.includes(destEntity)) targetClasses.push(destEntity);
-        }
-        if (previewType === 'room' && payload.sourceEntity !== destEntity) {
-            targetRooms = targetRooms.filter(r => r !== payload.sourceEntity);
-            if (!targetRooms.includes(destEntity)) targetRooms.push(destEntity);
-        }
-
-        // Constraint check before placing pool card
-        const hasPoolConstraintViolation = targetTeachers.some(t => {
-          for (let i = 0; i < fitHours; i++) {
-            if (constraints.teachers?.[t]?.includes(`${targetDIdx}-${targetPIdx + i}`)) return true;
-          }
-          return false;
-        }) || targetClasses.some(c => {
-          for (let i = 0; i < fitHours; i++) {
-            if (constraints.classes?.[c]?.includes(`${targetDIdx}-${targetPIdx + i}`)) return true;
-          }
-          return false;
-        }) || targetRooms.some(r => {
-          for (let i = 0; i < fitHours; i++) {
-            if (constraints.rooms?.[r]?.includes(`${targetDIdx}-${targetPIdx + i}`)) return true;
-          }
-          return false;
-        }) || (sourceCardData.subject && (() => {
-          for (let i = 0; i < fitHours; i++) {
-            if (constraints.subjects?.[sourceCardData.subject]?.includes(`${targetDIdx}-${targetPIdx + i}`)) return true;
-          }
-          return false;
-        })());
-
-        if (hasPoolConstraintViolation) {
-          showToast("Hedef saat/gün kısıtlı (kapalı) olarak ayarlanmış! Ders yerleştirilemez.", "error");
-          return;
-        }
-
-        const placedCardStr = JSON.stringify({ 
-          id: sourceCardData.id || generateId(), 
-          teachers: targetTeachers, 
-          classes: targetClasses, 
-          rooms: targetRooms, 
+        // Keep original teacher/class/room ownership untouched
+        const placedCardStr = JSON.stringify({
+          id: sourceCardData.id || generateId(),
+          teachers: [...(sourceCardData.teachers || [])],
+          classes: [...(sourceCardData.classes || [])],
+          rooms: [...(sourceCardData.rooms || [])],
           subject: sourceCardData.subject || '',
           hours: fitHours
         });
         executePlacement(placedCardStr, fitHours, targetDIdx, targetPIdx);
-        newUnplaced = newUnplaced.filter(c => c.id !== sourceCardData.id);
+        newUnplaced = newUnplaced.filter((c) => c.id !== sourceCardData.id);
 
         setUnplacedCourses(newUnplaced);
-        setSchedules(newTSched); 
-        setClassSchedules(newCSched); 
+        setSchedules(newTSched);
+        setClassSchedules(newCSched);
         setRoomSchedules(newRSched);
-        
-        if (displacedItems.length > 0) {
-          showToast(`"${sourceCardData.subject}" yerleştirildi; önceki "${displacedItems[0].cardData.subject}" havuza aktarıldı.`, "info");
+
+        if (displacedItems.length === 1) {
+          showToast(
+            `"${sourceCardData.subject}" yerleştirildi; çakışan "${formatDisplacedOwner(displacedItems[0].cardData)}" atanmamış ders kartına dönüştürüldü.`,
+            "info"
+          );
+        } else if (displacedItems.length > 1) {
+          showToast(
+            `"${sourceCardData.subject}" yerleştirildi; çakışan ${displacedItems.length} ders atanmamış ders kartına dönüştürüldü.`,
+            "info"
+          );
         } else {
           showToast(`"${sourceCardData.subject}" programa yerleştirildi.`, "success");
         }
         return;
      }
 
-     // 2. DRAG FROM TIMETABLE (Move or Swap Cards)
+     // 2. DRAG FROM TIMETABLE (Same-Row Move, Bilateral Swap, or Displace-to-Pool)
      if (payload.source === 'timetable') {
         const sourceDIdx = payload.dIdx;
         const sourcePIdx = payload.pIdx;
@@ -4475,137 +5214,63 @@ function App() {
 
         if (!sourceCardData) return;
 
-        // Dropped on the same exact position
-        if (payload.sourceEntity === destEntity && sourceDIdx === targetDIdx && sourcePIdx === targetPIdx) return;
+        // Enforce strict same-row ownership as a safety guard
+        if (payload.sourceEntity && payload.sourceEntity !== destEntity) {
+          showToast("Ders yalnızca kendi satırı içinde taşınabilir.", "error");
+          return;
+        }
 
-        // Check if source card is locked
+        // Check if source card is locked across teachers, classes, or rooms
         let isSourceLocked = false;
-        sourceCardData.teachers?.forEach((t: string) => {
-          for (let i = 0; i < sourceHours; i++) {
-            if (lockedCells[`${t}-${sourceDIdx}-${sourcePIdx + i}`]) isSourceLocked = true;
+        for (let i = 0; i < sourceHours; i++) {
+          const sp = sourcePIdx + i;
+          if (
+            lockedCells[`${destEntity}-${sourceDIdx}-${sp}`] ||
+            sourceCardData.teachers?.some((t: string) => lockedCells[`${t}-${sourceDIdx}-${sp}`]) ||
+            sourceCardData.classes?.some((c: string) => lockedCells[`${c}-${sourceDIdx}-${sp}`]) ||
+            sourceCardData.rooms?.some((r: string) => lockedCells[`${r}-${sourceDIdx}-${sp}`])
+          ) {
+            isSourceLocked = true;
+            break;
           }
-        });
+        }
         if (isSourceLocked) {
           showToast("Kilitli dersin yerini değiştiremezsiniz! Önce kilidi açın.", "error");
           return;
         }
 
-        // Check if target slot is locked for destEntity
-        for (let i = 0; i < sourceHours; i++) {
-          if (lockedCells[`${destEntity}-${targetDIdx}-${targetPIdx + i}`]) {
-            showToast("Hedefteki saat kilitli olduğu için yer değiştirilemez!", "error");
-            return;
-          }
-        }
-
-        // Constraint check for target slot before moving
-        let tempTargetTeachers = [...(sourceCardData.teachers || [])];
-        let tempTargetClasses = [...(sourceCardData.classes || [])];
-        let tempTargetRooms = [...(sourceCardData.rooms || [])];
-        if (previewType === 'teacher' && payload.sourceEntity !== destEntity) {
-            tempTargetTeachers = tempTargetTeachers.filter(t => t !== payload.sourceEntity);
-            if (!tempTargetTeachers.includes(destEntity)) tempTargetTeachers.push(destEntity);
-        }
-        if (previewType === 'class' && payload.sourceEntity !== destEntity) {
-            tempTargetClasses = tempTargetClasses.filter(c => c !== payload.sourceEntity);
-            if (!tempTargetClasses.includes(destEntity)) tempTargetClasses.push(destEntity);
-        }
-        if (previewType === 'room' && payload.sourceEntity !== destEntity) {
-            tempTargetRooms = tempTargetRooms.filter(r => r !== payload.sourceEntity);
-            if (!tempTargetRooms.includes(destEntity)) tempTargetRooms.push(destEntity);
-        }
-
         const fitHours = Math.max(0, Math.min(sourceHours, dayMaxPeriods - targetPIdx));
-        const hasTimetableConstraintViolation = tempTargetTeachers.some(t => {
-          for (let i = 0; i < fitHours; i++) {
-            if (constraints.teachers?.[t]?.includes(`${targetDIdx}-${targetPIdx + i}`)) return true;
-          }
-          return false;
-        }) || tempTargetClasses.some(c => {
-          for (let i = 0; i < fitHours; i++) {
-            if (constraints.classes?.[c]?.includes(`${targetDIdx}-${targetPIdx + i}`)) return true;
-          }
-          return false;
-        }) || tempTargetRooms.some(r => {
-          for (let i = 0; i < fitHours; i++) {
-            if (constraints.rooms?.[r]?.includes(`${targetDIdx}-${targetPIdx + i}`)) return true;
-          }
-          return false;
-        }) || (sourceCardData.subject && (() => {
-          for (let i = 0; i < fitHours; i++) {
-            if (constraints.subjects?.[sourceCardData.subject]?.includes(`${targetDIdx}-${targetPIdx + i}`)) return true;
-          }
-          return false;
-        })());
-
-        if (hasTimetableConstraintViolation) {
-          showToast("Hedef saat/gün kısıtlı (kapalı) olarak ayarlanmış! Ders taşınamaz.", "error");
-          return;
-        }
-
         if (fitHours === 0) {
             showToast("Hedef alan gün sınırları dışında!", "error");
             return;
         }
 
-        // Find all cards occupying the destination range [targetPIdx ... targetPIdx + fitHours - 1]
-        const displacedItems: { cardStr: string; cardData: any; dIdx: number; pStart: number; hours: number }[] = [];
-        const seenIds = new Set<string>();
+        const displacedItems = collectDisplacedBlocks(
+          sourceCardData,
+          fitHours,
+          targetDIdx,
+          targetPIdx,
+          newTSched,
+          newCSched,
+          newRSched,
+          destEntity,
+          activeEntityType,
+          existingValue,
+          { source: 'timetable', dIdx: sourceDIdx, pIdx: sourcePIdx, blockSize: sourceHours }
+        );
 
-        const checkSched = previewType === 'teacher' ? newTSched[destEntity] :
-                           previewType === 'class' ? newCSched[destEntity] :
-                           previewType === 'room' ? newRSched[destEntity] : null;
+        // Save undo snapshot before mutating schedules
+        pushManualHistory(
+          displacedItems.length > 0
+            ? `"${sourceCardData.subject}" ⇄ "${displacedItems[0].cardData.subject}"`
+            : `"${sourceCardData.subject}" taşıma`
+        );
 
-        for (let offset = 0; offset < fitHours; offset++) {
-            const curTargetP = targetPIdx + offset;
-            let cellVal = checkSched?.[targetDIdx]?.[curTargetP];
-            if (!cellVal && offset === 0 && existingValue) {
-                cellVal = existingValue;
-            }
-            if (cellVal && cellVal !== '') {
-                const cData = parseCellData(cellVal);
-                const cardId = cData?.id || cellVal;
-                if (cData && !seenIds.has(cardId) && cData.id !== sourceCardData.id) {
-                    seenIds.add(cardId);
-                    let pStart = curTargetP;
-                    while (pStart > 0 && checkSched?.[targetDIdx]?.[pStart - 1] === cellVal) {
-                        pStart--;
-                    }
-                    let pEnd = curTargetP;
-                    while (pEnd < dayMaxPeriods && checkSched?.[targetDIdx]?.[pEnd] === cellVal) {
-                        pEnd++;
-                    }
-                    const cardHours = Math.max(1, pEnd - pStart);
-                    displacedItems.push({
-                        cardStr: cellVal,
-                        cardData: cData,
-                        dIdx: targetDIdx,
-                        pStart,
-                        hours: cardHours
-                    });
-                }
-            }
-        }
-
-        // Check if any displaced target cards are locked
-        const hasLockedDisplaced = displacedItems.some(item => {
-          return item.cardData.teachers?.some((t: string) => {
-            for (let i = 0; i < item.hours; i++) {
-              if (lockedCells[`${t}-${item.dIdx}-${item.pStart + i}`]) return true;
-            }
-            return false;
-          });
-        });
-        if (hasLockedDisplaced) {
-          showToast("Hedefteki ders kilitli olduğu için yer değiştirilemez!", "error");
-          return;
-        }
-
-        // 1. Cleanly remove the entire source block from source position across all entities
+        // 1. Cleanly remove source block across all entities
         executeRemoval(sourceCardData, sourceHours, sourceDIdx, sourcePIdx);
 
-        // 2. Cleanly remove all displaced cards from target positions
-        displacedItems.forEach(item => {
+        // 2. Cleanly remove ALL displaced colliding blocks across all entities
+        displacedItems.forEach((item) => {
             executeRemoval(item.cardData, item.hours, item.dIdx, item.pStart);
         });
 
@@ -4615,88 +5280,75 @@ function App() {
             for (let k = 0; k < overflowHours; k++) {
                 newUnplaced.push({
                     id: generateId(),
-                    teachers: sourceCardData.teachers || [],
-                    classes: sourceCardData.classes || [],
-                    rooms: sourceCardData.rooms || [],
+                    teachers: [...(sourceCardData.teachers || [])],
+                    classes: [...(sourceCardData.classes || [])],
+                    rooms: [...(sourceCardData.rooms || [])],
                     subject: sourceCardData.subject || '',
                     hours: 1,
                     failCount: 0
                 });
             }
-            showToast(`Günün son saati aşıldığı için ${sourceHours} saatlik blok ders 1'er saatlik kartlara bölündü.`, "info");
         }
 
-        // 4. Place source card at target position
-        let targetTeachers = [...(sourceCardData.teachers || [])];
-        let targetClasses = [...(sourceCardData.classes || [])];
-        let targetRooms = [...(sourceCardData.rooms || [])];
-        
-        if (previewType === 'teacher' && payload.sourceEntity !== destEntity) {
-            targetTeachers = targetTeachers.filter(t => t !== payload.sourceEntity);
-            if (!targetTeachers.includes(destEntity)) targetTeachers.push(destEntity);
-        }
-        if (previewType === 'class' && payload.sourceEntity !== destEntity) {
-            targetClasses = targetClasses.filter(c => c !== payload.sourceEntity);
-            if (!targetClasses.includes(destEntity)) targetClasses.push(destEntity);
-        }
-        if (previewType === 'room' && payload.sourceEntity !== destEntity) {
-            targetRooms = targetRooms.filter(r => r !== payload.sourceEntity);
-            if (!targetRooms.includes(destEntity)) targetRooms.push(destEntity);
-        }
-
-        const placedCardStr = JSON.stringify({ 
-          id: sourceCardData.id || generateId(), 
-          teachers: targetTeachers, 
-          classes: targetClasses, 
-          rooms: targetRooms, 
+        // 4. Place source card at target position with its original teacher/class/room ownership preserved
+        const placedCardStr = JSON.stringify({
+          id: sourceCardData.id || generateId(),
+          teachers: [...(sourceCardData.teachers || [])],
+          classes: [...(sourceCardData.classes || [])],
+          rooms: [...(sourceCardData.rooms || [])],
           subject: sourceCardData.subject || '',
           hours: fitHours
         });
         executePlacement(placedCardStr, fitHours, targetDIdx, targetPIdx);
 
-        // 5. Bilateral SWAP Logic: Place displaced item(s) back into source slot
+        // 5. Same-Row Bilateral SWAP vs Displace-to-Pool:
+        // Only swap back into the source slot if there is exactly 1 displaced lesson belonging to THIS SAME ROW,
+        // and every entity of that lesson is completely free & open at (sourceDIdx, sourcePIdx).
         if (displacedItems.length === 0) {
             showToast(`"${sourceCardData.subject}" ${schoolSettings.weekDays[targetDIdx]?.name || ''} ${targetPIdx + 1}. saate taşındı.`, "success");
-        } else if (displacedItems.length === 1 && overflowHours === 0) {
+        } else if (displacedItems.length === 1 && displacedItems[0].onTargetRow && overflowHours === 0) {
             const singleItem = displacedItems[0];
             const sourceDayMaxPeriods = schoolSettings.weekDays[sourceDIdx]?.periods || 15;
-            const fitsAtSource = (sourcePIdx + singleItem.hours <= sourceDayMaxPeriods);
-            
-            // Check if source slot is free for singleItem.hours
-            let sourceSlotFree = true;
-            const sourceCheckSched = previewType === 'teacher' ? newTSched[payload.sourceEntity] :
-                                     previewType === 'class' ? newCSched[payload.sourceEntity] :
-                                     previewType === 'room' ? newRSched[payload.sourceEntity] : null;
+            const fitsAtSource = sourcePIdx + singleItem.hours <= sourceDayMaxPeriods;
 
-            for (let i = 0; i < singleItem.hours; i++) {
-              const p = sourcePIdx + i;
-              if (sourceCheckSched?.[sourceDIdx]?.[p] && sourceCheckSched[sourceDIdx][p] !== '') {
-                sourceSlotFree = false;
-                break;
+            const displacedTeachers: string[] = [...(singleItem.cardData.teachers || [])];
+            const displacedClasses: string[] = [...(singleItem.cardData.classes || [])];
+            const displacedRooms: string[] = [...(singleItem.cardData.rooms || [])];
+
+            // Verify every hour at source slot is free in the UPDATED schedule maps and open in constraints
+            let sourceSlotSafe = fitsAtSource;
+            if (sourceSlotSafe) {
+              for (let i = 0; i < singleItem.hours; i++) {
+                const p = sourcePIdx + i;
+                const hasEntityConflictOrClosed =
+                  displacedTeachers.some(
+                    (t) =>
+                      (newTSched[t]?.[sourceDIdx]?.[p] && newTSched[t][sourceDIdx][p] !== '') ||
+                      constraints.teachers?.[t]?.includes(`${sourceDIdx}-${p}`)
+                  ) ||
+                  displacedClasses.some(
+                    (c) =>
+                      (newCSched[c]?.[sourceDIdx]?.[p] && newCSched[c][sourceDIdx][p] !== '') ||
+                      constraints.classes?.[c]?.includes(`${sourceDIdx}-${p}`)
+                  ) ||
+                  displacedRooms.some(
+                    (r) =>
+                      (newRSched[r]?.[sourceDIdx]?.[p] && newRSched[r][sourceDIdx][p] !== '') ||
+                      constraints.rooms?.[r]?.includes(`${sourceDIdx}-${p}`)
+                  ) ||
+                  (singleItem.cardData.subject &&
+                    constraints.subjects?.[singleItem.cardData.subject]?.includes(`${sourceDIdx}-${p}`));
+
+                if (hasEntityConflictOrClosed) {
+                  sourceSlotSafe = false;
+                  break;
+                }
               }
             }
 
-            if (fitsAtSource && sourceSlotFree) {
-                // Reassign the displaced item to the source entity if row changed
-                let displacedTeachers = [...(singleItem.cardData.teachers || [])];
-                let displacedClasses = [...(singleItem.cardData.classes || [])];
-                let displacedRooms = [...(singleItem.cardData.rooms || [])];
-                
-                if (previewType === 'teacher' && payload.sourceEntity !== destEntity) {
-                    displacedTeachers = displacedTeachers.filter(t => t !== destEntity);
-                    if (!displacedTeachers.includes(payload.sourceEntity)) displacedTeachers.push(payload.sourceEntity);
-                }
-                if (previewType === 'class' && payload.sourceEntity !== destEntity) {
-                    displacedClasses = displacedClasses.filter(c => c !== destEntity);
-                    if (!displacedClasses.includes(payload.sourceEntity)) displacedClasses.push(payload.sourceEntity);
-                }
-                if (previewType === 'room' && payload.sourceEntity !== destEntity) {
-                    displacedRooms = displacedRooms.filter(r => r !== destEntity);
-                    if (!displacedRooms.includes(payload.sourceEntity)) displacedRooms.push(payload.sourceEntity);
-                }
-                
+            if (sourceSlotSafe) {
                 const displacedCardStr = JSON.stringify({
-                   id: singleItem.cardData.id,
+                   id: singleItem.cardData.id || generateId(),
                    teachers: displacedTeachers,
                    classes: displacedClasses,
                    rooms: displacedRooms,
@@ -4705,38 +5357,34 @@ function App() {
                 });
 
                 executePlacement(displacedCardStr, singleItem.hours, sourceDIdx, sourcePIdx);
-                showToast(`"${sourceCardData.subject}" ile "${singleItem.cardData.subject}" başarıyla yer değiştirdi! ⇄`, "success");
+                showToast(`"${sourceCardData.subject}" ile "${singleItem.cardData.subject}" başarıyla takas edildi.`, "success");
             } else {
-                newUnplaced.push({
-                    id: singleItem.cardData.id || generateId(),
-                    teachers: singleItem.cardData.teachers || [],
-                    classes: singleItem.cardData.classes || [],
-                    rooms: singleItem.cardData.rooms || [],
-                    subject: singleItem.cardData.subject || '',
-                    hours: singleItem.hours,
-                    failCount: 0
-                });
-                showToast(`"${sourceCardData.subject}" taşındı. Sığmayan "${singleItem.cardData.subject} (${singleItem.hours}s)" havuza aktarıldı.`, "info");
+                pushDisplacedToPool(singleItem);
+                showToast(
+                  `"${sourceCardData.subject}" yerleştirildi. Takas mümkün olmadığı için "${formatDisplacedOwner(singleItem.cardData)}" (${singleItem.hours}s) dağıtım bekleyen atanmamış kartlara eklendi.`,
+                  "info"
+                );
             }
         } else {
-            // Multiple cards displaced or overflow occurred: send displaced to pool
-            displacedItems.forEach(item => {
-                newUnplaced.push({
-                    id: item.cardData.id || generateId(),
-                    teachers: item.cardData.teachers || [],
-                    classes: item.cardData.classes || [],
-                    rooms: item.cardData.rooms || [],
-                    subject: item.cardData.subject || '',
-                    hours: item.hours,
-                    failCount: 0
-                });
+            displacedItems.forEach((item) => {
+                pushDisplacedToPool(item);
             });
-            showToast(`"${sourceCardData.subject}" yerleştirildi, çakışan ${displacedItems.length} kart havuza alındı.`, "info");
+            if (displacedItems.length === 1) {
+              showToast(
+                `"${sourceCardData.subject}" yerleştirildi. Takas mümkün olmadığı için çakışan "${formatDisplacedOwner(displacedItems[0].cardData)}" (${displacedItems[0].hours}s) atanmamış kartlara eklendi.`,
+                "info"
+              );
+            } else {
+              showToast(
+                `"${sourceCardData.subject}" yerleştirildi. Takas mümkün olmadığı için çakışan ${displacedItems.length} ders atanmamış kartlara eklendi.`,
+                "info"
+              );
+            }
         }
 
         setUnplacedCourses(newUnplaced);
-        setSchedules(newTSched); 
-        setClassSchedules(newCSched); 
+        setSchedules(newTSched);
+        setClassSchedules(newCSched);
         setRoomSchedules(newRSched);
      }
   };
@@ -4788,7 +5436,7 @@ function App() {
           currentTarget: { classList: { remove: () => {} } }
         } as unknown as React.DragEvent<HTMLElement>;
         
-        handleDropToTimetable(mockedEvent, clickedEntity, dIdx, pIdx, blockSize, cellVal);
+        handleDropToTimetable(mockedEvent, clickedEntity, dIdx, pIdx, blockSize, cellVal, undefined, payload);
         setMobileSelectedForSwap(null);
       }
     } else {
@@ -4803,11 +5451,34 @@ function App() {
     }
   };
 
-  const handleDropToPool = (e: any) => {
+  const handleDropToPool = (e: any, fallbackPayload?: any) => {
     e.preventDefault();
+    const refFallback = draggedItemRef.current;
+    draggedItemRef.current = null;
     setPoolDragOver(false);
     setActiveDragging(null);
-    const payload = JSON.parse(e.dataTransfer.getData('text/plain') || "null");
+    setHoveredDropTarget(null);
+
+    let payload: any = null;
+    try {
+      const raw = e?.dataTransfer?.getData?.('text/plain');
+      if (raw) payload = JSON.parse(raw);
+    } catch {
+      payload = null;
+    }
+    if (!payload && fallbackPayload) {
+      payload = fallbackPayload;
+    } else if (!payload && refFallback?.source === 'timetable') {
+      payload = {
+        source: 'timetable',
+        sourceEntity: refFallback.sourceEntity,
+        dIdx: refFallback.dIdx,
+        pIdx: refFallback.pIdx,
+        blockSize: refFallback.blockSize,
+        targetValue: refFallback.targetValue,
+      };
+    }
+
     if (payload && payload.source === 'timetable') {
        const cData = parseCellData(payload.targetValue);
        if (!cData) return;
@@ -4824,6 +5495,8 @@ function App() {
          showToast("Kilitli kart havuza taşınamaz. Önce kilidi açın.", "error");
          return;
        }
+
+       pushManualHistory(`"${cData.subject}" havuza alma`);
 
        const newTSched = JSON.parse(JSON.stringify(schedules)); 
        const newCSched = JSON.parse(JSON.stringify(classSchedules));
@@ -4907,88 +5580,148 @@ function App() {
     showToast("Program resim (PNG) olarak indirildi!");
   };
 
-  const toggleRowLock = (entity) => {
+  const toggleRowLock = (entity: string) => {
     const dataMaster = previewType === 'teacher' ? schedules : previewType === 'class' ? classSchedules : previewType === 'room' ? roomSchedules : subjectSchedules;
     const data = dataMaster[entity];
     if (!data) return;
 
-    const activeDays = schoolSettings.weekDays.filter(d => d.active);
-    const cellsToLock = [];
+    const activeDays = schoolSettings.weekDays.filter((d) => d.active);
+    const cellsToLock: string[] = [];
     let allLocked = true;
 
     activeDays.forEach((day) => {
-        const absDIdx = day.id - 1;
-        for(let p = 0; p < day.periods; p++) {
-            const val = data[absDIdx]?.[p];
-            if (val && val !== '') {
-                const cData = parseCellData(val);
-                if(cData) {
-                    const lockEntity = previewType === 'teacher' ? cData.teachers[0] : previewType === 'class' ? cData.classes[0] : previewType === 'room' ? cData.rooms[0] : cData.teachers[0];
-                    const hours = cData.span || cData.span || 1;
-                    for (let i = 0; i < hours; i++) {
-                        const lockKey = `${lockEntity}-${absDIdx}-${p + i}`;
-                        cellsToLock.push(lockKey);
-                        if (!lockedCells[lockKey]) allLocked = false;
-                    }
-                    p += hours - 1;
-                }
+      const absDIdx = day.id - 1;
+      let p = 0;
+      while (p < day.periods) {
+        const val = data[absDIdx]?.[p];
+        if (val && val !== '') {
+          let blockSize = 1;
+          while (p + blockSize < day.periods && data[absDIdx]?.[p + blockSize] === val) {
+            blockSize++;
+          }
+          const cData = parseCellData(val);
+          if (cData) {
+            const lockEntity =
+              previewType === 'teacher'
+                ? cData.teachers[0]
+                : previewType === 'class'
+                  ? cData.classes[0]
+                  : previewType === 'room'
+                    ? cData.rooms[0]
+                    : cData.teachers[0];
+            if (lockEntity) {
+              for (let i = 0; i < blockSize; i++) {
+                const lockKey = `${lockEntity}-${absDIdx}-${p + i}`;
+                cellsToLock.push(lockKey);
+                if (!lockedCells[lockKey]) allLocked = false;
+              }
             }
+          }
+          p += blockSize;
+        } else {
+          p++;
         }
+      }
     });
 
-    if (cellsToLock.length === 0) return showToast("Kilitlenecek/Açılacak ders bulunamadı.", "warning");
-    const newLocks = {...lockedCells};
-    cellsToLock.forEach(key => { if (allLocked) delete newLocks[key]; else newLocks[key] = true; });
+    if (cellsToLock.length === 0) return showToast('Kilitlenecek/Açılacak ders bulunamadı.', 'warning');
+    const newLocks = { ...lockedCells };
+    cellsToLock.forEach((key) => {
+      if (allLocked) delete newLocks[key];
+      else newLocks[key] = true;
+    });
     setLockedCells(newLocks);
     showToast(allLocked ? `${entity} kilitleri açıldı.` : `${entity} tüm dersleri kilitlendi.`);
   };
 
-  const toggleLock = (e, entity, dIdx, pIdx, blockSize = 1) => {
+  const toggleLock = (e: any, entity: string, dIdx: number, pIdx: number, blockSize = 1) => {
     e.stopPropagation();
-    setLockedCells(prev => {
-        const newLocks = { ...prev };
-        const baseLockKey = `${entity}-${dIdx}-${pIdx}`;
-        const currentlyLocked = newLocks[baseLockKey] === true;
-        for(let i=0; i<blockSize; i++) {
-           const lockKey = `${entity}-${dIdx}-${pIdx + i}`;
-           if (currentlyLocked) delete newLocks[lockKey]; else newLocks[lockKey] = true;
-        }
-        return newLocks;
-    });
-  };
-
-  const handleMobileToggleLock = (entity: string, dIdx: number, pIdx: number) => {
-    setLockedCells(prev => {
+    setLockedCells((prev) => {
       const newLocks = { ...prev };
-      const baseKey1 = `${entity}-${dIdx}-${pIdx}`;
-      const baseKey2 = `${entity}_${dIdx}_${pIdx}`;
-      const currentlyLocked = newLocks[baseKey1] === true || newLocks[baseKey2] === true;
-      if (currentlyLocked) {
-        delete newLocks[baseKey1];
-        delete newLocks[baseKey2];
-        showToast(`${entity} kilidi açıldı.`);
-      } else {
-        newLocks[baseKey1] = true;
-        newLocks[baseKey2] = true;
-        showToast(`${entity} dersi kilitlendi.`);
+      const baseLockKey = `${entity}-${dIdx}-${pIdx}`;
+      const currentlyLocked = newLocks[baseLockKey] === true;
+      for (let i = 0; i < blockSize; i++) {
+        const lockKey = `${entity}-${dIdx}-${pIdx + i}`;
+        if (currentlyLocked) delete newLocks[lockKey];
+        else newLocks[lockKey] = true;
       }
       return newLocks;
     });
   };
 
+  const handleMobileToggleLock = (entity: string, dIdx: number, pIdx: number, blockSize = 1) => {
+    const activeGrid =
+      previewType === 'class' ? classSchedules[entity] : previewType === 'room' ? roomSchedules[entity] : schedules[entity];
+    const cellVal = activeGrid?.[dIdx]?.[pIdx];
+    const maxPeriods = schoolSettings.weekDays?.[dIdx]?.periods || 15;
+    let startP = pIdx;
+    let resolvedSize = Math.max(1, blockSize);
+    if (cellVal) {
+      while (startP > 0 && activeGrid?.[dIdx]?.[startP - 1] === cellVal) {
+        startP--;
+      }
+      let spanCount = 1;
+      while (startP + spanCount < maxPeriods && activeGrid?.[dIdx]?.[startP + spanCount] === cellVal) {
+        spanCount++;
+      }
+      resolvedSize = spanCount;
+    }
+
+    setLockedCells((prev) => {
+      const newLocks = { ...prev };
+      const baseKey = `${entity}-${dIdx}-${startP}`;
+      const legacyKey = `${entity}_${dIdx}_${startP}`;
+      const currentlyLocked = newLocks[baseKey] === true || newLocks[legacyKey] === true;
+      for (let i = 0; i < resolvedSize; i++) {
+        const key = `${entity}-${dIdx}-${startP + i}`;
+        const oldKey = `${entity}_${dIdx}_${startP + i}`;
+        delete newLocks[oldKey];
+        if (currentlyLocked) delete newLocks[key];
+        else newLocks[key] = true;
+      }
+      showToast(currentlyLocked ? `${entity} ders kilidi açıldı.` : `${entity} dersi kilitlendi.`);
+      return newLocks;
+    });
+  };
+
   const handleMobileSendToPool = (target: MobileQuickActionTarget) => {
-    const { cardData, dayIdx, periodIdx } = target;
-    const hours = cardData.hours || 1;
+    const { cardData, dayIdx, periodIdx, entityType, entityName, cardStr } = target;
+    const ownerGrid =
+      entityType === 'class' ? classSchedules[entityName] : entityType === 'room' ? roomSchedules[entityName] : schedules[entityName];
+    const maxPeriods = schoolSettings.weekDays?.[dayIdx]?.periods || 15;
+    let startP = periodIdx;
+    let blockSize = cardData.hours || 1;
+    if (ownerGrid?.[dayIdx]?.[periodIdx] === cardStr) {
+      while (startP > 0 && ownerGrid[dayIdx][startP - 1] === cardStr) startP--;
+      let count = 1;
+      while (startP + count < maxPeriods && ownerGrid[dayIdx][startP + count] === cardStr) count++;
+      blockSize = count;
+    }
+
+    // Block sending locked cards to pool
+    for (let i = 0; i < blockSize; i++) {
+      const p = startP + i;
+      const isLocked =
+        (cardData.teachers || []).some((t: string) => lockedCells[`${t}-${dayIdx}-${p}`] || lockedCells[`${t}_${dayIdx}_${p}`]) ||
+        (cardData.classes || []).some((c: string) => lockedCells[`${c}-${dayIdx}-${p}`] || lockedCells[`${c}_${dayIdx}_${p}`]) ||
+        (cardData.rooms || []).some((r: string) => lockedCells[`${r}-${dayIdx}-${p}`] || lockedCells[`${r}_${dayIdx}_${p}`]);
+      if (isLocked) {
+        showToast('Kilitli ders havuza gönderilemez. Önce kilidi açın.', 'error');
+        return;
+      }
+    }
+
+    pushManualHistory(`"${cardData.subject}" havuza alma`);
 
     const newTSched = JSON.parse(JSON.stringify(schedules));
     const newCSched = JSON.parse(JSON.stringify(classSchedules));
     const newRSched = JSON.parse(JSON.stringify(roomSchedules));
 
-    for (let i = 0; i < hours; i++) {
-      const p = periodIdx + i;
-      target.cardData.teachers?.forEach((t: string) => { if (newTSched[t]?.[dayIdx]) newTSched[t][dayIdx][p] = ''; });
-      target.cardData.classes?.forEach((cl: string) => { if (newCSched[cl]?.[dayIdx]) newCSched[cl][dayIdx][p] = ''; });
-      target.cardData.rooms?.forEach((r: string) => { if (newRSched[r]?.[dayIdx]) newRSched[r][dayIdx][p] = ''; });
+    for (let i = 0; i < blockSize; i++) {
+      const p = startP + i;
+      cardData.teachers?.forEach((t: string) => { if (newTSched[t]?.[dayIdx]) newTSched[t][dayIdx][p] = ''; });
+      cardData.classes?.forEach((cl: string) => { if (newCSched[cl]?.[dayIdx]) newCSched[cl][dayIdx][p] = ''; });
+      cardData.rooms?.forEach((r: string) => { if (newRSched[r]?.[dayIdx]) newRSched[r][dayIdx][p] = ''; });
     }
 
     setSchedules(newTSched);
@@ -5001,184 +5734,241 @@ function App() {
       teachers: cardData.teachers || [],
       classes: cardData.classes || [],
       rooms: cardData.rooms || [],
-      hours: hours
+      hours: blockSize,
+      failCount: 0
     };
-    setUnplacedCourses(prev => [...prev, newCard]);
-    showToast(`${cardData.subject} havuza gönderildi.`);
+    setUnplacedCourses((prev) => [...prev, newCard]);
+    showToast(`${cardData.subject} havuza gönderildi.`, 'info');
   };
 
   const handleExecuteMobileMoveToSlot = (targetDayIdx: number, targetPeriodIdx: number) => {
     if (!mobileMovingCard) return;
 
     const source = mobileMovingCard;
-    const hours = source.cardData.hours || 1;
-
-    const newTSched = JSON.parse(JSON.stringify(schedules));
-    const newCSched = JSON.parse(JSON.stringify(classSchedules));
-    const newRSched = JSON.parse(JSON.stringify(roomSchedules));
-
-    // Remove source from source slot
-    for (let i = 0; i < hours; i++) {
-      const p = source.periodIdx + i;
-      source.cardData.teachers?.forEach((t: string) => { if (newTSched[t]?.[source.dayIdx]) newTSched[t][source.dayIdx][p] = ''; });
-      source.cardData.classes?.forEach((cl: string) => { if (newCSched[cl]?.[source.dayIdx]) newCSched[cl][source.dayIdx][p] = ''; });
-      source.cardData.rooms?.forEach((r: string) => { if (newRSched[r]?.[source.dayIdx]) newRSched[r][source.dayIdx][p] = ''; });
+    const ownerGrid =
+      source.entityType === 'class'
+        ? classSchedules[source.entityName]
+        : source.entityType === 'room'
+          ? roomSchedules[source.entityName]
+          : schedules[source.entityName];
+    const maxSourcePeriods = schoolSettings.weekDays?.[source.dayIdx]?.periods || 15;
+    let sourceStartP = source.periodIdx;
+    let sourceBlockSize = source.cardData.hours || 1;
+    if (ownerGrid?.[source.dayIdx]?.[source.periodIdx] === source.cardStr) {
+      while (sourceStartP > 0 && ownerGrid[source.dayIdx][sourceStartP - 1] === source.cardStr) sourceStartP--;
+      let count = 1;
+      while (sourceStartP + count < maxSourcePeriods && ownerGrid[source.dayIdx][sourceStartP + count] === source.cardStr) count++;
+      sourceBlockSize = count;
     }
 
-    // Place source in target slot
-    const cardDataStr = JSON.stringify({
-      id: source.cardData.id || generateId(),
-      teachers: source.cardData.teachers || [],
-      classes: source.cardData.classes || [],
-      rooms: source.cardData.rooms || [],
-      subject: source.cardData.subject || '',
-      hours: hours
-    });
-
-    const maxPeriods = schoolSettings.weekDays[targetDayIdx]?.periods || 15;
-    for (let i = 0; i < hours; i++) {
-      const p = targetPeriodIdx + i;
-      if (p >= maxPeriods) break;
-      source.cardData.teachers?.forEach((t: string) => {
-        if (!newTSched[t]) newTSched[t] = Array.from({length: 7}, () => Array(15).fill(''));
-        if (!newTSched[t][targetDayIdx]) newTSched[t][targetDayIdx] = Array(15).fill('');
-        newTSched[t][targetDayIdx][p] = cardDataStr;
-      });
-      source.cardData.classes?.forEach((cl: string) => {
-        if (!newCSched[cl]) newCSched[cl] = Array.from({length: 7}, () => Array(15).fill(''));
-        if (!newCSched[cl][targetDayIdx]) newCSched[cl][targetDayIdx] = Array(15).fill('');
-        newCSched[cl][targetDayIdx][p] = cardDataStr;
-      });
-      source.cardData.rooms?.forEach((r: string) => {
-        if (!newRSched[r]) newRSched[r] = Array.from({length: 7}, () => Array(15).fill(''));
-        if (!newRSched[r][targetDayIdx]) newRSched[r][targetDayIdx] = Array(15).fill('');
-        newRSched[r][targetDayIdx][p] = cardDataStr;
-      });
+    if (source.dayIdx === targetDayIdx && targetPeriodIdx >= sourceStartP && targetPeriodIdx < sourceStartP + sourceBlockSize) {
+      setMobileMovingCard(null);
+      return;
     }
 
-    setSchedules(newTSched);
-    setClassSchedules(newCSched);
-    setRoomSchedules(newRSched);
+    const existingVal = ownerGrid?.[targetDayIdx]?.[targetPeriodIdx] || '';
+    const maxTargetPeriods = schoolSettings.weekDays?.[targetDayIdx]?.periods || 15;
+    let targetStartP = targetPeriodIdx;
+    let targetBlockSize = 1;
+    if (existingVal) {
+      while (targetStartP > 0 && ownerGrid?.[targetDayIdx]?.[targetStartP - 1] === existingVal) targetStartP--;
+      let count = 1;
+      while (targetStartP + count < maxTargetPeriods && ownerGrid?.[targetDayIdx]?.[targetStartP + count] === existingVal) count++;
+      targetBlockSize = count;
+    }
+
+    const payload = {
+      source: 'timetable' as const,
+      sourceEntity: source.entityName,
+      dIdx: source.dayIdx,
+      pIdx: sourceStartP,
+      blockSize: sourceBlockSize,
+      targetValue: source.cardStr,
+      cardData: { ...source.cardData, hours: sourceBlockSize, span: sourceBlockSize }
+    };
+
+    const evaluation = evaluateDropTarget(
+      payload,
+      source.entityName,
+      targetDayIdx,
+      targetStartP,
+      existingVal,
+      source.entityType
+    );
+
+    if (evaluation.status === 'invalid') {
+      showToast(evaluation.reason || 'Hedef saat bu ders için uygun değil.', 'error');
+      return;
+    }
+
+    const syntheticEvent = {
+      preventDefault: () => {},
+      dataTransfer: { getData: () => JSON.stringify(payload) },
+      currentTarget: { classList: { remove: () => {} } }
+    };
+
+    handleDropToTimetable(
+      syntheticEvent,
+      source.entityName,
+      targetDayIdx,
+      targetStartP,
+      targetBlockSize,
+      existingVal,
+      source.entityType,
+      payload
+    );
     setMobileMovingCard(null);
-    showToast(`${source.cardData.subject} başarıyla taşındı.`);
   };
 
   const handleLockAll = () => {
     const newLocks = { ...lockedCells };
-    Object.keys(schedules).forEach(t => {
+    Object.keys(schedules).forEach((t) => {
       schedules[t].forEach((day, dIdx) => {
         day.forEach((val, pIdx) => {
           if (val && val !== '') newLocks[`${t}-${dIdx}-${pIdx}`] = true;
-        })
-      })
+        });
+      });
     });
     setLockedCells(newLocks);
-    showToast("Matristeki yerleşmiş TÜM DERSLER kilitlendi.");
+    showToast('Matristeki yerleşmiş TÜM DERSLER kilitlendi.');
   };
 
   const handleUnlockAll = () => {
     setLockedCells({});
-    showToast("Tüm derslerin kilitleri kaldırıldı.");
+    showToast('Tüm derslerin kilitleri kaldırıldı.');
   };
 
-  const clearRowToPool = (entity) => {
+  const clearRowToPool = (entity: string) => {
     const dataMaster = previewType === 'teacher' ? schedules : previewType === 'class' ? classSchedules : previewType === 'room' ? roomSchedules : subjectSchedules;
     const tSched = JSON.parse(JSON.stringify(schedules));
     const cSched = JSON.parse(JSON.stringify(classSchedules));
     const rSched = JSON.parse(JSON.stringify(roomSchedules));
-    const activeDays = schoolSettings.weekDays.filter(d => d.active);
-    const removed = [];
+    const activeDays = schoolSettings.weekDays.filter((d) => d.active);
+    const removed: any[] = [];
 
     activeDays.forEach((day) => {
-        const absDIdx = day.id - 1;
-        let p = 0;
-        while(p < day.periods) {
-            const val = dataMaster[entity]?.[absDIdx]?.[p];
-            if (val && val !== '') {
-                let blockSize = 1;
-                while(p + blockSize < day.periods && dataMaster[entity]?.[absDIdx]?.[p + blockSize] === val) {
-                    const cData1 = parseCellData(val);
-                    const cData2 = parseCellData(dataMaster[entity]?.[absDIdx]?.[p + blockSize]);
-                    if (!cData1 || !cData2) break;
-                    const lockE1 = previewType === 'teacher' ? cData1.teachers[0] : previewType === 'class' ? cData1.classes[0] : previewType === 'room' ? cData1.rooms[0] : cData1.teachers[0];
-                    const lockE2 = previewType === 'teacher' ? cData2.teachers[0] : previewType === 'class' ? cData2.classes[0] : previewType === 'room' ? cData2.rooms[0] : cData2.teachers[0];
-                    if (lockedCells[`${lockE1}-${absDIdx}-${p}`] !== lockedCells[`${lockE2}-${absDIdx}-${p + blockSize}`]) break;
-                    blockSize++;
-                }
-
-                const cData = parseCellData(val);
-                if (cData) {
-                    let isLocked = false;
-                    for(let i=0; i<blockSize; i++) {
-                        cData.teachers.forEach(t => { if(lockedCells[`${t}-${absDIdx}-${p+i}`]) isLocked=true; });
-                        cData.classes.forEach(c => { if(lockedCells[`${c}-${absDIdx}-${p+i}`]) isLocked=true; });
-                    }
-
-                    if (!isLocked) {
-                        removed.push({ id: cData.id, teachers: cData.teachers, classes: cData.classes, rooms: cData.rooms, subject: cData.subject, hours: blockSize });
-                        for(let i=0; i<blockSize; i++) { 
-                            cData.teachers.forEach(tx => { if(tSched[tx]) tSched[tx][absDIdx][p+i] = ''; });
-                            cData.classes.forEach(cx => { if(cSched[cx]) cSched[cx][absDIdx][p+i] = ''; });
-                            cData.rooms.forEach(rx => { if(rSched[rx]) rSched[rx][absDIdx][p+i] = ''; });
-                        }
-                    }
-                }
-                p += blockSize;
-            } else { p++; }
-        }
-    });
-
-    setSchedules(tSched); setClassSchedules(cSched); setRoomSchedules(rSched);
-    setUnplacedCourses([...unplacedCourses, ...removed]);
-    if (removed.length > 0) showToast(`${removed.length} adet blok kart havuza taşındı.`);
-    else showToast("Havuza gönderilecek kilitli olmayan ders bulunamadı.", "warning");
-  };
-
-  const handleClearAllToPool = () => {
-    const tSched = JSON.parse(JSON.stringify(schedules));
-    const cSched = JSON.parse(JSON.stringify(classSchedules));
-    const rSched = JSON.parse(JSON.stringify(roomSchedules));
-    const activeDays = schoolSettings.weekDays.filter(d => d.active);
-    const removed = [];
-
-    Object.keys(tSched).forEach(t => {
-      for (let d = 0; d < activeDays.length; d++) {
-          let p = 0;
-          while(p < activeDays[d].periods) {
-              const val = tSched[t][d][p];
-              if (val && val !== '') {
-                  let blockSize = 1;
-                  while(p + blockSize < activeDays[d].periods && tSched[t][d][p + blockSize] === val) {
-                      const lock1 = lockedCells[`${t}-${d}-${p}`];
-                      const lock2 = lockedCells[`${t}-${d}-${p + blockSize}`];
-                      if (lock1 !== lock2) break; 
-                      blockSize++;
-                  }
-
-                  const cData = parseCellData(val);
-                  if (cData) {
-                      let isLocked = false;
-                      for(let i=0; i<blockSize; i++) if (lockedCells[`${t}-${d}-${p+i}`]) isLocked = true;
-
-                      if (!isLocked) {
-                          removed.push({ id: cData.id, teachers: cData.teachers, classes: cData.classes, rooms: cData.rooms, subject: cData.subject, hours: blockSize });
-                          for(let i=0; i<blockSize; i++) { 
-                              cData.teachers.forEach(tx => { if(tSched[tx]) tSched[tx][d][p+i] = ''; });
-                              cData.classes.forEach(cx => { if(cSched[cx]) cSched[cx][d][p+i] = ''; });
-                              cData.rooms.forEach(rx => { if(rSched[rx]) rSched[rx][d][p+i] = ''; });
-                          }
-                      }
-                  }
-                  p += blockSize;
-              } else { p++; }
+      const absDIdx = day.id - 1;
+      let p = 0;
+      while (p < day.periods) {
+        const val = dataMaster[entity]?.[absDIdx]?.[p];
+        if (val && val !== '') {
+          let blockSize = 1;
+          while (p + blockSize < day.periods && dataMaster[entity]?.[absDIdx]?.[p + blockSize] === val) {
+            const cData1 = parseCellData(val);
+            const cData2 = parseCellData(dataMaster[entity]?.[absDIdx]?.[p + blockSize]);
+            if (!cData1 || !cData2) break;
+            const lockE1 = previewType === 'teacher' ? cData1.teachers[0] : previewType === 'class' ? cData1.classes[0] : previewType === 'room' ? cData1.rooms[0] : cData1.teachers[0];
+            const lockE2 = previewType === 'teacher' ? cData2.teachers[0] : previewType === 'class' ? cData2.classes[0] : previewType === 'room' ? cData2.rooms[0] : cData2.teachers[0];
+            if (lockedCells[`${lockE1}-${absDIdx}-${p}`] !== lockedCells[`${lockE2}-${absDIdx}-${p + blockSize}`]) break;
+            blockSize++;
           }
+
+          const cData = parseCellData(val);
+          if (cData) {
+            let isLocked = false;
+            for (let i = 0; i < blockSize; i++) {
+              cData.teachers.forEach((t: string) => { if (lockedCells[`${t}-${absDIdx}-${p + i}`]) isLocked = true; });
+              cData.classes.forEach((c: string) => { if (lockedCells[`${c}-${absDIdx}-${p + i}`]) isLocked = true; });
+              cData.rooms?.forEach((r: string) => { if (lockedCells[`${r}-${absDIdx}-${p + i}`]) isLocked = true; });
+            }
+
+            if (!isLocked) {
+              removed.push({ id: cData.id || generateId(), teachers: cData.teachers, classes: cData.classes, rooms: cData.rooms, subject: cData.subject, hours: blockSize, failCount: 0 });
+              for (let i = 0; i < blockSize; i++) {
+                cData.teachers.forEach((tx: string) => { if (tSched[tx]?.[absDIdx]) tSched[tx][absDIdx][p + i] = ''; });
+                cData.classes.forEach((cx: string) => { if (cSched[cx]?.[absDIdx]) cSched[cx][absDIdx][p + i] = ''; });
+                cData.rooms?.forEach((rx: string) => { if (rSched[rx]?.[absDIdx]) rSched[rx][absDIdx][p + i] = ''; });
+              }
+            }
+          }
+          p += blockSize;
+        } else {
+          p++;
+        }
       }
     });
 
-    setSchedules(tSched); setClassSchedules(cSched); setRoomSchedules(rSched);
+    if (removed.length === 0) {
+      showToast('Havuza gönderilecek kilitli olmayan ders bulunamadı.', 'warning');
+      return;
+    }
+
+    pushManualHistory(`"${entity}" satırını havuza alma`);
+    setSchedules(tSched);
+    setClassSchedules(cSched);
+    setRoomSchedules(rSched);
     setUnplacedCourses([...unplacedCourses, ...removed]);
-    if (removed.length > 0) showToast(`Tüm yerleşimler temizlendi. ${removed.length} blok havuza taşındı.`);
-    else showToast("Havuza gönderilecek kilitli olmayan ders bulunamadı.", "warning");
+    showToast(`${entity} için ${removed.length} adet blok kart havuza taşındı.`);
+  };
+
+  const executeClearAllToPool = () => {
+    const tSched = JSON.parse(JSON.stringify(schedules));
+    const cSched = JSON.parse(JSON.stringify(classSchedules));
+    const rSched = JSON.parse(JSON.stringify(roomSchedules));
+    const activeDays = schoolSettings.weekDays.filter((d) => d.active);
+    const removed: any[] = [];
+
+    Object.keys(tSched).forEach((t) => {
+      activeDays.forEach((day) => {
+        const absD = day.id - 1;
+        let p = 0;
+        while (p < day.periods) {
+          const val = tSched[t]?.[absD]?.[p];
+          if (val && val !== '') {
+            let blockSize = 1;
+            while (p + blockSize < day.periods && tSched[t]?.[absD]?.[p + blockSize] === val) {
+              const lock1 = lockedCells[`${t}-${absD}-${p}`];
+              const lock2 = lockedCells[`${t}-${absD}-${p + blockSize}`];
+              if (lock1 !== lock2) break;
+              blockSize++;
+            }
+
+            const cData = parseCellData(val);
+            if (cData) {
+              let isLocked = false;
+              for (let i = 0; i < blockSize; i++) {
+                cData.teachers.forEach((tx: string) => { if (lockedCells[`${tx}-${absD}-${p + i}`]) isLocked = true; });
+                cData.classes.forEach((cx: string) => { if (lockedCells[`${cx}-${absD}-${p + i}`]) isLocked = true; });
+                cData.rooms?.forEach((rx: string) => { if (lockedCells[`${rx}-${absD}-${p + i}`]) isLocked = true; });
+              }
+
+              if (!isLocked) {
+                removed.push({ id: cData.id || generateId(), teachers: cData.teachers, classes: cData.classes, rooms: cData.rooms, subject: cData.subject, hours: blockSize, failCount: 0 });
+                for (let i = 0; i < blockSize; i++) {
+                  cData.teachers.forEach((tx: string) => { if (tSched[tx]?.[absD]) tSched[tx][absD][p + i] = ''; });
+                  cData.classes.forEach((cx: string) => { if (cSched[cx]?.[absD]) cSched[cx][absD][p + i] = ''; });
+                  cData.rooms?.forEach((rx: string) => { if (rSched[rx]?.[absD]) rSched[rx][absD][p + i] = ''; });
+                }
+              }
+            }
+            p += blockSize;
+          } else {
+            p++;
+          }
+        }
+      });
+    });
+
+    if (removed.length === 0) {
+      showToast('Havuza gönderilecek kilitli olmayan ders bulunamadı.', 'warning');
+      return;
+    }
+
+    pushManualHistory('Tüm yerleşimleri havuza alma');
+    setSchedules(tSched);
+    setClassSchedules(cSched);
+    setRoomSchedules(rSched);
+    setUnplacedCourses([...unplacedCourses, ...removed]);
+    showToast(`Kilitli olmayan ${removed.length} blok kart havuza taşındı.`);
+  };
+
+  const handleClearAllToPool = () => {
+    setConfirmDialog({
+      title: 'Kilitli Olmayan Dersleri Havuza Aktar',
+      message: 'Tabloda yerleşmiş tüm kilitsiz ders blokları kaldırılarak Dağıtım Havuzuna geri aktarılacaktır. İşlem Geri Al ile geri alınabilir.',
+      confirmText: 'Evet, Havuza Aktar',
+      onConfirm: executeClearAllToPool
+    });
   };
 
       
@@ -6186,501 +6976,139 @@ const handleModalCreatePoolCard = () => {
 
   const renderConstraintModal = () => {
     if (!constraintModal) return null;
-    let { type, name } = constraintModal;
-    if (type === 'subjects') {
-        type = 'subject';
-    }
-    const typeKey = type === 'teacher' ? 'teachers' : type === 'class' ? 'classes' : type === 'room' ? 'rooms' : 'subjects';
-    const activeDays = schoolSettings.weekDays.filter(d => d.active);
-    const maxPeriods = Math.max(...activeDays.map(d => d.periods));
-
-    const relatedCardsPlaced = [];
-    const relatedCardsUnplaced = [];
-
-    const dataMaster = type === 'teacher' ? schedules : type === 'class' ? classSchedules : roomSchedules;
-    let totalPlacedHours = 0;
-    const uniquePlacedCards = [];
-    const seenPlacedIds = new Set();
-
-    if (type !== 'subject' && dataMaster[name]) {
-       activeDays.forEach((day) => {
-           const absDIdx = day.id - 1;
-           for (let pIdx = 0; pIdx < day.periods; pIdx++) {
-               const val = dataMaster[name][absDIdx]?.[pIdx];
-               if (val && val !== '') {
-                   const cData = parseCellData(val);
-                   if(cData) {
-                       let span = parseInt(cData.span || (cData as any).hours || 1, 10);
-                       if (span <= 1) {
-                           let s = 1;
-                           while (pIdx + s < day.periods) {
-                               const nextVal = dataMaster[name][absDIdx]?.[pIdx + s];
-                               if (!nextVal) break;
-                               const nextCData = parseCellData(nextVal);
-                               if (nextCData && nextCData.id === cData.id) s++;
-                               else break;
-                           }
-                           span = s;
-                       }
-                       totalPlacedHours += span;
-                       if(!seenPlacedIds.has(cData.id)) {
-                           seenPlacedIds.add(cData.id);
-                           const otherEntities = type === 'teacher' ? cData.classes.join(', ') : type === 'class' ? cData.teachers.join(', ') : cData.classes.join(', ');
-                           uniquePlacedCards.push({ other: otherEntities, subject: cData.subject, day: day.name, hour: pIdx + 1, dIdx: absDIdx, pIdx, fullCard: { ...cData, span, hours: span }, originalVal: val, hours: span });
-                       }
-                       pIdx += span - 1;
-                   }
-               }
-           }
-       });
-    }
-
-    if (type === 'subject') {
-       teachers.forEach(tName => {
-           const entityData = schedules[tName];
-           if (entityData) {
-               activeDays.forEach((day) => {
-                   const absDIdx = day.id - 1;
-                   for (let pIdx = 0; pIdx < day.periods; pIdx++) {
-                       const val = entityData[absDIdx]?.[pIdx];
-                       if (val && val !== '') {
-                           const cData = parseCellData(val);
-                           if (cData) {
-                               let span = parseInt(cData.span || (cData as any).hours || 1, 10);
-                               if (span <= 1) {
-                                   let s = 1;
-                                   while (pIdx + s < day.periods) {
-                                       const nextVal = entityData[absDIdx]?.[pIdx + s];
-                                       if (!nextVal) break;
-                                       const nextCData = parseCellData(nextVal);
-                                       if (nextCData && nextCData.id === cData.id) s++;
-                                       else break;
-                                   }
-                                   span = s;
-                               }
-                               if (cData.subject === name) {
-                                   totalPlacedHours += span;
-                                   if (!seenPlacedIds.has(cData.id)) {
-                                       seenPlacedIds.add(cData.id);
-                                       uniquePlacedCards.push({ other: `${tName} ➔ ${cData.classes.join(', ')}`, subject: cData.subject, day: day.name, hour: pIdx + 1, dIdx: absDIdx, pIdx, fullCard: { ...cData, span, hours: span }, originalVal: val, hours: span });
-                                   }
-                               }
-                               pIdx += span - 1;
-                           }
-                       }
-                   }
-               });
-           }
-       });
-    }
-
-    unplacedCourses.forEach(uc => {
-        const tMatch = type === 'teacher' && uc.teachers.includes(name);
-        const cMatch = type === 'class' && uc.classes.includes(name);
-        const rMatch = type === 'room' && uc.rooms?.includes(name);
-        const sMatch = type === 'subject' && uc.subject === name;
-        if (tMatch || cMatch || rMatch || sMatch) relatedCardsUnplaced.push(uc);
-    });
-
-    const toggleSpecificConstraint = (dIdx, pIdx, forceClosedState) => {
-      const day = activeDays[dIdx];
-      const absDIdx = day.id - 1;
-      const key = `${absDIdx}-${pIdx}`;
-      let isClosing = false;
-      
-      setConstraints(prev => {
-         const newConst = JSON.parse(JSON.stringify(prev));
-         const targets = constraintTargets.length > 0 ? Array.from(new Set([name, ...constraintTargets])) : [name];
-         
-         targets.forEach(t => {
-             if (!newConst[typeKey][t]) newConst[typeKey][t] = [];
-             let list = newConst[typeKey][t];
-             
-             if (forceClosedState === true && !list.includes(key)) {
-                 list.push(key);
-                 if (t === name) isClosing = true;
-             }
-             else if (forceClosedState === false && list.includes(key)) {
-                 newConst[typeKey][t] = list.filter(k => k !== key);
-             }
-         });
-         return newConst;
-      });
-
-      if (isClosing || forceClosedState === true) {
-         const targets = constraintTargets.length > 0 ? Array.from(new Set([name, ...constraintTargets])) : [name];
-         targets.forEach(t => ejectCellIfOccupied(typeKey, t, absDIdx, pIdx));
-      }
-    };
-
-    const toggleDayConstraints = (dIdx, periods) => {
-      const day = activeDays[dIdx];
-      const absDIdx = day.id - 1;
-      const allClosed = Array.from({length: periods}).every((_, p) => constraints[typeKey][name]?.includes(`${absDIdx}-${p}`));
-      const targetState = !allClosed;
-      
-      const targets = constraintTargets.length > 0 ? Array.from(new Set([name, ...constraintTargets])).map(t => ({type: typeKey, name: t})) : [{type: typeKey, name: name}];
-
-      setConstraints(prev => {
-          const newConst = JSON.parse(JSON.stringify(prev)); 
-          targets.forEach(t => {
-              if (!newConst[t.type][t.name]) newConst[t.type][t.name] = [];
-              for(let p = 0; p < periods; p++) {
-                  const key = `${absDIdx}-${p}`;
-                  if (targetState && !newConst[t.type][t.name].includes(key)) newConst[t.type][t.name].push(key);
-                  else if (!targetState) newConst[t.type][t.name] = newConst[t.type][t.name].filter(k => k !== key);
-              }
-          });
-          return newConst;
-      });
-      
-      if (targetState) {
-          targets.forEach(t => {
-              for(let p = 0; p < periods; p++) ejectCellIfOccupied(t.type, t.name, absDIdx, p);
-          });
-      }
-    };
-
-    const togglePeriodConstraints = (pIdx) => {
-      const allClosed = activeDays.every((d) => pIdx >= d.periods || constraints[typeKey][name]?.includes(`${d.id - 1}-${pIdx}`));
-      const targetState = !allClosed;
-      
-      const targets = constraintTargets.length > 0 ? Array.from(new Set([name, ...constraintTargets])).map(t => ({type: typeKey, name: t})) : [{type: typeKey, name: name}];
-      setConstraints(prev => {
-          const newConst = JSON.parse(JSON.stringify(prev));
-          targets.forEach(t => {
-              if (!newConst[t.type][t.name]) newConst[t.type][t.name] = [];
-              activeDays.forEach((d) => {
-                  if (pIdx < d.periods) {
-                      const absDIdx = d.id - 1;
-                      const key = `${absDIdx}-${pIdx}`;
-                      if (targetState && !newConst[t.type][t.name].includes(key)) newConst[t.type][t.name].push(key);
-                      else if (!targetState) newConst[t.type][t.name] = newConst[t.type][t.name].filter(k => k !== key);
-                  }
-               });
-          });
-          return newConst;
-      });
-
-      if (targetState) {
-          targets.forEach(t => {
-              activeDays.forEach((d) => {
-                  if (pIdx < d.periods) ejectCellIfOccupied(t.type, t.name, d.id - 1, pIdx);
-              });
-          });
-      }
-    };
-
     return (
-      <div className="fixed inset-0 bg-black/60 z-[100] flex items-end md:items-center justify-center p-0 md:p-4 select-none" onMouseUp={() => setPaintState({ isPainting: false, targetClosed: false })}>
-        <motion.div 
-           initial={{ y: "100%" }}
-           animate={{ y: 0 }}
-           transition={{ type: "spring", damping: 25, stiffness: 200 }}
-           className="bg-white rounded-t-2xl md:rounded-b-2xl md:rounded-xl shadow-[0_-10px_40px_rgba(0,0,0,0.2)] md:shadow-2xl max-w-5xl w-full flex flex-col max-h-[95vh] md:max-h-[90vh] overflow-hidden relative"
-        >
-           {/* Drag Handle for Mobile */}
-           <div className="w-full flex justify-center pt-3 pb-2 md:hidden shrink-0 bg-slate-50 touch-none" onClick={() => setConstraintModal(null)}>
-               <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
-           </div>
-           <div className="p-3.5 sm:p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center shrink-0 gap-3">
-             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-100/90 text-indigo-700 flex items-center justify-center shrink-0 shadow-2xs">
-                 <Calendar className="w-5 h-5 text-indigo-600" />
-               </div>
-               <div className="min-w-0">
-                 <h3 className="font-extrabold text-sm sm:text-base md:text-lg text-slate-800 flex items-center gap-2 flex-wrap leading-tight truncate">
-                   <span>{type === 'teacher' ? 'Öğretmen Haftalık Ders Programı' : type === 'class' ? 'Sınıf Haftalık Ders Programı' : type === 'room' ? 'Derslik Haftalık Programı' : 'Ders Haftalık Programı'}:</span>
-                   <EditableText value={name} onSave={(newVal) => handleRename(type, name, newVal)} className="" textClassName="text-indigo-700 hover:text-indigo-900 font-black" />
-                 </h3>
-                 <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 flex-wrap">
-                   <span className="text-slate-700 font-bold">Toplam Yük: <strong className="text-indigo-700 font-black">{totalPlacedHours} Saat</strong></span>
-                   <span>•</span>
-                   <span>{uniquePlacedCards.length} Yerleşik Kart</span>
-                   {relatedCardsUnplaced.length > 0 && (
-                     <>
-                       <span>•</span>
-                       <span className="text-rose-600 font-bold">{relatedCardsUnplaced.length} Havuzda Bekleyen</span>
-                     </>
-                   )}
-                 </div>
-               </div>
-             </div>
-             <button 
-               onClick={() => setConstraintModal(null)} 
-               className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-200/80 active:bg-slate-300 rounded-xl transition-all flex items-center justify-center min-h-[36px] min-w-[36px] cursor-pointer shrink-0"
-               title="Kapat"
-               aria-label="Kapat"
-             >
-               <X className="w-5 h-5"/>
-             </button>
-           </div>
-           
-           <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
-               <div className="flex-1 p-4 overflow-auto custom-scrollbar border-r border-slate-200 pb-32 md:pb-4">
-                 <div className="flex items-center justify-between mb-4 border-b border-slate-200 pb-3">
-                     <p className="text-sm text-slate-500">
-                        Atama istemediğiniz saatlere farenizle basılı tutup <b>sürükleyerek</b> kırmızı boyayabilir, 
-                        ya da gün veya saat başlıklarına tıklayarak o günün/saatin tamamını açıp kapatabilirsiniz.
-                     </p>
-                     <div className="relative shrink-0 ml-4">
-                        <button onClick={() => setShowConstraintTargets(!showConstraintTargets)} className="flex items-center gap-2 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-100 cursor-pointer group transition-colors hover:bg-indigo-100">
-                           <span className="text-xs font-bold text-indigo-800 group-hover:text-indigo-900">
-                              {constraintTargets.length > 0 ? `${constraintTargets.length} Öğeye Uygulanıyor` : 'Diğerlerine de Uygula'}
-                           </span>
-                           <ChevronDown className="w-4 h-4 text-indigo-600"/>
-                        </button>
-                        {showConstraintTargets && (
-                           <div className="absolute right-0 top-full mt-1 w-64 bg-white border border-slate-200 rounded-lg shadow-xl z-50 flex flex-col max-h-64">
-                              <div className="p-2 border-b border-slate-100 flex justify-between gap-1">
-                                 <button onClick={() => setConstraintTargets(typeKey === 'teachers' ? teachers : typeKey === 'classes' ? classes : typeKey === 'rooms' ? rooms : subjects)} className="flex-1 py-1 bg-slate-100 hover:bg-slate-200 text-xs font-bold rounded text-slate-700">Tümünü Seç</button>
-                                 <button onClick={() => setConstraintTargets([])} className="flex-1 py-1 bg-slate-100 hover:bg-slate-200 text-xs font-bold rounded text-slate-700">Temizle</button>
-                              </div>
-                              <div className="p-2 overflow-y-auto custom-scrollbar flex flex-col gap-1">
-                                 {(typeKey === 'teachers' ? teachers : typeKey === 'classes' ? classes : typeKey === 'rooms' ? rooms : subjects).map(item => (
-                                    <label key={item} className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors ${item === name ? 'opacity-50 pointer-events-none bg-slate-50' : 'hover:bg-indigo-50'}`}>
-                                       <input type="checkbox" checked={item === name || constraintTargets.includes(item)} onChange={(e) => {
-                                          if (item === name) return;
-                                          if (e.target.checked) setConstraintTargets([...constraintTargets, item]);
-                                          else setConstraintTargets(constraintTargets.filter(t => t !== item));
-                                       }} className="w-3.5 h-3.5 text-indigo-600 rounded cursor-pointer" />
-                                       <span className="text-xs font-bold text-slate-700 truncate">{item} {item === name && '(Geçerli)'}</span>
-                                    </label>
-                                 ))}
-                              </div>
-                           </div>
-                        )}
-                     </div>
-                 </div>
-                 <table className="w-full text-center border-collapse text-sm table-fixed">
-                   <thead className="sticky top-0 z-10 shadow-sm ring-1 ring-slate-200">
-                     <tr className="transition-colors hover:bg-slate-50/80">
-                       <th className="border p-1 md:p-2 bg-slate-100 w-12 md:w-16 sticky left-0 z-20 text-xs md:text-sm">Saat</th>
-                       {activeDays.map((d, dIdx) => (
-                         <th key={d.id} className="border bg-slate-100 p-0">
-                            <button onClick={() => toggleDayConstraints(dIdx, d.periods)} className="w-full h-full p-1 md:p-2 hover:bg-slate-200 cursor-pointer font-bold transition-colors truncate text-xs md:text-sm">
-                               {d.name}
-                            </button>
-                         </th>
-                       ))}
-                     </tr>
-                   </thead>
-                   <tbody onMouseLeave={() => setPaintState({ isPainting: false, targetClosed: false })}>
-                     {Array.from({length: maxPeriods}).map((_, pIdx) => (
-                       <tr key={pIdx} className="transition-colors hover:bg-slate-50/80">
-                         <td className="border p-0 font-bold bg-slate-50">
-                             <button onClick={() => togglePeriodConstraints(pIdx)} className="w-full h-full p-1 hover:bg-slate-200 cursor-pointer transition-colors block text-xs md:text-sm truncate">
-                                 {pIdx+1}. Ders
-                             </button>
-                         </td>
-                         {activeDays.map((d, dIdx) => {
-                           const absDIdx = d.id - 1;
-                           const isClosed = constraints[typeKey][name]?.includes(`${absDIdx}-${pIdx}`);
-                           const isInvalid = pIdx >= d.periods;
-                           
-                           let cellVal = null;
-                           let displayTop = "";
-                           let displayBottom = "";
-                           if (!isInvalid) {
-                               let rawStr = null;
-                               if (typeKey === 'teachers') rawStr = schedules[name]?.[absDIdx]?.[pIdx];
-                               else if (typeKey === 'classes') rawStr = classSchedules[name]?.[absDIdx]?.[pIdx];
-                               else if (typeKey === 'rooms') rawStr = roomSchedules[name]?.[absDIdx]?.[pIdx];
-                               
-                               if (rawStr) {
-                                   cellVal = parseCellData(rawStr);
-                                   if (cellVal) {
-                                       displayTop = cellVal.subject || "";
-                                       if (typeKey === 'teachers') {
-                                           displayBottom = cellVal.classes.join(', ');
-                                           if (cellVal.rooms && cellVal.rooms.length > 0) displayBottom += ` (${cellVal.rooms.join(', ')})`;
-                                       } else if (typeKey === 'classes') {
-                                           displayBottom = cellVal.teachers.join(', ');
-                                           if (cellVal.rooms && cellVal.rooms.length > 0) displayBottom += ` (${cellVal.rooms.join(', ')})`;
-                                       } else if (typeKey === 'rooms') {
-                                           displayBottom = `${cellVal.classes.join(', ')} - ${cellVal.teachers.join(', ')}`;
-                                       }
-                                   }
-                               }
-                           }
-
-                           return (
-                             <td key={d.id} className="border p-0.5"
-                                  onMouseDown={() => { if(!isInvalid) { setPaintState({ isPainting: true, targetClosed: !isClosed }); toggleSpecificConstraint(dIdx, pIdx, !isClosed); } }}
-                                 onMouseEnter={(e) => { if(!isInvalid && paintState.isPainting) toggleSpecificConstraint(dIdx, pIdx, paintState.targetClosed); }}>
-                               {!isInvalid ? (
-                                 <div className={`w-full h-10 rounded transition-colors font-bold text-xs flex flex-col items-center justify-center cursor-crosshair overflow-hidden
-                                   ${isClosed ? 'bg-red-500 text-white shadow-inner' : (cellVal ? 'bg-emerald-100 text-emerald-900 shadow-sm border border-emerald-200 hover:bg-emerald-200' : 'bg-green-100 text-green-800 hover:bg-green-200')}`}>
-                                   {cellVal ? (
-                                      <>
-                                        <span className="truncate w-full px-1 text-center text-[11px] font-extrabold leading-tight">{displayTop}</span>
-                                        <span className="truncate w-full px-1 text-[9px] font-semibold text-center opacity-90 leading-tight">{displayBottom}</span>
-                                      </>
-                                   ) : (
-                                      isClosed ? 'KAPALI' : 'AÇIK'
-                                   )}
-                                 </div>
-                               ) : <div className="w-full h-10 bg-slate-200 rounded opacity-50 cursor-not-allowed"></div>}
-                             </td>
-                           )
-                         })}
-                       </tr>
-                     ))}
-                   </tbody>
-                 </table>
-               </div>
-               
-               <div className="w-full md:w-80 bg-slate-50 p-4 overflow-y-auto custom-scrollbar flex flex-col gap-4 pb-32 md:pb-4">
-                  <div className="bg-indigo-50 border border-indigo-100 p-3 rounded-lg flex justify-between items-center shadow-sm">
-                      <span className="font-bold text-indigo-900 text-sm">Toplam Ders Yükü:</span>
-                      <span className="text-xl font-black text-indigo-700 bg-white px-3 py-1 rounded shadow-sm">
-                         {calculateSafeTotalWorkload(type, name)} <span className="text-xs">Saat</span>
-                      </span>
-                  </div>
-
-                  <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col gap-3">
-                      <h4 className="font-extrabold text-slate-800 text-sm flex items-center gap-1.5"><Plus className="w-4 h-4 text-indigo-600"/> Hızlı Kart Oluştur</h4>
-                      
-                      <div className="flex gap-2">
-                         <div className="flex-1">
-                             <div className="text-xs font-extrabold text-slate-700 mb-1">Ders *</div>
-                             <select className="w-full border border-slate-300 rounded-lg p-2 text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 bg-white shadow-2xs" value={modalPoolForm.subject} onChange={e => setModalPoolForm({ ...modalPoolForm, subject: e.target.value})}>
-                                 <option value="">Seçiniz</option>
-                                 {subjects.map(s => <option key={s} value={s}>{s}</option>)}
-                             </select>
-                         </div>
-                         <div className="w-24">
-                             <div className="text-xs font-extrabold text-slate-700 mb-1">Dağılım *</div>
-                             <input type="text" className="w-full border border-slate-300 rounded-lg p-2 text-xs font-black text-center text-slate-800 outline-none focus:border-indigo-500 bg-slate-50 shadow-2xs" placeholder="2+1" value={modalPoolForm.format} onChange={e => setModalPoolForm({ ...modalPoolForm, format: e.target.value})} />
-                         </div>
-                      </div>
-
-                      <div className="flex flex-col gap-3">
-                         {type !== 'teacher' && (
-                             <div className="flex-1">
-                                 <div className="flex justify-between items-center mb-1">
-                                     <div className="text-xs font-extrabold text-slate-800">Öğretmenler *</div>
-                                     <div className="flex items-center gap-1">
-                                         <button type="button" onClick={() => setModalPoolForm(prev => ({ ...prev, teachers: [...teachers] }))} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 transition-colors cursor-pointer">Tümünü Seç</button>
-                                         <button type="button" onClick={() => setModalPoolForm(prev => ({ ...prev, teachers: [] }))} className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">Temizle</button>
-                                     </div>
-                                 </div>
-                                 <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar border border-slate-200 p-1.5 rounded-lg bg-slate-50">
-                                     {teachers.map(t => (
-                                         <button key={t} type="button" onClick={() => toggleMultiSelectModal('teachers', t)} className={`px-2.5 py-1 text-xs rounded-lg font-extrabold transition-all shadow-2xs cursor-pointer ${modalPoolForm.teachers.includes(t) ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-300 hover:bg-indigo-50 text-slate-800 font-bold'}`}>
-                                             {t}
-                                         </button>
-                                     ))}
-                                 </div>
-                             </div>
-                         )}
-                         {type !== 'class' && (
-                             <div className="flex-1">
-                                 <div className="flex justify-between items-center mb-1">
-                                     <div className="text-xs font-extrabold text-slate-800">Sınıflar *</div>
-                                     <div className="flex items-center gap-1">
-                                         <button type="button" onClick={() => setModalPoolForm(prev => ({ ...prev, classes: [...classes] }))} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 transition-colors cursor-pointer">Tümünü Seç</button>
-                                         <button type="button" onClick={() => setModalPoolForm(prev => ({ ...prev, classes: [] }))} className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">Temizle</button>
-                                     </div>
-                                 </div>
-                                 <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar border border-slate-200 p-1.5 rounded-lg bg-slate-50">
-                                     {classes.map(c => (
-                                         <button key={c} type="button" onClick={() => toggleMultiSelectModal('classes', c)} className={`px-2.5 py-1 text-xs rounded-lg font-extrabold transition-all shadow-2xs cursor-pointer ${modalPoolForm.classes.includes(c) ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-300 hover:bg-indigo-50 text-slate-800 font-bold'}`}>
-                                             {c}
-                                         </button>
-                                     ))}
-                                 </div>
-                             </div>
-                         )}
-                         {type !== 'room' && (
-                             <div className="flex-1">
-                                 <div className="flex justify-between items-center mb-1">
-                                     <div className="text-xs font-extrabold text-slate-800">Derslikler (Toplu Seçilebilir)</div>
-                                     <div className="flex items-center gap-1">
-                                         <button type="button" onClick={() => setModalPoolForm(prev => ({ ...prev, rooms: [...rooms] }))} className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 transition-colors cursor-pointer">Tümünü Seç</button>
-                                         <button type="button" onClick={() => setModalPoolForm(prev => ({ ...prev, rooms: [] }))} className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">Temizle</button>
-                                     </div>
-                                 </div>
-                                 <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar border border-slate-200 p-1.5 rounded-lg bg-slate-50">
-                                     {rooms.length === 0 ? (
-                                         <span className="text-xs text-slate-400 p-1 italic">Tanımlı derslik bulunmuyor</span>
-                                     ) : (
-                                         rooms.map(r => (
-                                             <button key={r} type="button" onClick={() => toggleMultiSelectModal('rooms', r)} className={`px-2.5 py-1 text-xs rounded-lg font-extrabold transition-all shadow-2xs cursor-pointer ${modalPoolForm.rooms.includes(r) ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-300 hover:bg-indigo-50 text-slate-800 font-bold'}`}>
-                                                 {r}
-                                             </button>
-                                         ))
-                                     )}
-                                 </div>
-                             </div>
-                         )}
-                      </div>
-
-                      <div className="flex gap-2 mt-1">
-                         {modalPoolForm.editingId && (
-                             <button type="button" onClick={() => setModalPoolForm(prev => ({...prev, subject: '', format: '2', editingId: null}))} className="px-3.5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-200 bg-slate-100 rounded-xl transition-colors cursor-pointer min-h-[44px]">
-                                 İptal
-                             </button>
-                         )}
-                         <button type="button" onClick={handleModalCreatePoolCard} className="flex-1 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white rounded-xl py-2.5 px-4 text-sm font-black tracking-wide transition-all shadow-md hover:shadow-lg focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 min-h-[44px] cursor-pointer flex items-center justify-center">
-                             {modalPoolForm.editingId ? 'Güncelle' : 'Oluştur'}
-                         </button>
-                      </div>
-                  </div>
-
-                  <h4 className="font-bold text-slate-800 border-b border-slate-200 pb-2 flex items-center justify-between mt-2">
-                     <span className="flex items-center gap-2"><Book className="w-4 h-4 text-blue-600"/> Matristekiler</span>
-                     <span className="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">{uniquePlacedCards.length} Kart</span>
-                  </h4>
-                  <div className="flex flex-col gap-2">
-                     {uniquePlacedCards.length === 0 ? <span className="text-xs text-slate-500 italic">Ders bulunmuyor.</span> : 
-                        uniquePlacedCards.map((blk, i) => (
-                           <div key={i} onClick={() => { ejectCellIfOccupied(typeKey, name, blk.dIdx, blk.pIdx); setTimeout(() => editModalPoolCard(blk.fullCard), 100); }} className="text-xs p-2 bg-white border border-slate-200 rounded shadow-sm flex flex-col gap-1 group hover:border-indigo-300 transition-colors cursor-pointer">
-                               <div className="flex justify-between items-center">
-                                   <div className="max-w-[65%]"><div className="font-bold text-slate-700 truncate">{blk.other}</div><div className="text-slate-500 truncate">{blk.subject}</div></div>
-                                   <div className="text-right shrink-0">
-                                       <div className="font-bold text-indigo-600">{blk.day}</div>
-                                       <div className="text-indigo-400">{blk.hour}. D {blk.hours > 1 ? `(+${blk.hours-1})` : ''}</div>
-                                   </div>
-                               </div>
-                               <div className="hidden group-hover:flex justify-end pt-1 mt-1 border-t border-slate-100">
-                                   <button onClick={(e) => { e.stopPropagation(); ejectCellIfOccupied(typeKey, name, blk.dIdx, blk.pIdx); }} className="text-rose-600 hover:text-red-700 flex items-center gap-1 font-bold">
-                                       <ArrowRightLeft className="w-3 h-3"/> Havuza At
-                                   </button>
-                               </div>
-                           </div>
-                        ))
-                     }
-                  </div>
-
-                  <h4 className="font-bold text-slate-800 border-b border-slate-200 pb-2 flex items-center justify-between mt-4">
-                      <span className="flex items-center gap-2"><LayoutList className="w-4 h-4 text-rose-600"/> Havuzdakiler</span>
-                      <span className="text-xs bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">{relatedCardsUnplaced.length} Kart</span>
-                  </h4>
-                  <div className="flex flex-col gap-2">
-                     {relatedCardsUnplaced.length === 0 ? <span className="text-xs text-slate-500 italic">Havuzda bekleyen ders yok.</span> : 
-                        relatedCardsUnplaced.map((uc, i) => (
-                           <div key={i} className="text-xs p-2 bg-rose-50 border border-rose-200 rounded shadow-sm flex flex-col gap-1 cursor-pointer hover:border-rose-400 group" onClick={() => editModalPoolCard(uc)}>
-                               <div className="flex justify-between items-center">
-                                  <div className="max-w-[75%]"><div className="font-bold text-rose-800 truncate">{type === 'teacher' ? uc.classes.join(', ') : uc.teachers.join(', ')}</div><div className="text-rose-600 truncate">{uc.subject}</div></div>
-                                  <div className="font-bold bg-white text-rose-700 px-2 py-1 rounded-full border border-rose-100 shadow-sm shrink-0">{uc.hours} Saat</div>
-                               </div>
-                               <div className="hidden group-hover:flex justify-end gap-2 mt-1 border-t border-rose-100 pt-1">
-                                  <button onClick={(e) => { e.stopPropagation(); handleDeletePoolCard(uc.id); }} className="text-rose-600 hover:text-red-700 flex items-center gap-1 font-bold">
-                                      <Trash2 className="w-3 h-3"/> Sil
-                                  </button>
-                               </div>
-                           </div>
-                        ))
-                     }
-                  </div>
-               </div>
-           </div>
-           <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end shrink-0 sticky bottom-0 z-20 w-full">
-             <button onClick={() => setConstraintModal(null)} className="w-full md:w-auto px-6 py-3 md:py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-sm transition-colors text-base md:text-sm min-h-[44px]">Kaydet ve Kapat</button>
-           </div>
-        </motion.div>
-      </div>
+      <EntityScheduleModal
+        modal={constraintModal}
+        onClose={() => setConstraintModal(null)}
+        onSwitchEntity={(nextName) => {
+          const t = constraintModal.type === 'subjects' ? 'subject' : constraintModal.type;
+          setConstraintTargets([]);
+          setShowConstraintTargets(false);
+          setConstraintModal({ type: constraintModal.type, name: nextName });
+          setModalPoolForm({
+            editingBlock: null,
+            teachers: t === 'teacher' ? [nextName] : [],
+            classes: t === 'class' ? [nextName] : [],
+            rooms: t === 'room' ? [nextName] : [],
+            subject: t === 'subject' ? nextName : '',
+            format: '2',
+            editingId: null,
+          });
+        }}
+        onRename={handleRename}
+        schoolSettings={schoolSettings}
+        teachers={teachers}
+        classes={classes}
+        rooms={rooms}
+        subjects={subjects}
+        schedules={schedules}
+        classSchedules={classSchedules}
+        roomSchedules={roomSchedules}
+        constraints={constraints}
+        lockedCells={lockedCells}
+        unplacedCourses={unplacedCourses}
+        parseCellData={parseCellData}
+        getColorForSubject={getColorForSubject}
+        calculateSafeTotalWorkload={calculateSafeTotalWorkload}
+        checkCellConflict={checkCellConflict}
+        evaluateDropTarget={evaluateDropTarget}
+        onDropToTimetable={handleDropToTimetable}
+        onDropToPool={handleDropToPool}
+        onToggleLock={toggleLock}
+        onEjectCell={(tKey, eName, dIdx, pIdx) => {
+          pushManualHistory('Dersi havuza alma');
+          ejectCellIfOccupied(tKey, eName, dIdx, pIdx);
+        }}
+        onOpenSwapSimulator={(cardA, slotA) => {
+          const modalEntityType =
+            constraintModal?.type === 'classes' || constraintModal?.type === 'class'
+              ? 'class'
+              : constraintModal?.type === 'rooms' || constraintModal?.type === 'room'
+                ? 'room'
+                : 'teacher';
+          setSwapSimulationModal({
+            isOpen: true,
+            cardA,
+            slotA,
+            cardB: null,
+            slotB: null as any,
+            entityType: modalEntityType,
+          });
+        }}
+        onToggleSpecificConstraint={(tKey, targets, absDIdx, pIdx, forceClosedState) => {
+          const key = `${absDIdx}-${pIdx}`;
+          setConstraints((prev) => {
+            const newConst = JSON.parse(JSON.stringify(prev));
+            targets.forEach((t) => {
+              if (!newConst[tKey][t]) newConst[tKey][t] = [];
+              const list = newConst[tKey][t];
+              if (forceClosedState && !list.includes(key)) {
+                list.push(key);
+              } else if (!forceClosedState && list.includes(key)) {
+                newConst[tKey][t] = list.filter((k: string) => k !== key);
+              }
+            });
+            return newConst;
+          });
+          if (forceClosedState) {
+            targets.forEach((t) => ejectCellIfOccupied(tKey, t, absDIdx, pIdx));
+          }
+        }}
+        onToggleDayConstraints={(tKey, targets, absDIdx, periods, targetState) => {
+          setConstraints((prev) => {
+            const newConst = JSON.parse(JSON.stringify(prev));
+            targets.forEach((t) => {
+              if (!newConst[tKey][t]) newConst[tKey][t] = [];
+              for (let p = 0; p < periods; p++) {
+                const key = `${absDIdx}-${p}`;
+                if (targetState && !newConst[tKey][t].includes(key)) newConst[tKey][t].push(key);
+                else if (!targetState) newConst[tKey][t] = newConst[tKey][t].filter((k: string) => k !== key);
+              }
+            });
+            return newConst;
+          });
+          if (targetState) {
+            targets.forEach((t) => {
+              for (let p = 0; p < periods; p++) ejectCellIfOccupied(tKey, t, absDIdx, p);
+            });
+          }
+        }}
+        onTogglePeriodConstraints={(tKey, targets, activeDaysList, pIdx, targetState) => {
+          setConstraints((prev) => {
+            const newConst = JSON.parse(JSON.stringify(prev));
+            targets.forEach((t) => {
+              if (!newConst[tKey][t]) newConst[tKey][t] = [];
+              activeDaysList.forEach((d: any) => {
+                if (pIdx < d.periods) {
+                  const key = `${d.id - 1}-${pIdx}`;
+                  if (targetState && !newConst[tKey][t].includes(key)) newConst[tKey][t].push(key);
+                  else if (!targetState) newConst[tKey][t] = newConst[tKey][t].filter((k: string) => k !== key);
+                }
+              });
+            });
+            return newConst;
+          });
+          if (targetState) {
+            targets.forEach((t) => {
+              activeDaysList.forEach((d: any) => {
+                if (pIdx < d.periods) ejectCellIfOccupied(tKey, t, d.id - 1, pIdx);
+              });
+            });
+          }
+        }}
+        constraintTargets={constraintTargets}
+        setConstraintTargets={setConstraintTargets}
+        modalPoolForm={modalPoolForm}
+        setModalPoolForm={setModalPoolForm}
+        toggleMultiSelectModal={toggleMultiSelectModal}
+        handleModalCreatePoolCard={handleModalCreatePoolCard}
+        editModalPoolCard={editModalPoolCard}
+        handleDeletePoolCard={handleDeletePoolCard}
+        canUndo={manualHistory.length > 0}
+        lastUndoLabel={manualHistory.length > 0 ? manualHistory[manualHistory.length - 1].label : null}
+        onUndo={undoLastManualChange}
+        showToast={showToast}
+      />
     );
   };
 
@@ -7219,6 +7647,11 @@ const handleModalCreatePoolCard = () => {
         roomSchedules={roomSchedules}
         lockedCells={lockedCells}
         constraints={constraints as any}
+        onSelectSlot={
+          inspectingCard && unplacedCourses.some((c) => c.id === inspectingCard.id)
+            ? (dayIdx, periodIdx) => handlePlaceInspectedCard(inspectingCard, dayIdx, periodIdx)
+            : undefined
+        }
       />
 
       {confirmDialog && (
@@ -7673,6 +8106,8 @@ const handleModalCreatePoolCard = () => {
                   roomSchedules={roomSchedules}
                   schoolSettings={schoolSettings}
                   lockedCells={lockedCells}
+                  constraints={constraints as any}
+                  evaluateDropTarget={evaluateDropTarget}
                   onToggleLock={handleMobileToggleLock}
                   onOpenQuickAction={(target) => setMobileQuickActionTarget(target)}
                   movingCard={mobileMovingCard}
@@ -7821,12 +8256,11 @@ const handleModalCreatePoolCard = () => {
                     <button 
                       onClick={autoDistributePro} 
                       disabled={distributeState.isRunning || unplacedCourses.length === 0} 
-                      className="flex-1 h-8 bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 hover:from-indigo-500 hover:to-purple-600 active:scale-[0.98] text-white rounded-lg font-black text-xs shadow-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 relative overflow-hidden cursor-pointer disabled:cursor-not-allowed group"
-                      title="Kuantum Çok Çekirdekli Dağıtım Motorunu Başlat"
+                      className="flex-1 h-8 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white rounded-lg font-bold text-xs shadow-2xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                      title="Çok Çekirdekli Otomatik Dağıtım Motorunu Başlat"
                     >
-                      <div className="absolute inset-0 bg-white/15 w-full h-full -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none"></div>
-                      <Wand2 className={`w-3.5 h-3.5 shrink-0 transition-transform ${distributeState.isRunning ? 'animate-spin' : 'group-hover:rotate-12'}`} />
-                      <span className="truncate">{distributeState.isRunning ? 'Dağıtılıyor...' : 'AI Kuantum Motoru'}</span>
+                      <Wand2 className={`w-3.5 h-3.5 shrink-0 ${distributeState.isRunning ? 'animate-spin' : ''}`} />
+                      <span className="truncate">{distributeState.isRunning ? 'Dağıtılıyor...' : 'Otomatik Dağıt'}</span>
                     </button>
                   </div>
 
@@ -7998,6 +8432,7 @@ const handleModalCreatePoolCard = () => {
                 </div>
 
                 <div 
+                  data-matrix-drop-zone="pool"
                   className={`flex-1 overflow-y-auto p-2.5 custom-scrollbar relative transition-colors ${
                     poolDragOver 
                       ? 'bg-amber-50/90 ring-2 ring-inset ring-amber-400' 
@@ -8059,33 +8494,38 @@ const handleModalCreatePoolCard = () => {
                                 return (
                                    <div 
                                       key={card.id}
-                                      draggable 
-                                      onDragStart={(e) => handlePoolDragStart(e, card)} 
-                                      onDragEnd={handleDragEnd}
+                                      onPointerDown={(e) =>
+                                        startMatrixPointerDrag(e, {
+                                          source: 'pool',
+                                          cardData: card,
+                                          card,
+                                          blockSize: card?.hours || 1,
+                                        })
+                                      }
                                       onClick={() => { editPoolCard(card); setPoolMenuOpen(true); }}
                                       className={`group relative rounded-xl bg-white border border-slate-200/90 hover:border-indigo-300 hover:shadow-md transition-all select-none cursor-grab active:cursor-grabbing p-2.5 shadow-2xs border-l-[4px] flex flex-col gap-1.5 ${cClass} ${status.cardBorderClass}`}
                                    >
                                       {/* Desktop Overlay Action Toolbar */}
                                       <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10 bg-white/95 backdrop-blur-xs p-0.5 rounded-lg border border-slate-200/90 shadow-2xs">
                                           <button 
-                                              onPointerDown={(e) => { e.stopPropagation(); setInspectingCard(card); }} 
-                                              onClick={(e) => e.stopPropagation()} 
+                                              type="button"
+                                              onClick={(e) => { e.stopPropagation(); setInspectingCard(card); }} 
                                               title="Çakışma Analizörünü Aç" 
                                               className="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors cursor-pointer"
                                           >
                                               <Search className="w-3 h-3"/>
                                           </button>
                                           <button 
-                                              onPointerDown={(e) => { e.stopPropagation(); editPoolCard(card); setPoolMenuOpen(true); }} 
-                                              onClick={(e) => e.stopPropagation()} 
+                                              type="button"
+                                              onClick={(e) => { e.stopPropagation(); editPoolCard(card); setPoolMenuOpen(true); }} 
                                               title="Kartı Düzenle" 
                                               className="p-1 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors cursor-pointer"
                                           >
                                               <Edit2 className="w-3 h-3"/>
                                           </button>
                                           <button 
-                                              onPointerDown={(e) => { e.stopPropagation(); handleDeletePoolCard(card.id); }} 
-                                              onClick={(e) => e.stopPropagation()} 
+                                              type="button"
+                                              onClick={(e) => { e.stopPropagation(); handleDeletePoolCard(card.id); }} 
                                               title="Kartı Sil" 
                                               className="p-1 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer"
                                           >
@@ -8156,15 +8596,15 @@ const handleModalCreatePoolCard = () => {
 
               <div className="flex-1 bg-white rounded-xl shadow-sm border border-slate-200 flex-col overflow-hidden relative hidden md:flex">
                 {/* Professional Timetable Toolbar */}
-                <div id="timetable-top-toolbar" className="relative z-[60] bg-slate-50/95 backdrop-blur-xs px-3 py-1.5 border-b border-slate-200 flex items-center justify-between gap-2.5 shrink-0 overflow-visible min-h-[46px]">
+                <div ref={toolbarMenusRef} id="timetable-top-toolbar" className="relative z-[60] bg-slate-50/95 backdrop-blur-xs px-3 py-1.5 border-b border-slate-200 flex items-center justify-between gap-2.5 shrink-0 overflow-visible min-h-[46px]">
                     {/* Left: View Dropdown Switcher + Search Filter */}
                     <div className="flex items-center gap-2 shrink-0">
                         {/* View Type Dropdown Menu */}
                         <div className="relative">
                             <button 
                                 id="btn-timetable-view-dropdown"
+                                type="button"
                                 onClick={() => { setViewMenuOpen(!viewMenuOpen); setDisplayMenuOpen(false); setActionsMenuOpen(false); setLockMenuOpen(false); }}
-                                onBlur={() => setTimeout(() => setViewMenuOpen(false), 200)}
                                 className="bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-300 hover:border-indigo-400 text-slate-800 px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-2 transition-all shadow-2xs active:scale-95 h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
                                 title="Program Görünümünü Seçin"
                             >
@@ -8174,16 +8614,17 @@ const handleModalCreatePoolCard = () => {
                                     {previewType === 'room' && <MapPin className="w-3.5 h-3.5 shrink-0" />}
                                     {previewType === 'subject' && <Book className="w-3.5 h-3.5 shrink-0" />}
                                 </span>
-                                <span className="font-extrabold text-slate-800">
+                                <span className="font-bold text-slate-800">
                                     {previewType === 'teacher' ? 'Öğretmenler' : previewType === 'class' ? 'Sınıflar' : previewType === 'room' ? 'Derslikler' : 'Dersler'}
                                 </span>
                                 <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${viewMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
                             </button>
 
                             {viewMenuOpen && (
-                                <div className="absolute left-0 top-full mt-1.5 w-60 bg-white rounded-xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200 z-[100] overflow-hidden py-1 divide-y divide-slate-100 animate-in fade-in slide-in-from-top-1 duration-150">
+                                <div className="absolute left-0 top-full mt-1.5 w-60 bg-white rounded-xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200 z-[100] overflow-hidden py-1 divide-y divide-slate-100">
                                     <button 
-                                        onMouseDown={() => setPreviewType('teacher')} 
+                                        type="button"
+                                        onClick={() => { setPreviewType('teacher'); setViewMenuOpen(false); }} 
                                         className={`w-full text-left px-3.5 py-2.5 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${previewType === 'teacher' ? 'bg-indigo-50/90 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'}`}
                                     >
                                         <div className="flex items-center gap-2.5">
@@ -8191,7 +8632,7 @@ const handleModalCreatePoolCard = () => {
                                                 <Users className="w-4 h-4" />
                                             </div>
                                             <div>
-                                                <div className="font-extrabold text-slate-800">Öğretmenler</div>
+                                                <div className="font-bold text-slate-800">Öğretmenler</div>
                                                 <div className="text-[10px] text-slate-500 font-normal">Öğretmen bazlı haftalık program</div>
                                             </div>
                                         </div>
@@ -8199,7 +8640,8 @@ const handleModalCreatePoolCard = () => {
                                     </button>
 
                                     <button 
-                                        onMouseDown={() => setPreviewType('class')} 
+                                        type="button"
+                                        onClick={() => { setPreviewType('class'); setViewMenuOpen(false); }} 
                                         className={`w-full text-left px-3.5 py-2.5 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${previewType === 'class' ? 'bg-indigo-50/90 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'}`}
                                     >
                                         <div className="flex items-center gap-2.5">
@@ -8207,7 +8649,7 @@ const handleModalCreatePoolCard = () => {
                                                 <Presentation className="w-4 h-4" />
                                             </div>
                                             <div>
-                                                <div className="font-extrabold text-slate-800">Sınıflar</div>
+                                                <div className="font-bold text-slate-800">Sınıflar</div>
                                                 <div className="text-[10px] text-slate-500 font-normal">Sınıf bazlı haftalık program</div>
                                             </div>
                                         </div>
@@ -8215,7 +8657,8 @@ const handleModalCreatePoolCard = () => {
                                     </button>
 
                                     <button 
-                                        onMouseDown={() => setPreviewType('room')} 
+                                        type="button"
+                                        onClick={() => { setPreviewType('room'); setViewMenuOpen(false); }} 
                                         className={`w-full text-left px-3.5 py-2.5 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${previewType === 'room' ? 'bg-indigo-50/90 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'}`}
                                     >
                                         <div className="flex items-center gap-2.5">
@@ -8223,7 +8666,7 @@ const handleModalCreatePoolCard = () => {
                                                 <MapPin className="w-4 h-4" />
                                             </div>
                                             <div>
-                                                <div className="font-extrabold text-slate-800">Derslikler</div>
+                                                <div className="font-bold text-slate-800">Derslikler</div>
                                                 <div className="text-[10px] text-slate-500 font-normal">Derslik doluluk ve kullanım</div>
                                             </div>
                                         </div>
@@ -8231,7 +8674,8 @@ const handleModalCreatePoolCard = () => {
                                     </button>
 
                                     <button 
-                                        onMouseDown={() => setPreviewType('subject')} 
+                                        type="button"
+                                        onClick={() => { setPreviewType('subject'); setViewMenuOpen(false); }} 
                                         className={`w-full text-left px-3.5 py-2.5 text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${previewType === 'subject' ? 'bg-indigo-50/90 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'}`}
                                     >
                                         <div className="flex items-center gap-2.5">
@@ -8239,7 +8683,7 @@ const handleModalCreatePoolCard = () => {
                                                 <Book className="w-4 h-4" />
                                             </div>
                                             <div>
-                                                <div className="font-extrabold text-slate-800">Dersler</div>
+                                                <div className="font-bold text-slate-800">Dersler</div>
                                                 <div className="text-[10px] text-slate-500 font-normal">Ders bazında haftalık dağılım</div>
                                             </div>
                                         </div>
@@ -8273,48 +8717,64 @@ const handleModalCreatePoolCard = () => {
                         </div>
                     </div>
 
-                    {/* Right: Display Settings Dropdown + Actions Dropdown */}
+                    {/* Right: Undo + Display Settings Dropdown + Actions Dropdown */}
                     <div className="flex items-center gap-2 shrink-0">
+                        {manualHistory.length > 0 && (
+                            <button
+                                id="btn-timetable-undo"
+                                type="button"
+                                onClick={undoLastManualChange}
+                                className="bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-300 hover:border-indigo-400 text-slate-700 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-all h-[34px] cursor-pointer whitespace-nowrap"
+                                title={`Geri Al: ${manualHistory[manualHistory.length - 1]?.label || ''} (Ctrl+Z)`}
+                            >
+                                <Undo2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                <span>Geri Al</span>
+                                <span className="text-[10px] font-semibold text-slate-400 tabular-nums">({manualHistory.length})</span>
+                            </button>
+                        )}
                         {/* Display & Density Settings Dropdown */}
                         <div className="relative">
                             <button 
                                 id="btn-timetable-display-dropdown"
+                                type="button"
                                 onClick={() => { setDisplayMenuOpen(!displayMenuOpen); setViewMenuOpen(false); setActionsMenuOpen(false); setLockMenuOpen(false); }}
-                                onBlur={() => setTimeout(() => setDisplayMenuOpen(false), 200)}
                                 className="bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-300 hover:border-slate-400 text-slate-700 px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
                                 title="Tablo Görünümü ve Boyut Ayarları"
                             >
                                 <Layers className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                <span className="font-extrabold text-slate-700">Görünüm</span>
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold border border-slate-200">
+                                <span className="font-bold text-slate-700">Görünüm</span>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold border border-slate-200">
                                     {timetableDensity === 'compact' ? 'Sıkışık' : timetableDensity === 'normal' ? 'Standart' : 'Geniş'}
                                 </span>
                                 <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${displayMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
                             </button>
 
                             {displayMenuOpen && (
-                                <div className="absolute right-0 top-full mt-1.5 w-68 bg-white rounded-xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200 z-[100] overflow-hidden p-3 space-y-3 animate-in fade-in slide-in-from-top-1 duration-150">
+                                <div className="absolute right-0 top-full mt-1.5 w-68 bg-white rounded-xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200 z-[100] overflow-hidden p-3 space-y-3">
                                     {/* Density Section */}
                                     <div>
-                                        <div className="text-[11px] font-black text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                                        <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
                                             <span>Hücre Yoğunluğu</span>
                                         </div>
                                         <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-lg">
                                             <button
-                                                onMouseDown={() => setTimetableDensity('compact')}
-                                                className={`py-1.5 rounded-md text-xs font-bold transition-all text-center cursor-pointer ${timetableDensity === 'compact' ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/80 font-black' : 'text-slate-600 hover:text-slate-900'}`}
+                                                type="button"
+                                                onClick={() => setTimetableDensity('compact')}
+                                                className={`py-1.5 rounded-md text-xs font-semibold transition-all text-center cursor-pointer ${timetableDensity === 'compact' ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/80 font-bold' : 'text-slate-600 hover:text-slate-900'}`}
                                             >
                                                 Sıkışık
                                             </button>
                                             <button
-                                                onMouseDown={() => setTimetableDensity('normal')}
-                                                className={`py-1.5 rounded-md text-xs font-bold transition-all text-center cursor-pointer ${timetableDensity === 'normal' ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/80 font-black' : 'text-slate-600 hover:text-slate-900'}`}
+                                                type="button"
+                                                onClick={() => setTimetableDensity('normal')}
+                                                className={`py-1.5 rounded-md text-xs font-semibold transition-all text-center cursor-pointer ${timetableDensity === 'normal' ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/80 font-bold' : 'text-slate-600 hover:text-slate-900'}`}
                                             >
                                                 Standart
                                             </button>
                                             <button
-                                                onMouseDown={() => setTimetableDensity('spacious')}
-                                                className={`py-1.5 rounded-md text-xs font-bold transition-all text-center cursor-pointer ${timetableDensity === 'spacious' ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/80 font-black' : 'text-slate-600 hover:text-slate-900'}`}
+                                                type="button"
+                                                onClick={() => setTimetableDensity('spacious')}
+                                                className={`py-1.5 rounded-md text-xs font-semibold transition-all text-center cursor-pointer ${timetableDensity === 'spacious' ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/80 font-bold' : 'text-slate-600 hover:text-slate-900'}`}
                                             >
                                                 Geniş
                                             </button>
@@ -8324,12 +8784,13 @@ const handleModalCreatePoolCard = () => {
                                     {/* Zoom Section */}
                                     <div className="border-t border-slate-100 pt-2.5 space-y-1.5">
                                         <div className="flex items-center justify-between">
-                                            <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">Tablo Ölçeği</span>
-                                            <span className="text-xs font-black text-indigo-600">%{tableZoom}</span>
+                                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tablo Ölçeği</span>
+                                            <span className="text-xs font-bold text-indigo-600 tabular-nums">%{tableZoom}</span>
                                         </div>
                                         <div className="flex items-center gap-2 bg-slate-50 p-2 rounded-lg border border-slate-200">
                                             <button 
-                                                onMouseDown={() => setTableZoom(prev => Math.max(40, prev - 10))} 
+                                                type="button"
+                                                onClick={() => setTableZoom(prev => Math.max(40, prev - 10))} 
                                                 className="p-1 hover:bg-slate-200 rounded text-slate-600 transition-colors cursor-pointer" 
                                                 title="Küçült (-10%)"
                                             >
@@ -8345,14 +8806,16 @@ const handleModalCreatePoolCard = () => {
                                                 className="flex-1 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                                             />
                                             <button 
-                                                onMouseDown={() => setTableZoom(prev => Math.min(150, prev + 10))} 
+                                                type="button"
+                                                onClick={() => setTableZoom(prev => Math.min(150, prev + 10))} 
                                                 className="p-1 hover:bg-slate-200 rounded text-slate-600 transition-colors cursor-pointer" 
                                                 title="Büyüt (+10%)"
                                             >
                                                 <ZoomIn className="w-4 h-4" />
                                             </button>
                                             <button 
-                                                onMouseDown={() => setTableZoom(100)} 
+                                                type="button"
+                                                onClick={() => setTableZoom(100)} 
                                                 className="text-[10px] font-bold text-indigo-600 hover:underline px-1 py-0.5 cursor-pointer"
                                                 title="Varsayılana Sıfırla"
                                             >
@@ -8364,8 +8827,9 @@ const handleModalCreatePoolCard = () => {
                                     {/* Toggle Options */}
                                     <div className="border-t border-slate-100 pt-2.5 space-y-1.5">
                                         <button
-                                            onMouseDown={() => setShowMiniMatrix(!showMiniMatrix)}
-                                            className={`w-full flex items-center justify-between p-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${showMiniMatrix ? 'bg-indigo-50/80 text-indigo-700' : 'hover:bg-slate-50 text-slate-700'}`}
+                                            type="button"
+                                            onClick={() => setShowMiniMatrix(!showMiniMatrix)}
+                                            className={`w-full flex items-center justify-between p-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${showMiniMatrix ? 'bg-indigo-50/80 text-indigo-700' : 'hover:bg-slate-50 text-slate-700'}`}
                                         >
                                             <div className="flex items-center gap-2">
                                                 <Grid className={`w-4 h-4 ${showMiniMatrix ? 'text-indigo-600' : 'text-slate-400'}`} />
@@ -8377,8 +8841,9 @@ const handleModalCreatePoolCard = () => {
                                         </button>
 
                                         <button
-                                            onMouseDown={() => setIsTimetableExpanded(!isTimetableExpanded)}
-                                            className={`w-full flex items-center justify-between p-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${isTimetableExpanded ? 'bg-indigo-50/80 text-indigo-700' : 'hover:bg-slate-50 text-slate-700'}`}
+                                            type="button"
+                                            onClick={() => setIsTimetableExpanded(!isTimetableExpanded)}
+                                            className={`w-full flex items-center justify-between p-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isTimetableExpanded ? 'bg-indigo-50/80 text-indigo-700' : 'hover:bg-slate-50 text-slate-700'}`}
                                         >
                                             <div className="flex items-center gap-2">
                                                 {isTimetableExpanded ? <Minimize2 className="w-4 h-4 text-indigo-600" /> : <Maximize2 className="w-4 h-4 text-slate-400" />}
@@ -8397,41 +8862,43 @@ const handleModalCreatePoolCard = () => {
                         <div className="relative">
                             <button 
                                 id="btn-timetable-actions-dropdown"
+                                type="button"
                                 onClick={() => { setActionsMenuOpen(!actionsMenuOpen); setViewMenuOpen(false); setDisplayMenuOpen(false); setLockMenuOpen(false); }}
-                                onBlur={() => setTimeout(() => setActionsMenuOpen(false), 200)}
                                 className="bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-300 hover:border-slate-400 text-slate-700 px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
                                 title="Tablo İşlemleri ve Kilit Yönetimi"
                             >
                                 <Settings2 className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                                <span className="font-extrabold text-slate-700">İşlemler</span>
+                                <span className="font-bold text-slate-700">İşlemler</span>
                                 <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${actionsMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
                             </button>
 
                             {actionsMenuOpen && (
-                                <div className="absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200 z-[100] overflow-hidden py-1.5 divide-y divide-slate-100 animate-in fade-in slide-in-from-top-1 duration-150">
+                                <div className="absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200 z-[100] overflow-hidden py-1.5 divide-y divide-slate-100">
                                     <div className="py-1">
                                         <button 
-                                            onMouseDown={handleLockAll} 
+                                            type="button"
+                                            onClick={() => { handleLockAll(); setActionsMenuOpen(false); }} 
                                             className="w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-amber-50 text-slate-700 hover:text-amber-800 flex items-center gap-2.5 transition-colors cursor-pointer"
                                         >
                                             <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                                                 <Lock className="w-4 h-4" />
                                             </div>
                                             <div>
-                                                <div className="font-extrabold text-slate-800">Tümünü Kilitle</div>
+                                                <div className="font-bold text-slate-800">Tümünü Kilitle</div>
                                                 <div className="text-[10px] text-slate-500 font-normal">Yerleşmiş tüm dersleri sabitle</div>
                                             </div>
                                         </button>
 
                                         <button 
-                                            onMouseDown={handleUnlockAll} 
+                                            type="button"
+                                            onClick={() => { handleUnlockAll(); setActionsMenuOpen(false); }} 
                                             className="w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-rose-50 text-slate-700 hover:text-rose-800 flex items-center gap-2.5 transition-colors cursor-pointer"
                                         >
                                             <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
                                                 <Unlock className="w-4 h-4" />
                                             </div>
                                             <div>
-                                                <div className="font-extrabold text-slate-800">Tüm Kilitleri Aç</div>
+                                                <div className="font-bold text-slate-800">Tüm Kilitleri Aç</div>
                                                 <div className="text-[10px] text-slate-500 font-normal">Tablodaki kilitleri kaldır</div>
                                             </div>
                                         </button>
@@ -8439,14 +8906,15 @@ const handleModalCreatePoolCard = () => {
 
                                     <div className="py-1">
                                         <button 
-                                            onMouseDown={handleClearAllToPool} 
+                                            type="button"
+                                            onClick={() => { setActionsMenuOpen(false); handleClearAllToPool(); }} 
                                             className="w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-rose-50 text-rose-700 flex items-center gap-2.5 transition-colors cursor-pointer"
                                         >
                                             <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
                                                 <Eraser className="w-4 h-4 text-rose-600" />
                                             </div>
                                             <div>
-                                                <div className="font-extrabold text-rose-700">Havuza Geri Aktar</div>
+                                                <div className="font-bold text-rose-700">Havuza Geri Aktar</div>
                                                 <div className="text-[10px] text-slate-500 font-normal">Kilitli olmayan dersleri temizle</div>
                                             </div>
                                         </button>
@@ -8454,14 +8922,15 @@ const handleModalCreatePoolCard = () => {
 
                                     <div className="py-1">
                                         <button 
-                                            onMouseDown={() => setExportMenuOpen(true)} 
+                                            type="button"
+                                            onClick={() => { setActionsMenuOpen(false); setExportMenuOpen(true); }} 
                                             className="w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-emerald-50 text-emerald-800 flex items-center gap-2.5 transition-colors cursor-pointer"
                                         >
                                             <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                                                 <Printer className="w-4 h-4 text-emerald-700" />
                                             </div>
                                             <div>
-                                                <div className="font-extrabold text-emerald-800">Çıktı & Rapor Al</div>
+                                                <div className="font-bold text-emerald-800">Çıktı & Rapor Al</div>
                                                 <div className="text-[10px] text-slate-500 font-normal">PDF ve Excel formatında aktar</div>
                                             </div>
                                         </button>
@@ -8474,88 +8943,84 @@ const handleModalCreatePoolCard = () => {
 
 
                 <div 
-                  className="flex-1 overflow-auto bg-slate-100/80 p-1.5 md:p-2 custom-scrollbar select-none"
+                  ref={matrixScrollRef}
+                  className="flex-1 overflow-auto bg-slate-100/80 p-1.5 md:p-2 custom-scrollbar select-none relative"
                 >
-                   {/* Smart Drag-and-Drop and Conflict Guide Bar */}
+                   {/* Floating Drag Ghost Card (60fps, zero layout shift) */}
                    {activeDragging && (
-                     <div className="mb-2.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-2.5 md:p-3 rounded-xl shadow-xl border border-indigo-500/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs z-50 animate-in fade-in slide-in-from-top-2 duration-200">
-                       <div className="flex items-center gap-2.5 flex-wrap">
-                         <div className="flex items-center gap-1.5 bg-indigo-600/90 text-white font-extrabold px-2.5 py-1 rounded-lg shadow-sm border border-indigo-400/40 shrink-0">
-                           <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-                           <span>Akıllı Sürükle-Bırak & Çakışma Rehberi</span>
-                         </div>
-                         
-                         <div className="flex items-center gap-2 text-slate-200 bg-white/10 px-2.5 py-1 rounded-lg border border-white/15">
-                           <span className="text-slate-400 font-semibold">Taşınan:</span>
-                           <span className="font-black text-white tracking-wide">{activeDragging.subject || 'Ders'}</span>
-                           {activeDragging.cardData?.classes?.length > 0 && (
-                             <span className="bg-indigo-500/40 text-indigo-200 px-1.5 py-0.5 rounded text-[10px] font-bold">
-                               {activeDragging.cardData.classes.join(', ')}
-                             </span>
-                           )}
-                           {activeDragging.cardData?.teachers?.length > 0 && (
-                             <span className="bg-emerald-500/40 text-emerald-200 px-1.5 py-0.5 rounded text-[10px] font-bold">
-                               {activeDragging.cardData.teachers.join(', ')}
-                             </span>
-                           )}
-                           <span className="text-[10px] font-bold text-amber-300 bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-500/30">
-                             {activeDragging.hours} Saat
-                           </span>
-                         </div>
+                     <div
+                       ref={matrixDragGhostRef}
+                       style={{
+                         transform: `translate3d(${matrixPointerPosRef.current.x + 14}px, ${matrixPointerPosRef.current.y + 14}px, 0)`,
+                       }}
+                       className="fixed top-0 left-0 z-[9999] pointer-events-none select-none bg-white/95 backdrop-blur-sm border-2 border-indigo-500 shadow-2xl rounded-xl px-3 py-2 min-w-[130px] max-w-[220px]"
+                     >
+                       <div className="flex items-center justify-between gap-2">
+                         <span className="font-bold text-xs text-slate-900 truncate">
+                           {activeDragging.subject || 'Ders'}
+                         </span>
+                         <span className="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                           {activeDragging.hours}s
+                         </span>
+                       </div>
+                       <div className="text-[10px] text-slate-600 truncate mt-0.5">
+                         {previewType === 'teacher'
+                           ? (activeDragging.cardData?.classes || []).join(', ')
+                           : (activeDragging.cardData?.teachers || []).join(', ')}
+                       </div>
+                     </div>
+                   )}
 
-                         {/* Compatibility Lights Legend */}
-                         <div className="hidden lg:flex items-center gap-2 text-[11px] font-bold text-slate-300">
-                           <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">
-                             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                             🟢 Yeşil: Tam Uygun
-                           </span>
-                           <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/40">
-                             <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-                             🟡 Sarı: Takas Edilebilir
-                           </span>
-                           <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-500/40">
-                             <span className="w-2 h-2 rounded-full bg-rose-400"></span>
-                             🔴 Kırmızı: Kısıtlı / Çakışma
-                           </span>
-                         </div>
+                   {/* Floating Zero-Layout-Shift Drag Guide Bar */}
+                   {activeDragging && (
+                     <div className="fixed bottom-5 left-1/2 -translate-x-1/2 max-w-[92vw] bg-slate-900/95 backdrop-blur-md text-white px-4 py-2.5 rounded-xl shadow-2xl border border-slate-700 flex flex-wrap items-center justify-center gap-3 text-xs z-[140] pointer-events-none">
+                       <div className="flex items-center gap-2 flex-wrap">
+                         <span className="font-semibold text-slate-400">Taşınan:</span>
+                         <span className="font-bold text-white">{activeDragging.subject || 'Ders'}</span>
+                         <span className="text-slate-300 tabular-nums">
+                           ({activeDragging.hours}s
+                           {activeDragging.cardData?.classes?.length > 0 ? ` · ${activeDragging.cardData.classes.join(', ')}` : ''}
+                           {activeDragging.cardData?.teachers?.length > 0 ? ` · ${activeDragging.cardData.teachers.join(', ')}` : ''})
+                         </span>
                        </div>
 
-                       {/* Live Hover Drop Target Preview */}
-                       {hoveredDropTarget && (
-                         <div className="flex items-center gap-2 bg-slate-800/95 backdrop-blur-md px-3 py-1.5 rounded-lg border border-indigo-400/40 w-full md:w-auto justify-between md:justify-end shadow-inner">
-                           <div className="flex items-center gap-1.5">
-                             <span className="text-slate-400 text-[10px]">Hedef:</span>
-                             <span className="font-extrabold text-white text-[11px]">
-                               {schoolSettings.weekDays[hoveredDropTarget.dIdx]?.name} {hoveredDropTarget.pIdx + 1}. Saat
-                             </span>
-                           </div>
-                           
+                       {hoveredDropTarget ? (
+                         <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 rounded-lg border border-slate-700">
+                           <span className="font-semibold text-slate-200 tabular-nums">
+                             {hoveredDropTarget.rowKey} · {schoolSettings.weekDays[hoveredDropTarget.dIdx]?.name} {hoveredDropTarget.pIdx + 1}. Ders
+                           </span>
                            {hoveredDropTarget.evaluation.status === 'valid' && (
-                             <span className="flex items-center gap-1 text-emerald-300 font-bold text-[11px] bg-emerald-950/90 px-2 py-0.5 rounded border border-emerald-500/50">
-                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                               Boş Hücreye Taşı
+                             <span className="flex items-center gap-1 text-emerald-300 font-semibold">
+                               <CheckCircle2 className="w-3.5 h-3.5" />
+                               Boş saate taşı
                              </span>
                            )}
-
                            {hoveredDropTarget.evaluation.status === 'swap' && (
-                             <span className="flex items-center gap-1 text-amber-300 font-bold text-[11px] bg-amber-950/90 px-2 py-0.5 rounded border border-amber-500/50">
-                               <ArrowLeftRight className="w-3.5 h-3.5 text-amber-400 animate-spin" style={{ animationDuration: '3s' }} />
-                               {hoveredDropTarget.targetCardData ? `"${hoveredDropTarget.targetCardData.subject}" ile Takas` : 'Hızlı Takas'}
+                             <span className="flex items-center gap-1 text-amber-300 font-semibold">
+                               <ArrowLeftRight className="w-3.5 h-3.5" />
+                               {hoveredDropTarget.evaluation.reason || 'Takas / Havuza Al'}
                              </span>
                            )}
-
                            {hoveredDropTarget.evaluation.status === 'invalid' && (
-                             <span className="flex items-center gap-1 text-rose-300 font-bold text-[11px] bg-rose-950/90 px-2 py-0.5 rounded border border-rose-500/50">
-                               <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
+                             <span className="flex items-center gap-1 text-rose-300 font-semibold">
+                               <AlertCircle className="w-3.5 h-3.5" />
                                {hoveredDropTarget.evaluation.reason || 'Kısıtlı / Çakışma'}
                              </span>
                            )}
                          </div>
+                       ) : poolDragOver ? (
+                         <span className="text-amber-300 font-semibold">
+                           Bırakarak dağıtım havuzuna aktar
+                         </span>
+                       ) : (
+                         <span className="text-[11px] text-slate-300">
+                           Yalnızca kendi satırında · Yeşil: Uygun · Sarı: Takas / Havuza Al · Esc: İptal
+                         </span>
                        )}
                      </div>
                    )}
 
-                   <table id="timetable-matrix" className="w-full border-collapse bg-white shadow-sm ring-1 ring-slate-200 rounded-lg origin-top-left hidden md:table" style={{ zoom: tableZoom / 100 }}>
+                   <table id="timetable-matrix" className="w-full border-collapse bg-white shadow-sm ring-1 ring-slate-200 rounded-lg origin-top-left hidden md:table" style={tableZoom !== 100 ? { zoom: tableZoom / 100 } : undefined}>
                       <thead className="sticky top-0 z-40 bg-slate-100 text-slate-700 shadow-sm ring-1 ring-slate-200/60 backdrop-blur-sm">
                          <tr className="transition-colors hover:bg-slate-50/80">
                             <th rowSpan="2" className="sticky left-0 z-50 border-r-2 border-b-2 border-slate-300 py-2 px-2.5 w-32 md:w-44 text-left font-black bg-slate-100 uppercase tracking-wider text-xs shadow-xs">
@@ -8863,28 +9328,63 @@ const handleModalCreatePoolCard = () => {
                                                const hData = heatmapOverlayActive ? getSlotHeatmapData(absDIdx, pIdx) : null;
                                                const hColor = hData ? getHeatmapColor(hData.activeIntensity, heatmapOverlayOpacity) : null;
                                                const isSelectedForSwap = mobileSelectedForSwap && mobileSelectedForSwap.sourceEntity === rowKey && mobileSelectedForSwap.sourceDIdx === absDIdx && mobileSelectedForSwap.sourcePIdx === pIdx;
+                                               const isHoveredDropCell = Boolean(hoveredDropTarget && hoveredDropTarget.rowKey === rowKey && hoveredDropTarget.dIdx === absDIdx && hoveredDropTarget.pIdx === pIdx);
+                                               const isRelevantRow = Boolean(
+                                                 activeDragging && (
+                                                   (activeDragging.source === 'timetable' && activeDragging.sourceEntity === rowKey) ||
+                                                   (activeDragging.source === 'pool' && (
+                                                     (previewType === 'teacher' && activeDragging.cardData?.teachers?.some((t: string) => t === rowKey || normalizeTeacherName(t, teachers, shortNames) === normalizeTeacherName(rowKey, teachers, shortNames))) ||
+                                                     (previewType === 'class' && activeDragging.cardData?.classes?.includes(rowKey)) ||
+                                                     (previewType === 'room' && (!activeDragging.cardData?.rooms?.length || activeDragging.cardData?.rooms?.includes(rowKey)))
+                                                   ))
+                                                 )
+                                               );
+                                               const compatStatus = isRelevantRow ? getCellCompatibility(rowKey, absDIdx, pIdx, blockSize, cellVal) : null;
+                                               const dragCellClass = isHoveredDropCell
+                                                 ? hoveredDropTarget?.evaluation.status === 'valid'
+                                                   ? 'droppable-valid'
+                                                   : hoveredDropTarget?.evaluation.status === 'swap'
+                                                   ? (hoveredDropTarget?.evaluation.isPerfectSwap ? 'droppable-swap' : 'droppable-displace')
+                                                   : 'droppable-invalid'
+                                                 : compatStatus === 'source'
+                                                 ? 'cell-compat-source'
+                                                 : compatStatus === 'swap'
+                                                 ? 'cell-compat-swap'
+                                                 : compatStatus === 'invalid'
+                                                 ? 'cell-compat-invalid'
+                                                 : '';
+
                                                cells.push(
                                                     <td key={`${rowKey}-${absDIdx}-${pIdx}`} colSpan={blockSize}
-                                                        className={`border-r border-slate-200/80 p-0 relative transition-colors duration-150 `}
+                                                        data-matrix-drop-zone="cell"
+                                                        data-row-key={rowKey}
+                                                        data-day-idx={absDIdx}
+                                                        data-period-idx={pIdx}
+                                                        data-block-size={blockSize}
+                                                        className={`border-r border-slate-200/80 p-0 relative transition-colors duration-150 ${dragCellClass}`}
                                                         style={heatmapOverlayActive && hColor ? { backgroundColor: hColor.bg } : {}}
                                                         onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, cellVal, blockSize, isClosed)}
-                                                        
-                                                        onMouseEnter={() => { if (heatmapOverlayActive) setHighlightedHeatmapPeriod({ dayId: absDIdx, pIdx }); }}
-                                                        
-                                                        
-                                                       onDragEnter={(e) => handleCellDragEnter(e, rowKey, absDIdx, pIdx, blockSize, cellVal)}
-                                                       onDragLeave={handleCellDragLeave}
-                                                       onDragOver={(e) => handleCellDragOver(e, rowKey, absDIdx, pIdx, blockSize, cellVal)}
-                                                       onDrop={(e) => handleCellDrop(e, rowKey, absDIdx, pIdx, blockSize, cellVal)}>
-                                                       <div draggable onDragStart={(e) => handleDragStart(e, rowKey, absDIdx, pIdx, cellVal, blockSize)} onDragEnd={handleDragEnd}
-                                                            title={conflictTooltip}
-                                                            tabIndex={0}
-                                                            className={`h-full w-full min-h-[46px] md:min-h-[54px] p-1 flex flex-col justify-between items-center relative group/cell transition-all select-none outline-none ${cClass} border-l-[3.5px] ${blockSize >= 2 ? "rounded-lg shadow-sm" : "rounded-[3px]"} ${hasConflict ? "ring-2 ring-red-500 ring-inset border-2 border-red-600 shadow-md shadow-red-200/60 bg-red-50/95" : ""} ${isLocked ? "ring-1 ring-amber-400/80 ring-inset" : ""} ${isSelectedForSwap ? 'ring-2 ring-blue-500 shadow-blue-200 bg-blue-50/50' : ''} cursor-grab hover:shadow-md hover:brightness-[0.98] active:cursor-grabbing`}>
+                                                        onMouseEnter={() => { if (heatmapOverlayActive) setHighlightedHeatmapPeriod({ dayId: absDIdx, pIdx }); }}>
+                                                       <div
+                                                            onPointerDown={(e) => {
+                                                              if (previewType === 'subject') return;
+                                                              startMatrixPointerDrag(e, {
+                                                                source: 'timetable',
+                                                                cardData: cData,
+                                                                blockSize: blockSize || 1,
+                                                                sourceEntity: rowKey,
+                                                                dIdx: absDIdx,
+                                                                pIdx,
+                                                                targetValue: cellVal,
+                                                              });
+                                                            }}
+                                                            title={conflictTooltip || (isLocked ? 'Kilitli ders' : 'Taşımak için sürükleyin')}
+                                                            className={`h-full w-full min-h-[46px] md:min-h-[54px] p-1 flex flex-col justify-between items-center relative group/cell transition-all select-none outline-none ${cClass} border-l-[3.5px] ${blockSize >= 2 ? "rounded-lg shadow-sm" : "rounded-[3px]"} ${hasConflict ? "ring-2 ring-red-500 ring-inset border-2 border-red-600 shadow-md shadow-red-200/60 bg-red-50/95" : ""} ${isLocked ? "ring-1 ring-amber-400/80 ring-inset cursor-not-allowed" : "cursor-grab active:cursor-grabbing"} ${isSelectedForSwap ? 'ring-2 ring-blue-500 shadow-blue-200 bg-blue-50/50' : ''} hover:shadow-md hover:brightness-[0.98]`}>
                                                           
                                                           {/* Top Badges / Indicators */}
-                                                           <div className="w-full flex items-center justify-between gap-1 leading-none px-0.5">
+                                                           <div className="w-full flex items-center justify-between gap-1 leading-none px-0.5 pointer-events-none">
                                                               {hasConflict ? (
-                                                                 <span className="bg-red-600 text-white rounded-full p-0.5 shadow-sm flex items-center justify-center animate-pulse shrink-0" title={conflictTooltip}>
+                                                                 <span className="bg-red-600 text-white rounded-full p-0.5 shadow-sm flex items-center justify-center shrink-0" title={conflictTooltip}>
                                                                     <AlertTriangle className="w-2.5 h-2.5" />
                                                                  </span>
                                                               ) : isLocked ? (
@@ -8892,18 +9392,18 @@ const handleModalCreatePoolCard = () => {
                                                                     <Lock className="w-2.5 h-2.5" />
                                                                  </span>
                                                               ) : (
-                                                                 <span className="opacity-0 w-2.5"></span>
+                                                                 <GripVertical className="w-2.5 h-2.5 text-slate-400/70 opacity-0 group-hover/cell:opacity-100 transition-opacity shrink-0" />
                                                               )}
 
                                                               {blockSize >= 2 && (
-                                                                 <span className="text-[8px] font-extrabold bg-slate-900/10 text-slate-800 px-1 py-0.2 rounded-full tracking-tight shrink-0">
-                                                                    {blockSize}s Blok
+                                                                 <span className="text-[8px] font-extrabold bg-slate-900/10 text-slate-800 px-1 py-0.2 rounded tracking-tight tabular-nums shrink-0">
+                                                                    {blockSize}s
                                                                  </span>
                                                               )}
                                                            </div>
 
                                                            {/* Main Subject & Class/Teacher Typography */}
-                                                           <div className="w-full flex flex-col items-center justify-center my-auto text-center px-0.5">
+                                                           <div className="w-full flex flex-col items-center justify-center my-auto text-center px-0.5 pointer-events-none">
                                                               <span className={`font-black tracking-tight text-slate-900 leading-tight truncate w-full ${blockSize >= 2 ? "text-[11px] md:text-xs" : "text-[9.5px] md:text-[11px]"}`} title={topText}>
                                                                  {topText}
                                                               </span>
@@ -8914,23 +9414,21 @@ const handleModalCreatePoolCard = () => {
 
                                                            {/* Subtext / Room Badge */}
                                                            {subText && (
-                                                              <div className="w-full flex justify-center mt-0.5">
+                                                              <div className="w-full flex justify-center mt-0.5 pointer-events-none">
                                                                  <span className="text-[7.5px] md:text-[8px] font-bold bg-white/80 backdrop-blur-xs text-slate-500 px-1 py-0.2 rounded border border-slate-300/40 truncate max-w-full">
                                                                     {subText}
                                                                  </span>
                                                               </div>
                                                            )}
                                                            
-                                                           {/* Hover Action Overlay */}
-                                                           {(
-                                                             <div className="absolute inset-0 bg-slate-900/15 backdrop-blur-[0.5px] opacity-0 group-hover/cell:opacity-100 transition-opacity rounded-[3px] flex items-center justify-center gap-1.5 pointer-events-none z-20" tabIndex={0}>
-                                                                 {/* Universal Hover/Tap Overlay */}
-                                                                 <button className="pointer-events-auto p-2 md:p-1.5 bg-white rounded-md text-slate-700 hover:text-blue-600 active:scale-95 shadow-sm transition-all hover:scale-110 transition-transform" title="Kartı Düzenle" onPointerDown={(e) => { e.stopPropagation(); editPoolCard({...cData, hours: blockSize}); setPoolMenuOpen(true); }} onClick={(e) => e.stopPropagation()}><Edit2 className="w-4 h-4 md:w-3 md:h-3"/></button>
-                                                                 <button className={`pointer-events-auto p-2 md:p-1.5 bg-white rounded-md ${isLocked ? "text-amber-600 hover:text-slate-700" : "text-slate-700 hover:text-amber-600"} active:scale-95 shadow-sm transition-all`} title={isLocked ? "Kilidi Aç" : "Kilitle"} onPointerDown={(e) => toggleLock(e, lockEntity, absDIdx, pIdx, blockSize)} onClick={(e) => e.stopPropagation()}>
-                                                                    {isLocked ? <Unlock className="w-4 h-4 md:w-3 md:h-3" /> : <Lock className="w-4 h-4 md:w-3 md:h-3"/>}
-                                                                 </button>
-                                                             </div>
-                                                           )}
+                                                           {/* Compact Top-Right Corner Quick Actions (leaves center completely free to grab & drag!) */}
+                                                           <div className={`absolute top-0.5 right-0.5 flex items-center gap-0.5 bg-white/95 border border-slate-200/90 rounded-md p-0.5 shadow-sm z-20 transition-opacity ${activeDragging ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover/cell:opacity-100'}`}>
+                                                               <button type="button" className="p-0.5 rounded text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer" title="Kartı Düzenle" onClick={(e) => { e.stopPropagation(); editPoolCard({...cData, hours: blockSize}); setPoolMenuOpen(true); }}><Edit2 className="w-2.5 h-2.5"/></button>
+                                                               <button type="button" className="p-0.5 rounded text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer" title="Takas Analizi" onClick={(e) => { e.stopPropagation(); setSwapSimulationModal({ isOpen: true, cardA: {...cData, hours: blockSize}, slotA: { entity: rowKey, dIdx: absDIdx, pIdx, hours: blockSize }, cardB: null, slotB: null as any, entityType: previewType as any }); }}><ArrowLeftRight className="w-2.5 h-2.5"/></button>
+                                                               <button type="button" className={`p-0.5 rounded ${isLocked ? "text-amber-600 hover:text-slate-700" : "text-slate-600 hover:text-amber-600"} hover:bg-amber-50 transition-colors cursor-pointer`} title={isLocked ? "Kilidi Aç" : "Kilitle"} onClick={(e) => { e.stopPropagation(); toggleLock(e, lockEntity, absDIdx, pIdx, blockSize); }}>
+                                                                  {isLocked ? <Unlock className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5"/>}
+                                                               </button>
+                                                           </div>
                                                         </div>
                                                     </td>
                                                );
@@ -8938,27 +9436,52 @@ const handleModalCreatePoolCard = () => {
                                            } else {
                                                const hData = heatmapOverlayActive ? getSlotHeatmapData(absDIdx, pIdx) : null;
                                                const hColor = hData ? getHeatmapColor(hData.activeIntensity, heatmapOverlayOpacity) : null;
+                                               const isHoveredDropCell = Boolean(hoveredDropTarget && hoveredDropTarget.rowKey === rowKey && hoveredDropTarget.dIdx === absDIdx && hoveredDropTarget.pIdx === pIdx);
+                                               const isRelevantRow = Boolean(
+                                                 activeDragging && (
+                                                   (activeDragging.source === 'timetable' && activeDragging.sourceEntity === rowKey) ||
+                                                   (activeDragging.source === 'pool' && (
+                                                     (previewType === 'teacher' && activeDragging.cardData?.teachers?.some((t: string) => t === rowKey || normalizeTeacherName(t, teachers, shortNames) === normalizeTeacherName(rowKey, teachers, shortNames))) ||
+                                                     (previewType === 'class' && activeDragging.cardData?.classes?.includes(rowKey)) ||
+                                                     (previewType === 'room' && (!activeDragging.cardData?.rooms?.length || activeDragging.cardData?.rooms?.includes(rowKey)))
+                                                   ))
+                                                 )
+                                               );
+                                               const compatStatus = isRelevantRow ? getCellCompatibility(rowKey, absDIdx, pIdx, 1, "") : null;
+                                               const emptyDragClass = isHoveredDropCell
+                                                 ? hoveredDropTarget?.evaluation.status === 'valid'
+                                                   ? 'droppable-valid'
+                                                   : hoveredDropTarget?.evaluation.status === 'swap'
+                                                   ? (hoveredDropTarget?.evaluation.isPerfectSwap ? 'droppable-swap' : 'droppable-displace')
+                                                   : 'droppable-invalid'
+                                                 : compatStatus === 'valid'
+                                                 ? 'cell-compat-valid'
+                                                 : compatStatus === 'swap'
+                                                 ? 'cell-compat-swap'
+                                                 : compatStatus === 'invalid'
+                                                 ? 'cell-compat-invalid'
+                                                 : isClosed
+                                                 ? 'bg-red-50'
+                                                 : 'bg-white hover:bg-slate-50';
 
                                                cells.push(
                                                     <td key={`${rowKey}-${absDIdx}-${pIdx}`} 
-                                                        className={`border-r border-slate-200 p-0 relative transition-colors duration-150 ${isClosed ? "bg-red-50" : "bg-white hover:bg-slate-50"} `}
-                                                        style={heatmapOverlayActive && !isClosed && hColor ? { backgroundColor: hColor.bg } : {}}
+                                                        data-matrix-drop-zone="cell"
+                                                        data-row-key={rowKey}
+                                                        data-day-idx={absDIdx}
+                                                        data-period-idx={pIdx}
+                                                        data-block-size={1}
+                                                        className={`border-r border-slate-200 p-0 relative transition-colors duration-150 ${emptyDragClass}`}
+                                                        style={heatmapOverlayActive && !isClosed && !activeDragging && hColor ? { backgroundColor: hColor.bg } : {}}
                                                         onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, "", 1, isClosed)}
                                                         onMouseEnter={() => { if (heatmapOverlayActive) setHighlightedHeatmapPeriod({ dayId: absDIdx, pIdx }); }}
                                                         onMouseLeave={() => {
                                                            if (heatmapOverlayActive) {
                                                               setHighlightedHeatmapPeriod(null);
                                                            }
-                                                        }}
-                                                        
-                                                        
-                                                        
-                                                        onDragEnter={(e) => handleCellDragEnter(e, rowKey, absDIdx, pIdx, 1, "")}
-                                                       onDragLeave={handleCellDragLeave}
-                                                       onDragOver={(e) => handleCellDragOver(e, rowKey, absDIdx, pIdx, 1, "")}
-                                                       onDrop={(e) => handleCellDrop(e, rowKey, absDIdx, pIdx, 1, "")}>
-                                                      <div className="h-full w-full min-h-[44px] md:min-h-[52px] flex flex-col items-center justify-center text-slate-300 relative group/empty">
-                                                          {isClosed ? <Ban className="w-4 h-4 text-red-300"/> : "·"}
+                                                        }}>
+                                                      <div className="h-full w-full min-h-[44px] md:min-h-[52px] flex flex-col items-center justify-center text-slate-300 relative group/empty pointer-events-none">
+                                                          {isClosed ? <Ban className="w-4 h-4 text-red-300"/> : compatStatus === 'valid' ? <span className="text-[10px] font-semibold text-emerald-700">Uygun</span> : compatStatus === 'swap' ? <span className="text-[9.5px] font-semibold text-amber-700">Havuza Al</span> : "·"}
                                                           
                                                           {/* Heatmap Cell Tooltip */}
                                                           {heatmapOverlayActive && !isClosed && hData && (
@@ -9221,12 +9744,22 @@ const handleModalCreatePoolCard = () => {
         <SwapSimulationModal
           modalState={swapSimulationModal}
           onClose={() => setSwapSimulationModal(null)}
-          onConfirmSwap={(slotA, slotB, cardA, cardB) => {
-            executeSimulatedSwap(slotA, slotB, cardA, cardB);
-            showToast(cardA.subject + ' ile ' + cardB.subject + ' takas edildi.', 'success');
+          onConfirmSwap={(slotA, slotB, cardA, cardB, mode) => {
+            executeSimulatedSwap(
+              cardA,
+              { ...slotA, hours: slotA.hours || cardA.hours || 1 },
+              cardB,
+              { ...slotB, hours: slotB.hours || cardB.hours || 1 },
+              mode || 'swap'
+            );
           }}
           schoolSettings={schoolSettings}
           schedules={schedules}
+          classSchedules={classSchedules}
+          roomSchedules={roomSchedules}
+          lockedCells={lockedCells}
+          constraints={constraints as any}
+          previewType={previewType as any}
           teachers={teachers}
           classes={classes}
           rooms={rooms}

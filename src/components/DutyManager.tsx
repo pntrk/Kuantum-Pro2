@@ -58,6 +58,12 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
   const [shareCopied, setShareCopied] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  const [dutyConfirmDialog, setDutyConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmText?: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   const resolveShareBatchId = (requestedId: string, batches: CoverDistributionBatch[]): string => {
     if (requestedId === 'AUTO') {
@@ -112,7 +118,8 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
   const handleQuickCoverSubmit = () => {
      if (!quickCoverTeacher) {
-        alert("Lütfen personel seçin.");
+        setErrorMessage("Lütfen personel seçin.");
+        setTimeout(() => setErrorMessage(''), 3500);
         return;
      }
      const nextStatuses = { ...teacherStatuses };
@@ -1570,15 +1577,22 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
   };
 
   const handleClearAssignments = () => {
-    if (confirm("Kilitli olmayan tüm nöbet dağıtımlarını silmek istediğinize emin misiniz?")) {
-      const nextAssignments: Record<string, string[]> = {};
-      Object.entries(lockedDutyAssignments).forEach(([key, lockedTeachers]) => {
-        if (Array.isArray(lockedTeachers) && lockedTeachers.length > 0) {
-          nextAssignments[key] = [...lockedTeachers];
-        }
-      });
-      setDutyAssignments(nextAssignments);
-    }
+    setDutyConfirmDialog({
+      title: 'Kilitli Olmayan Nöbetleri Temizle',
+      message: 'Kilitli olmayan tüm nöbet dağıtımları silinecektir. Kilitli nöbetler korunur. Devam etmek istiyor musunuz?',
+      confirmText: 'Evet, Temizle',
+      onConfirm: () => {
+        const nextAssignments: Record<string, string[]> = {};
+        Object.entries(lockedDutyAssignments).forEach(([key, lockedTeachers]) => {
+          if (Array.isArray(lockedTeachers) && lockedTeachers.length > 0) {
+            nextAssignments[key] = [...lockedTeachers];
+          }
+        });
+        setDutyAssignments(nextAssignments);
+        setSuccessMessage('Kilitli olmayan nöbet dağıtımları temizlendi.');
+        setTimeout(() => setSuccessMessage(''), 3000);
+      }
+    });
   };
 
   const commitCoversForDate = (targetDate?: string, specificBatchId?: string) => {
@@ -2038,7 +2052,8 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     });
 
     if (list.length === 0) {
-      alert("Seçili tarihte henüz boş ders ataması yapılmamış!");
+      setErrorMessage("Seçili tarihte henüz boş ders ataması yapılmamış!");
+      setTimeout(() => setErrorMessage(''), 4000);
       return;
     }
 
@@ -2050,7 +2065,8 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert("Yeni sekme açılamadı! Lütfen açılır pencerelere izin verin.");
+      setErrorMessage("Yeni sekme açılamadı! Lütfen tarayıcı açılır pencerelerine izin verin.");
+      setTimeout(() => setErrorMessage(''), 4500);
       return;
     }
 
@@ -2222,7 +2238,8 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
   const executePrint = (type: string, year: number, month: number, customStartDate?: string, customEndDate?: string) => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert("Yeni sekme açılamadı! Lütfen açılır pencerelere izin verin.");
+      setErrorMessage("Yeni sekme açılamadı! Lütfen tarayıcı açılır pencerelerine izin verin.");
+      setTimeout(() => setErrorMessage(''), 4500);
       return;
     }
 
@@ -4271,9 +4288,12 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                             return;
                           }
                           if (isExempt) {
-                             if (confirm(`${teacher} nöbetten muaf olarak işaretlenmiş. Yine de nöbet yazmak istiyor musunuz?`)) {
-                               toggleAssignment(selectingCell.loc, selectingCell.dayId, teacher);
-                             }
+                             setDutyConfirmDialog({
+                               title: 'Muaf Öğretmene Nöbet Ataması',
+                               message: `${teacher} nöbetten muaf olarak işaretlenmiş. Yine de bu gün için nöbet yazmak istiyor musunuz?`,
+                               confirmText: 'Evet, Nöbet Yaz',
+                               onConfirm: () => toggleAssignment(selectingCell.loc, selectingCell.dayId, teacher)
+                             });
                           } else {
                              toggleAssignment(selectingCell.loc, selectingCell.dayId, teacher);
                           }
@@ -5027,6 +5047,47 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           </button>
         </div>
       </div>
+      {dutyConfirmDialog && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[260] flex items-center justify-center p-4"
+          onClick={() => setDutyConfirmDialog(null)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-bold text-slate-900 text-sm">{dutyConfirmDialog.title}</h4>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">{dutyConfirmDialog.message}</p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setDutyConfirmDialog(null)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = dutyConfirmDialog.onConfirm;
+                  setDutyConfirmDialog(null);
+                  fn();
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
+              >
+                {dutyConfirmDialog.confirmText || 'Onayla'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

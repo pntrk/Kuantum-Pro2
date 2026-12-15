@@ -20,12 +20,18 @@ setPersistence(auth, browserLocalPersistence).catch((err) => {
   console.warn('Firebase persistence warning:', err);
 });
 
-const provider = new GoogleAuthProvider();
-provider.addScope('https://www.googleapis.com/auth/drive.file');
-
 // In-memory caching for OAuth access token
 let cachedAccessToken: string | null = null;
 let isSigningIn = false;
+let activeSignInPromise: Promise<{ user: User; accessToken: string } | null> | null = null;
+
+export const isPopupCancelledError = (error: any): boolean => {
+  const code = error?.code || '';
+  return (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request'
+  );
+};
 
 const TOKEN_STORAGE_KEY = 'kuantum_google_drive_token';
 const TOKEN_EXPIRY_KEY = 'kuantum_google_drive_token_expiry';
@@ -146,6 +152,8 @@ export const scheduleTokenRefresh = (_expiresInSeconds: number = 3600) => {
 
 // Google Identity Services (GIS) Token Client for user-initiated fast renewal
 let gisTokenClient: any = null;
+let gisErrorHandler: ((err: any) => void) | null = null;
+let lastGisPopupClosedByUser = false;
 let isRefreshingSilent = false;
 
 declare global {
@@ -161,7 +169,10 @@ export const initGisTokenClient = () => {
       gisTokenClient = window.google.accounts.oauth2.initTokenClient({
         client_id: firebaseConfig.oAuthClientId,
         scope: 'https://www.googleapis.com/auth/drive.file',
-        callback: () => {} // Overridden dynamically per request
+        callback: () => {}, // Overridden dynamically per request
+        error_callback: (err: any) => {
+          if (gisErrorHandler) gisErrorHandler(err);
+        }
       });
       return gisTokenClient;
     } catch (e) {
@@ -181,14 +192,29 @@ export const refreshAccessTokenSilently = async (): Promise<string | null> => {
   const email = auth.currentUser?.email || localStorage.getItem(USER_EMAIL_KEY);
   if (!email) return null;
 
+  lastGisPopupClosedByUser = false;
   isRefreshingSilent = true;
   try {
     const client = initGisTokenClient();
     if (client) {
       const tokenPromise = new Promise<string | null>((resolve) => {
-        const timer = setTimeout(() => resolve(null), 8000);
-        client.callback = (resp: any) => {
+        let settled = false;
+        const finish = (value: string | null) => {
+          if (settled) return;
+          settled = true;
           clearTimeout(timer);
+          gisErrorHandler = null;
+          resolve(value);
+        };
+
+        const timer = setTimeout(() => finish(null), 8000);
+        gisErrorHandler = (err: any) => {
+          if (err?.type === 'popup_closed') {
+            lastGisPopupClosedByUser = true;
+          }
+          finish(null);
+        };
+        client.callback = (resp: any) => {
           if (resp?.access_token) {
             const expiresIn = resp.expires_in ? Number(resp.expires_in) : 3600;
             saveAccessToken(resp.access_token, expiresIn);
@@ -196,16 +222,15 @@ export const refreshAccessTokenSilently = async (): Promise<string | null> => {
             if (activeUser) {
               notifyAuthListeners(activeUser, resp.access_token);
             }
-            resolve(resp.access_token);
+            finish(resp.access_token);
           } else {
-            resolve(null);
+            finish(null);
           }
         };
         try {
           client.requestAccessToken({ prompt: '', hint: email });
-        } catch (err) {
-          clearTimeout(timer);
-          resolve(null);
+        } catch {
+          finish(null);
         }
       });
 
@@ -216,6 +241,7 @@ export const refreshAccessTokenSilently = async (): Promise<string | null> => {
     console.warn('GIS token yenileme denemesi:', err);
   } finally {
     isRefreshingSilent = false;
+    gisErrorHandler = null;
   }
   return null;
 };
@@ -247,16 +273,17 @@ export const ensureValidAccessToken = async (allowInteractive = false): Promise<
     try {
       const fastToken = await refreshAccessTokenSilently();
       if (fastToken) return fastToken;
-    } catch (e) {
+      if (lastGisPopupClosedByUser) return null;
+    } catch {
       // ignore and fall back to signInWithGoogle
     }
   }
 
   try {
-    const { accessToken } = await signInWithGoogle(false, false);
-    return accessToken;
+    const result = await signInWithGoogle(false, false);
+    return result?.accessToken ?? null;
   } catch (e) {
-    console.warn('Etkileşimli token yenileme hatası:', e);
+    console.warn('Etkileşimli token yenileme uyarısı:', e);
   }
 
   return null;
@@ -376,56 +403,75 @@ export const initDriveAuth = (
 export const signInWithGoogle = async (
   forceConsent = false,
   forceSelectAccount = false
-): Promise<{ user: User; accessToken: string }> => {
-  try {
-    isSigningIn = true;
-    const email = auth.currentUser?.email || localStorage.getItem(USER_EMAIL_KEY);
-
-    const customParams: Record<string, string> = {};
-
-    if (forceConsent) {
-      customParams.prompt = 'consent';
-      customParams.access_type = 'offline';
-    } else if (forceSelectAccount) {
-      customParams.prompt = 'select_account';
-    } else {
-      // Seamless re-authentication without annoying account chooser
-      if (email) {
-        customParams.login_hint = email;
-      }
-    }
-
-    provider.setCustomParameters(customParams);
-
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    
-    if (!credential?.accessToken) {
-      throw new Error('Google Drive erişim belirteci alınamadı. Lütfen açılır penceredeki izinleri onaylayın.');
-    }
-
-    if (result.user.email) {
-      try {
-        localStorage.setItem(USER_EMAIL_KEY, result.user.email);
-        localStorage.setItem(USER_CACHE_KEY, JSON.stringify({
-          displayName: result.user.displayName,
-          email: result.user.email,
-          photoURL: result.user.photoURL,
-          uid: result.user.uid
-        }));
-      } catch {}
-    }
-
-    saveAccessToken(credential.accessToken);
-    notifyAuthListeners(result.user, credential.accessToken);
-
-    return { user: result.user, accessToken: credential.accessToken };
-  } catch (error: any) {
-    console.error('Google Sign In Hatası:', error);
-    throw error;
-  } finally {
-    isSigningIn = false;
+): Promise<{ user: User; accessToken: string } | null> => {
+  if (activeSignInPromise) {
+    return activeSignInPromise;
   }
+
+  const runSignIn = async (): Promise<{ user: User; accessToken: string } | null> => {
+    try {
+      isSigningIn = true;
+      const email = auth.currentUser?.email || localStorage.getItem(USER_EMAIL_KEY);
+
+      const authProvider = new GoogleAuthProvider();
+      authProvider.addScope('https://www.googleapis.com/auth/drive.file');
+
+      const customParams: Record<string, string> = {};
+
+      if (forceConsent) {
+        customParams.prompt = 'consent';
+        customParams.access_type = 'offline';
+      } else if (forceSelectAccount) {
+        customParams.prompt = 'select_account';
+      } else {
+        // Seamless re-authentication without annoying account chooser
+        if (email) {
+          customParams.login_hint = email;
+        }
+      }
+
+      if (Object.keys(customParams).length > 0) {
+        authProvider.setCustomParameters(customParams);
+      }
+
+      const result = await signInWithPopup(auth, authProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      
+      if (!credential?.accessToken) {
+        throw new Error('Google Drive erişim belirteci alınamadı. Lütfen açılır penceredeki izinleri onaylayın.');
+      }
+
+      if (result.user.email) {
+        try {
+          localStorage.setItem(USER_EMAIL_KEY, result.user.email);
+          localStorage.setItem(USER_CACHE_KEY, JSON.stringify({
+            displayName: result.user.displayName,
+            email: result.user.email,
+            photoURL: result.user.photoURL,
+            uid: result.user.uid
+          }));
+        } catch {}
+      }
+
+      saveAccessToken(credential.accessToken);
+      notifyAuthListeners(result.user, credential.accessToken);
+
+      return { user: result.user, accessToken: credential.accessToken };
+    } catch (error: any) {
+      if (isPopupCancelledError(error)) {
+        // User closed or cancelled the sign-in popup — treat gracefully without logging an app error
+        return null;
+      }
+      console.warn('Google Sign In uyarısı:', error?.code || error?.message || error);
+      throw error;
+    } finally {
+      isSigningIn = false;
+      activeSignInPromise = null;
+    }
+  };
+
+  activeSignInPromise = runSignIn();
+  return activeSignInPromise;
 };
 
 /**

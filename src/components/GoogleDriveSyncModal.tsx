@@ -45,7 +45,7 @@ interface GoogleDriveSyncModalProps {
   onAuthLogout: () => void;
   getCurrentAppData: () => any;
   onApplyCloudData: (cloudData: any) => void;
-  showToast: (msg: string, type?: 'success' | 'error' | 'warning') => void;
+  showToast: (msg: string, type?: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
 export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
@@ -136,18 +136,40 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
     );
   };
 
-  const handleSignIn = async () => {
+  const handleSignIn = async (forceConsent = false) => {
     setAuthError(null);
     setDriveApiError(null);
     setLoading(true);
     try {
-      const { user, accessToken: token } = await signInWithGoogle(false, false);
+      const result = await signInWithGoogle(forceConsent, false);
+      if (!result) {
+        setAuthError({
+          code: 'auth/popup-closed-by-user',
+          message: 'Giriş İptal Edildi',
+          details: 'Google giriş penceresi işlem tamamlanmadan kapatıldı. Hazır olduğunuzda tekrar deneyebilirsiniz.',
+          domain: window.location.hostname
+        });
+        showToast('Google giriş penceresi kapatıldı.', 'warning');
+        return;
+      }
+      const { user, accessToken: token } = result;
       onAuthSuccess(user, token);
       showToast(`Hoş geldiniz, ${user.displayName || user.email}! Google Drive bağlandı.`);
       await checkDriveStatus(token);
     } catch (error: any) {
-      console.error('Login error:', error);
       const errCode = error?.code || '';
+      if (errCode === 'auth/popup-closed-by-user' || errCode === 'auth/cancelled-popup-request') {
+        setAuthError({
+          code: errCode,
+          message: 'Giriş İptal Edildi',
+          details: 'Google giriş penceresi işlem tamamlanmadan kapatıldı. Hazır olduğunuzda tekrar deneyebilirsiniz.',
+          domain: window.location.hostname
+        });
+        showToast('Google giriş penceresi kapatıldı.', 'warning');
+        return;
+      }
+
+      console.warn('Google giriş uyarısı:', errCode || error?.message || error);
       let userMsg = error.message || 'Google ile giriş yapılamadı.';
       let details = '';
       const currentHost = window.location.hostname;
@@ -158,9 +180,6 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
       } else if (errCode === 'auth/popup-blocked') {
         userMsg = 'Açılır Pencere Engellendi';
         details = 'Tarayıcınız Google giriş penceresini engelledi. Lütfen adres çubuğundaki kalkan veya açılır pencere simgesine tıklayarak izin verin.';
-      } else if (errCode === 'auth/popup-closed-by-user') {
-        userMsg = 'Giriş İptal Edildi';
-        details = 'Google giriş penceresi işlem tamamlanmadan kapatıldı.';
       }
 
       setAuthError({
@@ -207,7 +226,12 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
     try {
       showToast('Google Drive bağlantısı kontrol ediliyor...', 'info');
       // Pass false to avoid forcing repeated consent screens or account selection
-      const { user, accessToken: freshToken } = await signInWithGoogle(false, false);
+      const result = await signInWithGoogle(false, false);
+      if (!result) {
+        showToast('Google giriş penceresi kapatıldı.', 'warning');
+        return null;
+      }
+      const { user, accessToken: freshToken } = result;
       onAuthSuccess(user, freshToken);
       return freshToken;
     } catch (err: any) {
@@ -421,7 +445,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                 {/* Official Google Sign-In Button */}
                 <div className="pt-2 flex justify-center">
                   <button
-                    onClick={handleSignIn}
+                    onClick={() => handleSignIn(false)}
                     disabled={loading}
                     className="inline-flex items-center justify-center gap-3 px-5 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 font-semibold text-sm shadow-sm hover:shadow transition-all disabled:opacity-60 disabled:cursor-not-allowed group touch-manipulation"
                   >
@@ -665,7 +689,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                     <div className="pt-1">
                       <button
                         type="button"
-                        onClick={handleSignIn}
+                        onClick={() => handleSignIn(true)}
                         disabled={loading}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
                       >

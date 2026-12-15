@@ -93,6 +93,20 @@ export default function DutySettingsModal({
   // Rules state
   const [rulesMobileTab, setRulesMobileTab] = useState<'general' | 'attention' | 'signature'>('general');
 
+  // In-app alert/confirm states (replaces iframe-blocked native alert/confirm)
+  const [modalError, setModalError] = useState('');
+  const [modalConfirm, setModalConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmText?: string;
+    onConfirm: () => void;
+  } | null>(null);
+
+  const showModalError = (msg: string) => {
+    setModalError(msg);
+    setTimeout(() => setModalError(''), 4000);
+  };
+
   // --- LOCATION HELPERS ---
   const addLocation = () => {
     const trimmed = newLoc.trim().toUpperCase();
@@ -131,7 +145,7 @@ export default function DutySettingsModal({
       return;
     }
     if (dutyLocations.includes(trimmedNew)) {
-      alert("Bu isimde bir nöbet bölgesi zaten var!");
+      showModalError("Bu isimde bir nöbet bölgesi zaten var!");
       return;
     }
     setDutyLocations(dutyLocations.map(l => l === oldName ? trimmedNew : l));
@@ -197,11 +211,16 @@ export default function DutySettingsModal({
 
   const clearAllExemptions = () => {
     if (exemptTeachers.length === 0) return;
-    if (window.confirm("Tüm öğretmenlerin muafiyetini kaldırmak istediğinize emin misiniz?")) {
-      setExemptTeachers([]);
-      setSuccessMessage("Tüm nöbet muafiyetleri kaldırıldı.");
-      setTimeout(() => setSuccessMessage(''), 3000);
-    }
+    setModalConfirm({
+      title: 'Tüm Muafiyetleri Kaldır',
+      message: 'Tüm öğretmenlerin nöbet muafiyeti kaldırılacaktır. Devam etmek istiyor musunuz?',
+      confirmText: 'Evet, Kaldır',
+      onConfirm: () => {
+        setExemptTeachers([]);
+        setSuccessMessage("Tüm nöbet muafiyetleri kaldırıldı.");
+        setTimeout(() => setSuccessMessage(''), 3000);
+      }
+    });
   };
 
   const toggleAdmin = (teacher: string) => {
@@ -332,7 +351,7 @@ export default function DutySettingsModal({
 
   const autoAssignAdmins = () => {
     if (eligibleDutyAdmins.length === 0) {
-      alert("Nöbet tutacak müdür yardımcısı bulunamadı. Okul müdürleri nöbet tutmaz. Lütfen Personel sekmesinden müdür yardımcısı tanımlayın.");
+      showModalError("Nöbet tutacak müdür yardımcısı bulunamadı. Okul müdürleri nöbet tutmaz. Personel sekmesinden müdür yardımcısı tanımlayın.");
       return;
     }
     const newSched: Record<number, string> = {};
@@ -351,11 +370,16 @@ export default function DutySettingsModal({
 
   const clearAdminSchedule = () => {
     if (Object.keys(adminSchedule).length === 0) return;
-    if (window.confirm("Haftalık idareci nöbet planını temizlemek istediğinize emin misiniz?")) {
-      setAdminSchedule({});
-      setSuccessMessage("İdareci nöbet planı temizlendi.");
-      setTimeout(() => setSuccessMessage(''), 3000);
-    }
+    setModalConfirm({
+      title: 'İdareci Nöbet Planını Temizle',
+      message: 'Haftalık idareci nöbet planı tamamen temizlenecektir. Onaylıyor musunuz?',
+      confirmText: 'Evet, Temizle',
+      onConfirm: () => {
+        setAdminSchedule({});
+        setSuccessMessage("İdareci nöbet planı temizlendi.");
+        setTimeout(() => setSuccessMessage(''), 3000);
+      }
+    });
   };
 
   // --- RULES RESET HELPERS ---
@@ -600,6 +624,17 @@ export default function DutySettingsModal({
 
         {/* Modal Main Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-6 custom-scrollbar bg-slate-50/50 touch-manipulation">
+          {modalError && (
+            <div className="mb-4 max-w-5xl mx-auto p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+              <button type="button" onClick={() => setModalError('')} className="p-1 text-rose-500 hover:text-rose-700 cursor-pointer">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
           
           {/* TAB: PREVIEW */}
           {modalTab === 'preview' && previewContent && (
@@ -746,9 +781,12 @@ export default function DutySettingsModal({
                               </button>
                               <button 
                                 onClick={() => {
-                                  if (window.confirm(`"${loc}" nöbet bölgesini silmek istediğinize emin misiniz?`)) {
-                                    removeLocation(loc);
-                                  }
+                                  setModalConfirm({
+                                    title: 'Nöbet Bölgesini Sil',
+                                    message: `"${loc}" nöbet bölgesi ve bu bölgeye bağlı atamalar silinecektir. Emin misiniz?`,
+                                    confirmText: 'Evet, Sil',
+                                    onConfirm: () => removeLocation(loc)
+                                  });
                                 }} 
                                 className="text-rose-500 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 active:bg-rose-200 w-8 h-8 flex items-center justify-center rounded-lg transition-colors touch-manipulation active:scale-95"
                                 title="Bölgeyi Sil"
@@ -1447,6 +1485,48 @@ export default function DutySettingsModal({
         </div>
 
       </div>
+
+      {modalConfirm && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[260] flex items-center justify-center p-4"
+          onClick={() => setModalConfirm(null)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-bold text-slate-900 text-sm">{modalConfirm.title}</h4>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">{modalConfirm.message}</p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setModalConfirm(null)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = modalConfirm.onConfirm;
+                  setModalConfirm(null);
+                  fn();
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
+              >
+                {modalConfirm.confirmText || 'Onayla'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
