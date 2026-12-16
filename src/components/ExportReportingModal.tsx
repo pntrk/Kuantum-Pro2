@@ -487,6 +487,27 @@ export function ExportReportingModal({
     const scale = 2; // Crisp Retina scale
     const numPeriods = maxPeriods;
     const numDays = activeDays.length;
+    const fontFamily = '"Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif';
+    const drawFittedText = (
+      text: string,
+      x: number,
+      y: number,
+      maxWidth: number,
+      weight: string,
+      startPx: number,
+      minPx: number,
+      align: CanvasTextAlign = "center",
+    ) => {
+      if (!text) return;
+      let size = startPx;
+      ctx.textAlign = align;
+      ctx.font = `${weight} ${size}px ${fontFamily}`;
+      while (ctx.measureText(text).width > maxWidth && size > minPx) {
+        size = Math.round((size - 0.35) * 100) / 100;
+        ctx.font = `${weight} ${size}px ${fontFamily}`;
+      }
+      ctx.fillText(text, x, y);
+    };
 
     if (exportType === "school") {
       const colWidth = 110;
@@ -599,9 +620,7 @@ export function ExportReportingModal({
         ctx.strokeRect(startX, rowY, teacherColWidth, rowHeight);
 
         ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
-        ctx.textAlign = "left";
-        ctx.fillText(t, startX + 10, rowY + 26);
+        drawFittedText(t, startX + 8, rowY + 26, teacherColWidth - 16, "700", 11, 6.8, "left");
 
         let cellX = startX + teacherColWidth;
         activeDays.forEach((day: any) => {
@@ -633,16 +652,13 @@ export function ExportReportingModal({
               const subLen = sub.length;
 
               ctx.fillStyle = colorTheme.hexText;
-              ctx.font = `bold ${subLen > 14 ? 8.5 : 10}px system-ui, -apple-system, sans-serif`;
-              ctx.textAlign = "center";
-              ctx.fillText(sub, cellX + colWidth / 2, rowY + 18);
+              drawFittedText(sub, cellX + colWidth / 2, rowY + 18, colWidth - 8, "700", subLen > 14 ? 8.8 : 10, 6.2, "center");
 
               ctx.fillStyle = "#475569";
-              ctx.font = `500 ${cls.length > 14 ? 7.5 : 9}px system-ui, -apple-system, sans-serif`;
-              ctx.fillText(cls, cellX + colWidth / 2, rowY + 32);
+              drawFittedText(cls, cellX + colWidth / 2, rowY + 32, colWidth - 8, "600", cls.length > 14 ? 7.8 : 9, 5.8, "center");
             } else {
               ctx.fillStyle = "#cbd5e1";
-              ctx.font = "10px system-ui, -apple-system, sans-serif";
+              ctx.font = `10px ${fontFamily}`;
               ctx.textAlign = "center";
               ctx.fillText("-", cellX + colWidth / 2, rowY + 26);
             }
@@ -806,25 +822,14 @@ export function ExportReportingModal({
               getAdaptiveCellTypography(subject, secondary, !!room);
 
             ctx.fillStyle = colorTheme.hexText;
-            ctx.font = `bold ${canvasSubjectSize}px system-ui, -apple-system, sans-serif`;
-            ctx.fillText(
-              subject,
-              cellX + cellWidth / 2,
-              rowY + (room ? 22 : 26),
-            );
+            drawFittedText(subject, cellX + cellWidth / 2, rowY + (room ? 22 : 26), cellWidth - 10, "700", canvasSubjectSize, 6.5, "center");
 
             ctx.fillStyle = "#334155";
-            ctx.font = `600 ${canvasSecondarySize}px system-ui, -apple-system, sans-serif`;
-            ctx.fillText(
-              secondary,
-              cellX + cellWidth / 2,
-              rowY + (room ? 38 : 44),
-            );
+            drawFittedText(secondary, cellX + cellWidth / 2, rowY + (room ? 38 : 44), cellWidth - 10, "600", canvasSecondarySize, 6.2, "center");
 
             if (room) {
               ctx.fillStyle = "#b45309";
-              ctx.font = "500 8.5px system-ui, -apple-system, sans-serif";
-              ctx.fillText(room, cellX + cellWidth / 2, rowY + 52);
+              drawFittedText(room, cellX + cellWidth / 2, rowY + 52, cellWidth - 10, "600", 8.5, 6.0, "center");
             }
           } else {
             ctx.fillStyle = "#ffffff";
@@ -966,10 +971,11 @@ export function ExportReportingModal({
 
         const bodyRows: any[] = [];
         teachers.forEach((t) => {
+          const teacherFontSize = t.length > 26 ? 4.8 : t.length > 21 ? 5.4 : t.length > 17 ? 6.0 : 6.8;
           const row: any[] = [
             {
               content: t,
-              styles: { font: "Roboto", fontStyle: "bold", fontSize: 6.8 },
+              styles: { font: "Roboto", fontStyle: "bold", fontSize: teacherFontSize },
             },
           ];
           activeDays.forEach((day: any) => {
@@ -2333,7 +2339,9 @@ export function ExportReportingModal({
                 }
                 body {
                   background: white !important;
-                  color: black !important;
+                  color: #0f172a !important;
+                  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif !important;
+                  -webkit-font-smoothing: antialiased !important;
                   -webkit-print-color-adjust: exact !important;
                   print-color-adjust: exact !important;
                 }
@@ -2347,6 +2355,13 @@ export function ExportReportingModal({
                   margin: 0 !important;
                   border: none !important;
                   box-shadow: none !important;
+                  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif !important;
+                }
+                #printable-schedule-area .print-no-truncate {
+                  overflow: visible !important;
+                  text-overflow: clip !important;
+                  white-space: normal !important;
+                  -webkit-line-clamp: unset !important;
                 }
                 .print-matrix-table {
                   display: table !important;
@@ -2366,7 +2381,7 @@ export function ExportReportingModal({
                   overflow: hidden !important;
                 }
                 .cell-subject {
-                  font-weight: 900 !important;
+                  font-weight: 800 !important;
                   line-height: 1.1 !important;
                   word-break: break-word !important;
                 }
@@ -2395,7 +2410,7 @@ export function ExportReportingModal({
                     {schoolInfo.year || "2026-2027"} EĞİTİM ÖĞRETİM YILI
                   </h2>
                   <div className="mt-1.5 sm:mt-2 text-xs sm:text-sm font-extrabold text-indigo-900 border border-indigo-200 bg-indigo-50 px-2.5 sm:px-4 py-0.5 sm:py-1 rounded-full inline-flex items-center gap-1.5 sm:gap-2 text-center max-w-full">
-                    <span className="truncate max-w-[210px] sm:max-w-none">
+                    <span className="truncate max-w-[210px] sm:max-w-none print:whitespace-normal print:overflow-visible print:text-clip print:max-w-none">
                       {exportType === "teacher"
                         ? `${(selectedEntities[0] || "ÖĞRETMEN").toLocaleUpperCase("tr-TR")} HAFTALIK DERS PROGRAMI`
                         : exportType === "class"
@@ -2625,9 +2640,9 @@ export function ExportReportingModal({
                                 }
                               >
                                 {/* Sticky Left Column: Teacher Name */}
-                                <td className="sticky left-0 bg-slate-100 z-20 border-r-2 border-slate-400 p-1.5 sm:p-2 font-black text-slate-900 truncate max-w-[140px] shadow-[2px_0_4px_-1px_rgba(0,0,0,0.08)]">
+                                <td className="sticky left-0 bg-slate-100 z-20 border-r-2 border-slate-400 p-1.5 sm:p-2 font-black text-slate-900 max-w-[140px] shadow-[2px_0_4px_-1px_rgba(0,0,0,0.08)] print:static">
                                   <div className="flex items-center justify-between gap-1">
-                                    <span className="truncate text-xs font-black">{t}</span>
+                                    <span className={`${t.length > 24 ? "text-[8.5px]" : t.length > 18 ? "text-[10px]" : "text-xs"} font-extrabold leading-tight print-no-truncate`}>{t}</span>
                                     <span className="text-[8.5px] bg-slate-200 text-slate-800 px-1 py-0.2 rounded font-bold shrink-0">
                                       {tHours}s
                                     </span>
@@ -3156,14 +3171,14 @@ export function ExportReportingModal({
                                     >
                                       <div className="flex flex-col items-center justify-center gap-0.5 sm:gap-1 w-full h-full text-center overflow-hidden [word-break:break-word] [overflow-wrap:anywhere] hyphens-auto px-0.5">
                                         <span
-                                          className={`${subjectStyle} ${colorTheme.text} cell-subject break-words max-w-full block line-clamp-3`}
+                                          className={`${subjectStyle} ${colorTheme.text} cell-subject break-words max-w-full block line-clamp-3 print-no-truncate`}
                                           title={cellData.subject}
                                         >
                                           {cellData.subject}
                                         </span>
                                         {secondary && (
                                           <span
-                                            className={`${secondaryStyle} cell-secondary break-words max-w-full inline-block line-clamp-2 px-1.5 py-0.5 rounded-xs ${colorTheme.tagBg} ${colorTheme.tagText} font-bold border ${colorTheme.tagBorder} shadow-2xs mt-0.5`}
+                                            className={`${secondaryStyle} cell-secondary break-words max-w-full inline-block line-clamp-2 print-no-truncate px-1.5 py-0.5 rounded-xs ${colorTheme.tagBg} ${colorTheme.tagText} font-bold border ${colorTheme.tagBorder} shadow-2xs mt-0.5`}
                                             title={secondary}
                                           >
                                             {secondary}
@@ -3171,7 +3186,7 @@ export function ExportReportingModal({
                                         )}
                                         {hasRoom && (
                                           <span
-                                            className="inline-flex items-center gap-0.5 text-[6.5px] xs:text-[7px] sm:text-[7.5px] md:text-[8.5px] text-amber-900 font-bold bg-amber-50 border border-amber-200/90 px-1 py-0.2 rounded-xs leading-none shrink-0 truncate max-w-full shadow-2xs mt-0.5"
+                                            className="inline-flex items-center gap-0.5 text-[6.5px] xs:text-[7px] sm:text-[7.5px] md:text-[8.5px] text-amber-900 font-bold bg-amber-50 border border-amber-200/90 px-1 py-0.2 rounded-xs leading-none shrink-0 truncate print-no-truncate max-w-full shadow-2xs mt-0.5"
                                             title={`Derslik: ${cellData.rooms.join(", ")}`}
                                           >
                                             [{cellData.rooms.join(", ")}]

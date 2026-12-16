@@ -13,7 +13,7 @@ import DutyRangeTab from './DutyRangeTab';
 import { exportDutyRangeToExcel, exportWeeklyDutyToExcel } from '../utils/dutyExcelUtils';
 import { getAcademicWeekIndex, getShiftedTeachersForDay, getDefaultAcademicYearStart, getAdminForDutyDate, parseDateLocal, isOfficialHoliday, extractLessonClassAndSubject } from '../utils/dutyRotationUtils';
 import { CoverDistributionBatch, reconcileBatchesForDate, commitBatchesAndLocksForDate, hasAnyAssignedCoverForDate } from '../utils/dutyCoverBatchUtils';
-import { escapeHtml, resolveSchoolLogoUrl } from '../utils/schoolLogoUtils';
+import { escapeHtml, getPrintAutoFitScript, PRINT_GOOGLE_FONTS_LINK, resolveSchoolLogoUrl } from '../utils/schoolLogoUtils';
 
 export default function DutyManager({ teachers = [], schedules = {}, classes = [], classSchedules = {}, schoolSettings, schoolInfo }: any) {
   const [activeTab, setActiveTab] = useState('summary');
@@ -2081,6 +2081,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       <head>
         <meta charset="utf-8">
         <title>Boş Ders Atama Raporu - ${escapeHtml(selectedCoverDate)}</title>
+        ${PRINT_GOOGLE_FONTS_LINK}
         <style>
           @page {
             size: A4 portrait;
@@ -2092,18 +2093,25 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             print-color-adjust: exact !important;
           }
           body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            color: #000;
+            font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            color: #0f172a;
             background-color: #fff;
-            margin: 0;
+            margin: 0 auto;
             padding: 0;
+            max-width: 180mm;
             font-size: 11px;
-            line-height: 1.4;
+            line-height: 1.42;
+            -webkit-font-smoothing: antialiased;
+          }
+          @media print {
+            body {
+              max-width: 100% !important;
+            }
           }
           .header {
             text-align: center;
-            margin-bottom: 22px;
-            border-bottom: 2px solid #000;
+            margin-bottom: 20px;
+            border-bottom: 1.8px solid #1e293b;
             padding-bottom: 12px;
           }
           .header-with-logo {
@@ -2132,72 +2140,96 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             min-width: 0;
           }
           .header h1 {
-            font-size: 16px;
+            font-size: 15.5px;
             margin: 0;
             font-weight: 800;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.45px;
+            color: #0f172a;
           }
           .header h2 {
-            font-size: 12px;
-            margin: 5px 0 0 0;
-            color: #374151;
+            font-size: 11.5px;
+            margin: 4px 0 0 0;
+            color: #334155;
             font-weight: 700;
+            letter-spacing: 0.25px;
           }
           .meta-info {
             display: flex;
             justify-content: space-between;
-            margin-bottom: 15px;
-            font-weight: bold;
-            font-size: 11px;
+            margin-bottom: 14px;
+            font-weight: 700;
+            font-size: 10.8px;
+            color: #1e293b;
+            font-variant-numeric: tabular-nums;
           }
           table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 30px;
+            table-layout: fixed;
+            margin-bottom: 26px;
           }
           th, td {
-            border: 1px solid #000;
-            padding: 8px 10px;
+            border: 1px solid #1e293b;
+            padding: 7px 8px;
             text-align: left;
+            overflow: hidden;
           }
           th {
             background-color: #f1f5f9;
             font-weight: 800;
             text-transform: uppercase;
-            font-size: 10px;
+            font-size: 9.5px;
+            letter-spacing: 0.25px;
+            color: #0f172a;
+            white-space: normal;
+            line-height: 1.15;
+          }
+          td {
+            font-weight: 600;
+            font-size: 10.5px;
+            color: #0f172a;
+          }
+          .fit-label {
+            display: inline-block;
+            white-space: nowrap;
+            vertical-align: middle;
           }
           tr:nth-child(even) {
-            background-color: #fafafa;
+            background-color: #f8fafc;
           }
           .text-center {
             text-align: center;
           }
           .signature-container {
-            margin-top: 50px;
+            margin-top: 44px;
             display: flex;
             justify-content: flex-end;
           }
           .signature-box {
-            width: 200px;
+            width: 210px;
             text-align: center;
           }
           .signature-name {
             font-weight: 800;
-            font-size: 12px;
+            font-size: 11.5px;
+            color: #0f172a;
           }
           .signature-title {
-            font-weight: 700;
-            font-size: 11px;
+            font-weight: 600;
+            font-size: 10.5px;
             margin-top: 2px;
+            color: #334155;
           }
           .badge {
             display: inline-block;
             padding: 2px 6px;
             border-radius: 4px;
-            font-size: 9px;
-            font-weight: bold;
+            font-size: 8.5px;
+            font-weight: 700;
             text-transform: uppercase;
-            border: 1px solid #000;
+            border: 1px solid #475569;
+            background: #f8fafc;
+            color: #1e293b;
           }
         </style>
       </head>
@@ -2210,7 +2242,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             <h1>T.C.</h1>
             <h1>MİLLÎ EĞİTİM BAKANLIĞI</h1>
             <h2>${escapeHtml(effectiveSchoolName.toLocaleUpperCase('tr-TR'))} MÜDÜRLÜĞÜ</h2>
-            <h2 style="margin-top: 10px; font-weight: 800;">GÜNLÜK VEKALET / BOŞ DERS ATAMA RAPORU</h2>
+            <h2 style="margin-top: 8px; font-weight: 800; color: #0f172a;">GÜNLÜK VEKALET / BOŞ DERS ATAMA RAPORU</h2>
           </div>
           <div class="header-logo-spacer" aria-hidden="true"></div>
         </div>
@@ -2220,34 +2252,34 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           <div>Toplam Atama Sayısı: ${list.length}</div>
         </div>
 
-        <p>Aşağıda belirtilen tarihte çeşitli mazeretleri (rapor, izin, görev vb.) nedeniyle görevinde bulunamayan öğretmenlerin boş kalan derslerine, okul yönetimi ve nöbetçi öğretmen planlaması çerçevesinde yapılan vekalet / ikame görevlendirmeleri listelenmiştir.</p>
+        <p style="color: #334155; font-weight: 500;">Aşağıda belirtilen tarihte çeşitli mazeretleri (rapor, izin, görev vb.) nedeniyle görevinde bulunamayan öğretmenlerin boş kalan derslerine, okul yönetimi ve nöbetçi öğretmen planlaması çerçevesinde yapılan vekalet / ikame görevlendirmeleri listelenmiştir.</p>
 
         <table>
           <thead>
             <tr>
-              <th style="width: 60px;" class="text-center">Ders Saat</th>
-              <th>Gelmeyen Öğretmen</th>
-              <th style="width: 100px;">Mazereti</th>
-              <th style="width: 80px;" class="text-center">Sınıf</th>
-              <th>Ders Adı</th>
+              <th style="width: 58px;" class="text-center">Ders Saat</th>
+              <th style="width: 24%;">Gelmeyen Öğretmen</th>
+              <th style="width: 88px;" class="text-center">Mazereti</th>
+              <th style="width: 68px;" class="text-center">Sınıf</th>
+              <th style="width: 20%;">Ders Adı</th>
               <th>Yerine Derse Giren (Nöbetçi / İdareci)</th>
             </tr>
           </thead>
           <tbody>
             ${list.map(item => `
               <tr>
-                <td class="text-center" style="font-weight: bold;">${item.period}. Ders</td>
-                <td>${escapeHtml(item.absentTeacher)}</td>
-                <td><span class="badge">${escapeHtml(item.status)}</span></td>
-                <td class="text-center" style="font-weight: bold;">${escapeHtml(item.classes || '-')}</td>
-                <td>${escapeHtml(item.subject || '-')}</td>
-                <td style="font-weight: bold;">${escapeHtml(item.assigned)}</td>
+                <td class="text-center" style="font-weight: 700; font-variant-numeric: tabular-nums;">${item.period}. Ders</td>
+                <td><span class="fit-label">${escapeHtml(item.absentTeacher)}</span></td>
+                <td class="text-center"><span class="badge fit-label">${escapeHtml(item.status)}</span></td>
+                <td class="text-center" style="font-weight: 700;"><span class="fit-label">${escapeHtml(item.classes || '-')}</span></td>
+                <td><span class="fit-label">${escapeHtml(item.subject || '-')}</span></td>
+                <td style="font-weight: 700;"><span class="fit-label">${escapeHtml(item.assigned)}</span></td>
               </tr>
             `).join('')}
           </tbody>
         </table>
 
-        <p style="font-size: 10px; font-style: italic; margin-top: 20px;">Yukarıda vekalet atamaları yapılan öğretmenlerin ders görevlerini yerine getirmeleri hususunda; gereğini rica ederim.</p>
+        <p style="font-size: 10px; font-style: italic; margin-top: 20px; color: #334155;">Yukarıda vekalet atamaları yapılan öğretmenlerin ders görevlerini yerine getirmeleri hususunda; gereğini rica ederim.</p>
 
         <div class="signature-container">
           <div class="signature-box">
@@ -2256,38 +2288,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           </div>
         </div>
 
-        <script>
-          window.onload = function() {
-            var printed = false;
-            var triggerPrint = function() {
-              if (printed) return;
-              printed = true;
-              window.focus();
-              window.print();
-            };
-            var imgs = Array.prototype.slice.call(document.images || []);
-            if (imgs.length === 0) {
-              setTimeout(triggerPrint, 350);
-              return;
-            }
-            var pending = imgs.length;
-            var doneOne = function() {
-              pending--;
-              if (pending <= 0) {
-                setTimeout(triggerPrint, 200);
-              }
-            };
-            imgs.forEach(function(img) {
-              if (img.complete) {
-                doneOne();
-              } else {
-                img.addEventListener('load', doneOne);
-                img.addEventListener('error', doneOne);
-              }
-            });
-            setTimeout(triggerPrint, 1800);
-          };
-        </script>
+        ${getPrintAutoFitScript(180)}
       </body>
       </html>
     `;
@@ -2309,9 +2310,11 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     const eligibleDutyAdmins = dutyAdmins.filter(adm => !isPrincipal(adm));
 
     const marginCss = printMargin === 'compact' ? '3mm 4mm' : (printMargin === 'wide' ? '6mm 8mm' : '4mm 5mm');
-    const pageDims = printOrientation === 'portrait' 
-      ? (printPageSize === 'A3' ? 'width: 297mm; min-height: 420mm;' : 'width: 210mm; min-height: 297mm;')
-      : (printPageSize === 'A3' ? 'width: 420mm; min-height: 297mm;' : 'width: 297mm; min-height: 210mm;');
+    const marginHorizontalMm = printMargin === 'compact' ? 8 : (printMargin === 'wide' ? 16 : 10);
+    const paperWidthMm = printOrientation === 'portrait'
+      ? (printPageSize === 'A3' ? 297 : 210)
+      : (printPageSize === 'A3' ? 420 : 297);
+    const printableWidthMm = paperWidthMm - marginHorizontalMm;
     const schoolLogoUrl = resolveSchoolLogoUrl(schoolInfo?.logo);
     const effectiveSchoolName = (schoolInfo?.name && schoolInfo.name !== 'Belirtilmedi' && schoolInfo.name.trim()) ? schoolInfo.name.trim() : 'Atatürk Ortaokulu';
 
@@ -2321,6 +2324,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       <head>
         <meta charset="utf-8">
         <title>Nöbet Listesi - ${escapeHtml(effectiveSchoolName)}</title>
+        ${PRINT_GOOGLE_FONTS_LINK}
         <style>
           @page {
             size: ${printPageSize} ${printOrientation};
@@ -2335,13 +2339,15 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             margin: 0;
             padding: 0;
             background-color: #fff;
-            font-family: 'Segoe UI', Arial, Tahoma, Geneva, Verdana, sans-serif;
-            color: #000;
+            font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            color: #0f172a;
             width: 100%;
             height: 100%;
+            -webkit-font-smoothing: antialiased;
           }
           .page {
-            width: 100%;
+            width: ${printableWidthMm}mm;
+            margin: 0 auto;
             height: 100%;
             max-height: 100%;
             padding: 0;
@@ -2399,16 +2405,17 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           .header h1 {
             font-size: 11px;
             margin: 0;
-            font-weight: 900;
-            letter-spacing: 0.4px;
-            color: #000;
+            font-weight: 800;
+            letter-spacing: 0.45px;
+            color: #0f172a;
             text-transform: uppercase;
           }
           .header h2 {
             font-size: 8.5px;
             margin: 1.5px 0 0 0;
-            color: #1f2937;
+            color: #334155;
             font-weight: 700;
+            letter-spacing: 0.25px;
             text-transform: uppercase;
           }
           table {
@@ -2420,32 +2427,44 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             flex-grow: 1;
           }
           th, td {
-            border: 1.1px solid #000;
+            border: 0.95px solid #1e293b;
             padding: 1.2px 2px;
             text-align: center;
             font-size: ${printFontSize};
-            font-weight: bold;
-            line-height: 1.1;
-            white-space: nowrap;
+            font-weight: 600;
+            line-height: 1.12;
             overflow: hidden;
-            text-overflow: ellipsis;
-            color: #000;
+            color: #0f172a;
+          }
+          td {
+            white-space: nowrap;
           }
           th {
-            font-weight: 900;
-            font-size: 7.5px;
+            font-weight: 800;
+            font-size: 7.4px;
+            letter-spacing: 0.2px;
             text-transform: uppercase;
-            background-color: #e2e8f0;
-            color: #000;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            white-space: normal;
+            line-height: 1.1;
+          }
+          .fit-label {
+            display: inline-block;
+            white-space: nowrap;
+            vertical-align: middle;
+          }
+          .date-cell {
+            font-variant-numeric: tabular-nums;
           }
           .weekend {
-            background-color: #e5e7eb !important;
-            color: #374151 !important;
+            background-color: #e2e8f0 !important;
+            color: #334155 !important;
           }
           .weekend td {
-            background-color: #e5e7eb !important;
-            color: #374151 !important;
-            border-color: #000;
+            background-color: #e2e8f0 !important;
+            color: #334155 !important;
+            border-color: #1e293b;
           }
           .holiday {
             background-color: #fef2f2 !important;
@@ -2608,6 +2627,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             }
             .page {
               width: 100% !important;
+              margin: 0 !important;
               height: 100% !important;
               max-height: 100vh !important;
               page-break-after: always !important;
@@ -2678,14 +2698,14 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       });
       html += `<col style="width: 85px;" />
         </colgroup>
-        <thead><tr className="transition-colors hover:bg-slate-50/80 touch-manipulation"><th>TARİH / GÜN</th>`;
+        <thead><tr><th>TARİH / GÜN</th>`;
       dutyLocations.forEach((loc, index) => {
-        // Soft yellow highlighting for certain columns like in reference image
+        // Soft warm amber highlighting for key columns
         const isYellowCol = index === 0 || index === 1 || index === 4 || index === 6 || (loc.toUpperCase().includes('BAHÇE') || loc.toUpperCase().includes('KAT2') || loc.toUpperCase().includes('EK BİNA'));
-        const bgStyle = isYellowCol ? `style="background-color: #ffff00; color: #000;"` : `style="background-color: #f1f5f9; color: #1e293b;"`;
-        html += `<th ${bgStyle}>${loc}</th>`;
+        const bgStyle = isYellowCol ? `style="background-color: #fef08a; color: #0f172a;"` : `style="background-color: #f1f5f9; color: #0f172a;"`;
+        html += `<th ${bgStyle}>${escapeHtml(loc)}</th>`;
       });
-      html += `<th style="background-color: #f1f5f9; color: #1e293b; white-space: normal; line-height: 1.1; font-size: 7.5px; padding: 2px 3px;">NÖBETÇİ MÜDÜR YARDIMCISI</th>`;
+      html += `<th style="background-color: #f1f5f9; color: #0f172a; white-space: normal; line-height: 1.1; font-size: 7.2px; padding: 2px 3px;">NÖBETÇİ MÜDÜR YARDIMCISI</th>`;
       html += `</tr></thead><tbody>`;
 
       // Keep track of weekdays encountered for teacher rotation
@@ -2706,9 +2726,9 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         // Check if day is an official holiday marked by the user
         if (isHoliday) {
           html += `<tr class="holiday">
-            <td style="font-weight: 800; background-color: #fee2e2; color: #991b1b; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
-              <div style="font-size: 7.8px; font-weight: 900; letter-spacing: 0.2px;">${dayStr}</div>
-              <div style="font-size: 6.8px; font-weight: 700; color: #b91c1c; margin-top: 1px;">${dayName}</div>
+            <td class="date-cell" style="font-weight: 800; background-color: #fee2e2; color: #991b1b; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
+              <div style="font-size: 7.7px; font-weight: 800; letter-spacing: 0.2px;">${dayStr}</div>
+              <div style="font-size: 6.7px; font-weight: 700; color: #b91c1c; margin-top: 1px;">${dayName}</div>
             </td>
             <td colspan="${dutyLocations.length + 1}" style="background-color: #fef2f2; color: #991b1b; font-weight: 800; font-size: 8px; letter-spacing: 0.5px; text-align: center; vertical-align: middle;">
               RESMİ TATİL
@@ -2729,13 +2749,13 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             isHoliday: false,
             isWeekend: true
           }) || '-';
-          html += `<tr class="weekend" className="transition-colors hover:bg-slate-50/80 touch-manipulation">
-            <td style="font-weight: 800; background-color: #e5e7eb; color: #000; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
-              <div style="font-size: 7.8px; font-weight: 900; letter-spacing: 0.2px;">${dayStr}</div>
-              <div style="font-size: 6.8px; font-weight: 700; color: #4b5563; margin-top: 1px;">${dayName}</div>
+          html += `<tr class="weekend">
+            <td class="date-cell" style="font-weight: 800; background-color: #e2e8f0; color: #0f172a; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
+              <div style="font-size: 7.7px; font-weight: 800; letter-spacing: 0.2px;">${dayStr}</div>
+              <div style="font-size: 6.7px; font-weight: 700; color: #475569; margin-top: 1px;">${dayName}</div>
             </td>
-            <td colspan="${dutyLocations.length}" style="background-color: #e5e7eb;"></td>
-            <td style="background-color: #e5e7eb; color: #000; font-weight: bold; font-size: 7.5px; white-space: normal; overflow-wrap: break-word; line-height: 1.15; padding: 2px 3px;">${weekendAdmin}</td>
+            <td colspan="${dutyLocations.length}" style="background-color: #e2e8f0;"></td>
+            <td style="background-color: #e2e8f0; color: #0f172a; font-weight: 700; font-size: 7.4px; line-height: 1.15; padding: 2px 3px;"><span class="fit-label">${escapeHtml(weekendAdmin)}</span></td>
           </tr>`;
         } else {
           // Weekday row - strictly preserves weekly admin schedule and honors continuous rotation anchor
@@ -2753,10 +2773,10 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             isWeekend: false
           }) || '-';
 
-          html += `<tr className="transition-colors hover:bg-slate-50/80 touch-manipulation">
-            <td style="font-weight: 800; background-color: #f1f5f9; color: #0f172a; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
-              <div style="font-size: 7.8px; font-weight: 900; letter-spacing: 0.2px;">${dayStr}</div>
-              <div style="font-size: 6.8px; font-weight: 700; color: #475569; margin-top: 1px;">${dayName}</div>
+          html += `<tr>
+            <td class="date-cell" style="font-weight: 800; background-color: #f1f5f9; color: #0f172a; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
+              <div style="font-size: 7.7px; font-weight: 800; letter-spacing: 0.2px;">${dayStr}</div>
+              <div style="font-size: 6.7px; font-weight: 700; color: #475569; margin-top: 1px;">${dayName}</div>
             </td>`;
 
           // Continuous annual academic week index for seamless rotation
@@ -2773,12 +2793,12 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
           dutyLocations.forEach((loc, index) => {
              const isYellowCol = index === 0 || index === 1 || index === 4 || index === 6 || (loc.toUpperCase().includes('BAHÇE') || loc.toUpperCase().includes('KAT2') || loc.toUpperCase().includes('EK BİNA'));
-             const bgStyle = isYellowCol ? `style="background-color: #fffde6;"` : ``;
+             const bgStyle = isYellowCol ? `style="background-color: #fffdf0;"` : ``;
              const assigned = (shiftedTeachers[index] || []).filter(t => !isPrincipal(t));
-             html += `<td ${bgStyle}>${assigned.join(', ') || '-'}</td>`;
+             html += `<td ${bgStyle}><span class="fit-label">${escapeHtml(assigned.join(', ') || '-')}</span></td>`;
           });
 
-          html += `<td style="font-weight: 800; font-size: 7.5px; white-space: normal; overflow-wrap: break-word; line-height: 1.15; padding: 2px 3px; color: #0f172a;">${currentAdmin}</td></tr>`;
+          html += `<td style="font-weight: 700; font-size: 7.4px; line-height: 1.15; padding: 2px 3px; color: #0f172a;"><span class="fit-label">${escapeHtml(currentAdmin)}</span></td></tr>`;
         }
       }
       html += `</tbody></table>`;
@@ -2839,13 +2859,13 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         });
         html += `<col style="width: 85px;" />
           </colgroup>
-          <thead><tr className="transition-colors hover:bg-slate-50/80 touch-manipulation"><th>TARİH / GÜN</th>`;
+          <thead><tr><th>TARİH / GÜN</th>`;
         dutyLocations.forEach((loc, index) => {
           const isYellowCol = index === 0 || index === 1 || index === 4 || index === 6 || (loc.toUpperCase().includes('BAHÇE') || loc.toUpperCase().includes('KAT2') || loc.toUpperCase().includes('EK BİNA'));
-          const bgStyle = isYellowCol ? `style="background-color: #ffff00; color: #000;"` : `style="background-color: #f1f5f9; color: #1e293b;"`;
-          html += `<th ${bgStyle}>${loc}</th>`;
+          const bgStyle = isYellowCol ? `style="background-color: #fef08a; color: #0f172a;"` : `style="background-color: #f1f5f9; color: #0f172a;"`;
+          html += `<th ${bgStyle}>${escapeHtml(loc)}</th>`;
         });
-        html += `<th style="background-color: #f1f5f9; color: #1e293b; white-space: normal; line-height: 1.1; font-size: 7.5px; padding: 2px 3px;">NÖBETÇİ MÜDÜR YARDIMCISI</th>`;
+        html += `<th style="background-color: #f1f5f9; color: #0f172a; white-space: normal; line-height: 1.1; font-size: 7.2px; padding: 2px 3px;">NÖBETÇİ MÜDÜR YARDIMCISI</th>`;
         html += `</tr></thead><tbody>`;
 
         chunkDays.forEach(dateObj => {
@@ -2862,9 +2882,9 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           if (isHoliday) {
             // Official holiday row (Resmi Tatil)
             html += `<tr class="holiday">
-              <td style="font-weight: 800; background-color: #fee2e2; color: #991b1b; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
-                <div style="font-size: 7.8px; font-weight: 900; letter-spacing: 0.2px;">${dayStr}</div>
-                <div style="font-size: 6.8px; font-weight: 700; color: #b91c1c; margin-top: 1px;">${dayName}</div>
+              <td class="date-cell" style="font-weight: 800; background-color: #fee2e2; color: #991b1b; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
+                <div style="font-size: 7.7px; font-weight: 800; letter-spacing: 0.2px;">${dayStr}</div>
+                <div style="font-size: 6.7px; font-weight: 700; color: #b91c1c; margin-top: 1px;">${dayName}</div>
               </td>
               <td colspan="${dutyLocations.length + 1}" style="background-color: #fef2f2; color: #991b1b; font-weight: 800; font-size: 8px; letter-spacing: 0.5px; text-align: center; vertical-align: middle;">
                 RESMİ TATİL
@@ -2883,13 +2903,13 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
               isHoliday: false,
               isWeekend: true
             }) || '-';
-            html += `<tr class="weekend" className="transition-colors hover:bg-slate-50/80 touch-manipulation">
-              <td style="font-weight: 800; background-color: #e5e7eb; color: #000; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
-                <div style="font-size: 7.8px; font-weight: 900; letter-spacing: 0.2px;">${dayStr}</div>
-                <div style="font-size: 6.8px; font-weight: 700; color: #4b5563; margin-top: 1px;">${dayName}</div>
+            html += `<tr class="weekend">
+              <td class="date-cell" style="font-weight: 800; background-color: #e2e8f0; color: #0f172a; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
+                <div style="font-size: 7.7px; font-weight: 800; letter-spacing: 0.2px;">${dayStr}</div>
+                <div style="font-size: 6.7px; font-weight: 700; color: #475569; margin-top: 1px;">${dayName}</div>
               </td>
-              <td colspan="${dutyLocations.length}" style="background-color: #e5e7eb;"></td>
-              <td style="background-color: #e5e7eb; color: #000; font-weight: bold; font-size: 7.5px; white-space: normal; overflow-wrap: break-word; line-height: 1.15; padding: 2px 3px;">${weekendAdmin}</td>
+              <td colspan="${dutyLocations.length}" style="background-color: #e2e8f0;"></td>
+              <td style="background-color: #e2e8f0; color: #0f172a; font-weight: 700; font-size: 7.4px; line-height: 1.15; padding: 2px 3px;"><span class="fit-label">${escapeHtml(weekendAdmin)}</span></td>
             </tr>`;
             overallDayIndex++;
           } else {
@@ -2906,10 +2926,10 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
               isWeekend: false
             }) || '-';
 
-            html += `<tr className="transition-colors hover:bg-slate-50/80 touch-manipulation">
-              <td style="font-weight: 800; background-color: #f1f5f9; color: #0f172a; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
-                <div style="font-size: 7.8px; font-weight: 900; letter-spacing: 0.2px;">${dayStr}</div>
-                <div style="font-size: 6.8px; font-weight: 700; color: #475569; margin-top: 1px;">${dayName}</div>
+            html += `<tr>
+              <td class="date-cell" style="font-weight: 800; background-color: #f1f5f9; color: #0f172a; padding: 2.5px 2px; text-align: center; vertical-align: middle;">
+                <div style="font-size: 7.7px; font-weight: 800; letter-spacing: 0.2px;">${dayStr}</div>
+                <div style="font-size: 6.7px; font-weight: 700; color: #475569; margin-top: 1px;">${dayName}</div>
               </td>`;
 
             // Continuous annual academic week index for seamless rotation
@@ -2926,12 +2946,12 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
             dutyLocations.forEach((loc, index) => {
               const isYellowCol = index === 0 || index === 1 || index === 4 || index === 6 || (loc.toUpperCase().includes('BAHÇE') || loc.toUpperCase().includes('KAT2') || loc.toUpperCase().includes('EK BİNA'));
-              const bgStyle = isYellowCol ? `style="background-color: #fffde6;"` : ``;
+              const bgStyle = isYellowCol ? `style="background-color: #fffdf0;"` : ``;
               const assigned = (shiftedTeachers[index] || []).filter(t => !isPrincipal(t));
-              html += `<td ${bgStyle}>${assigned.join(', ') || '-'}</td>`;
+              html += `<td ${bgStyle}><span class="fit-label">${escapeHtml(assigned.join(', ') || '-')}</span></td>`;
             });
 
-            html += `<td style="font-weight: 800; font-size: 7.5px; white-space: normal; overflow-wrap: break-word; line-height: 1.15; padding: 2px 3px; color: #0f172a;">${currentAdmin}</td></tr>`;
+            html += `<td style="font-weight: 700; font-size: 7.4px; line-height: 1.15; padding: 2px 3px; color: #0f172a;"><span class="fit-label">${escapeHtml(currentAdmin)}</span></td></tr>`;
             overallDayIndex++;
           }
         });
@@ -2961,28 +2981,28 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         weeklyBody += `<col />`;
       });
       weeklyBody += `</colgroup>
-        <thead><tr className="transition-colors hover:bg-slate-50/80 touch-manipulation"><th>NÖBET YERİ / GÖREVİ</th>`;
+        <thead><tr><th>NÖBET YERİ / GÖREVİ</th>`;
       activeDays.forEach(day => {
-        weeklyBody += `<th>${day.name.toUpperCase()}</th>`;
+        weeklyBody += `<th>${escapeHtml(day.name.toUpperCase())}</th>`;
       });
       weeklyBody += `</tr></thead><tbody>`;
       
       // Admin row (Assistant Principal duty row)
-      weeklyBody += `<tr style="background-color: #fefce8;" className="transition-colors hover:bg-slate-50/80 touch-manipulation"><td style="font-weight: 800; color: #854d0e;">NÖBETÇİ MÜDÜR YARDIMCISI</td>`;
+      weeklyBody += `<tr style="background-color: #fefce8;"><td style="font-weight: 800; color: #854d0e;"><span class="fit-label">NÖBETÇİ MÜDÜR YARDIMCISI</span></td>`;
       activeDays.forEach(day => {
         const rawAdm = adminSchedule[day.id];
         const adm = (rawAdm && !isPrincipal(rawAdm)) ? rawAdm : null;
         const admText = adm ? `${adm}${adminRoles[adm] ? ` (${adminRoles[adm]})` : ' (Müdür Yrd.)'}` : '-';
-        weeklyBody += `<td style="color: #0f172a; font-weight: 800; font-size: 7.5px; white-space: normal; overflow-wrap: break-word; line-height: 1.15; padding: 2px 3px;">${admText}</td>`;
+        weeklyBody += `<td style="color: #0f172a; font-weight: 700; font-size: 7.4px; line-height: 1.15; padding: 2px 3px;"><span class="fit-label">${escapeHtml(admText)}</span></td>`;
       });
       weeklyBody += `</tr>`;
 
       dutyLocations.forEach(loc => {
-        weeklyBody += `<tr className="transition-colors hover:bg-slate-50/80 touch-manipulation"><td style="font-weight: 800;">${loc}</td>`;
+        weeklyBody += `<tr><td style="font-weight: 700;"><span class="fit-label">${escapeHtml(loc)}</span></td>`;
         activeDays.forEach(day => {
            const key = `${loc}_${day.id}`;
            const assigned = (dutyAssignments[key] || []).filter(t => !isPrincipal(t));
-           weeklyBody += `<td>${assigned.join(', ') || '-'}</td>`;
+           weeklyBody += `<td><span class="fit-label">${escapeHtml(assigned.join(', ') || '-')}</span></td>`;
         });
         weeklyBody += `</tr>`;
       });
@@ -3010,38 +3030,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     }
 
     htmlContent += `
-        <script>
-          window.onload = function() {
-            var printed = false;
-            var triggerPrint = function() {
-              if (printed) return;
-              printed = true;
-              window.focus();
-              window.print();
-            };
-            var imgs = Array.prototype.slice.call(document.images || []);
-            if (imgs.length === 0) {
-              setTimeout(triggerPrint, 350);
-              return;
-            }
-            var pending = imgs.length;
-            var doneOne = function() {
-              pending--;
-              if (pending <= 0) {
-                setTimeout(triggerPrint, 200);
-              }
-            };
-            imgs.forEach(function(img) {
-              if (img.complete) {
-                doneOne();
-              } else {
-                img.addEventListener('load', doneOne);
-                img.addEventListener('error', doneOne);
-              }
-            });
-            setTimeout(triggerPrint, 1800);
-          };
-        </script>
+        ${getPrintAutoFitScript(200)}
       </body>
       </html>
     `;

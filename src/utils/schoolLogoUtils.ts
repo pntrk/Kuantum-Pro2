@@ -134,3 +134,109 @@ export async function loadLogoImageAsset(
     return null;
   }
 }
+
+export const PRINT_GOOGLE_FONTS_LINK = `
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+`;
+
+export function getPrintAutoFitScript(delayMs: number = 180): string {
+  return `
+    <script>
+      (function() {
+        var fitAllCells = function() {
+          var labels = document.querySelectorAll('.fit-label');
+          labels.forEach(function(span) {
+            var cell = span.parentElement;
+            if (!cell) return;
+            span.style.fontSize = '';
+            span.style.whiteSpace = 'nowrap';
+            span.style.display = 'inline-block';
+            span.style.maxWidth = 'none';
+            span.style.lineHeight = '1.12';
+            cell.style.whiteSpace = 'nowrap';
+
+            var cs = window.getComputedStyle(cell);
+            var padL = parseFloat(cs.paddingLeft) || 2;
+            var padR = parseFloat(cs.paddingRight) || 2;
+            var maxW = cell.clientWidth - padL - padR - 1;
+            if (maxW <= 6) return;
+
+            var curPx = parseFloat(window.getComputedStyle(span).fontSize) || 9.2;
+            var minPx = 5.0; // ~3.75pt readable floor for single-line fit
+            if (span.scrollWidth > maxW) {
+              var ratio = maxW / span.scrollWidth;
+              curPx = Math.max(minPx, Math.floor(curPx * ratio * 100) / 100);
+              span.style.fontSize = curPx + 'px';
+              while (span.scrollWidth > maxW && curPx > minPx) {
+                curPx = Math.round((curPx - 0.2) * 100) / 100;
+                span.style.fontSize = curPx + 'px';
+              }
+            }
+
+            // Fallback: if multiple very long names still exceed maxW at minPx, wrap neatly instead of ever clipping or adding "..."
+            if (span.scrollWidth > maxW) {
+              span.style.display = 'block';
+              span.style.whiteSpace = 'normal';
+              span.style.wordBreak = 'break-word';
+              span.style.lineHeight = '1.05';
+              span.style.fontSize = Math.max(5.8, minPx) + 'px';
+              cell.style.whiteSpace = 'normal';
+            }
+          });
+        };
+
+        window.addEventListener('beforeprint', fitAllCells);
+        window.addEventListener('resize', fitAllCells);
+
+        window.onload = function() {
+          var printed = false;
+          var triggerPrint = function() {
+            if (printed) return;
+            printed = true;
+            fitAllCells();
+            window.focus();
+            window.print();
+          };
+
+          var waitForFonts = (document.fonts && document.fonts.ready)
+            ? Promise.race([
+                document.fonts.ready,
+                new Promise(function(res) { setTimeout(res, 1100); })
+              ])
+            : Promise.resolve();
+
+          var waitForImages = new Promise(function(resolve) {
+            var imgs = Array.prototype.slice.call(document.images || []);
+            if (imgs.length === 0) {
+              resolve();
+              return;
+            }
+            var pending = imgs.length;
+            var doneOne = function() {
+              pending--;
+              if (pending <= 0) resolve();
+            };
+            imgs.forEach(function(img) {
+              if (img.complete) {
+                doneOne();
+              } else {
+                img.addEventListener('load', doneOne);
+                img.addEventListener('error', doneOne);
+              }
+            });
+            setTimeout(resolve, 1600);
+          });
+
+          Promise.all([waitForFonts, waitForImages]).then(function() {
+            fitAllCells();
+            setTimeout(triggerPrint, ${delayMs});
+          });
+
+          setTimeout(triggerPrint, 2500);
+        };
+      })();
+    </script>
+  `;
+}
