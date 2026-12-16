@@ -13,8 +13,9 @@ import DutyRangeTab from './DutyRangeTab';
 import { exportDutyRangeToExcel, exportWeeklyDutyToExcel } from '../utils/dutyExcelUtils';
 import { getAcademicWeekIndex, getShiftedTeachersForDay, getDefaultAcademicYearStart, getAdminForDutyDate, parseDateLocal, isOfficialHoliday, extractLessonClassAndSubject } from '../utils/dutyRotationUtils';
 import { CoverDistributionBatch, reconcileBatchesForDate, commitBatchesAndLocksForDate, hasAnyAssignedCoverForDate } from '../utils/dutyCoverBatchUtils';
+import { escapeHtml, resolveSchoolLogoUrl } from '../utils/schoolLogoUtils';
 
-export default function DutyManager({ teachers = [], schedules = {}, classes = [], classSchedules = {}, schoolSettings }: any) {
+export default function DutyManager({ teachers = [], schedules = {}, classes = [], classSchedules = {}, schoolSettings, schoolInfo }: any) {
   const [activeTab, setActiveTab] = useState('summary');
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState('locations');
@@ -2071,13 +2072,15 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     }
 
     const formattedDate = getFormattedDate(selectedCoverDate);
+    const schoolLogoUrl = resolveSchoolLogoUrl(schoolInfo?.logo);
+    const effectiveSchoolName = (schoolInfo?.name && schoolInfo.name !== 'Belirtilmedi' && schoolInfo.name.trim()) ? schoolInfo.name.trim() : 'Atatürk Ortaokulu';
 
     const htmlContent = `
       <!DOCTYPE html>
       <html lang="tr">
       <head>
         <meta charset="utf-8">
-        <title>Boş Ders Atama Raporu - ${selectedCoverDate}</title>
+        <title>Boş Ders Atama Raporu - ${escapeHtml(selectedCoverDate)}</title>
         <style>
           @page {
             size: A4 portrait;
@@ -2099,9 +2102,34 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           }
           .header {
             text-align: center;
-            margin-bottom: 25px;
+            margin-bottom: 22px;
             border-bottom: 2px solid #000;
-            padding-bottom: 10px;
+            padding-bottom: 12px;
+          }
+          .header-with-logo {
+            display: grid;
+            grid-template-columns: 58px 1fr 58px;
+            align-items: center;
+            gap: 12px;
+          }
+          .header-logo-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+          }
+          .school-logo {
+            height: 54px;
+            width: auto;
+            max-width: 58px;
+            object-fit: contain;
+            display: block;
+          }
+          .header-logo-spacer {
+            width: 58px;
+          }
+          .header-titles {
+            text-align: center;
+            min-width: 0;
           }
           .header h1 {
             font-size: 16px;
@@ -2174,15 +2202,21 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         </style>
       </head>
       <body>
-        <div class="header">
-          <h1>T.C.</h1>
-          <h1>MİLLÎ EĞİTİM BAKANLIĞI</h1>
-          <h2>ATATÜRK ORTAOKULU MÜDÜRLÜĞÜ</h2>
-          <h2 style="margin-top: 15px; font-weight: 800;">GÜNLÜK VEKALET / BOŞ DERS ATAMA RAPORU</h2>
+        <div class="header header-with-logo">
+          <div class="header-logo-wrap">
+            <img src="${schoolLogoUrl}" alt="${escapeHtml(effectiveSchoolName)} Logosu" class="school-logo" />
+          </div>
+          <div class="header-titles">
+            <h1>T.C.</h1>
+            <h1>MİLLÎ EĞİTİM BAKANLIĞI</h1>
+            <h2>${escapeHtml(effectiveSchoolName.toLocaleUpperCase('tr-TR'))} MÜDÜRLÜĞÜ</h2>
+            <h2 style="margin-top: 10px; font-weight: 800;">GÜNLÜK VEKALET / BOŞ DERS ATAMA RAPORU</h2>
+          </div>
+          <div class="header-logo-spacer" aria-hidden="true"></div>
         </div>
 
         <div class="meta-info">
-          <div>Tarih: ${formattedDate}</div>
+          <div>Tarih: ${escapeHtml(formattedDate)}</div>
           <div>Toplam Atama Sayısı: ${list.length}</div>
         </div>
 
@@ -2190,7 +2224,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
         <table>
           <thead>
-            <tr className="transition-colors hover:bg-slate-50/80 touch-manipulation">
+            <tr>
               <th style="width: 60px;" class="text-center">Ders Saat</th>
               <th>Gelmeyen Öğretmen</th>
               <th style="width: 100px;">Mazereti</th>
@@ -2201,13 +2235,13 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           </thead>
           <tbody>
             ${list.map(item => `
-              <tr className="transition-colors hover:bg-slate-50/80 touch-manipulation">
+              <tr>
                 <td class="text-center" style="font-weight: bold;">${item.period}. Ders</td>
-                <td>${item.absentTeacher}</td>
-                <td><span class="badge">${item.status}</span></td>
-                <td class="text-center" style="font-weight: bold;">${item.classes || '-'}</td>
-                <td>${item.subject || '-'}</td>
-                <td style="font-weight: bold;">${item.assigned}</td>
+                <td>${escapeHtml(item.absentTeacher)}</td>
+                <td><span class="badge">${escapeHtml(item.status)}</span></td>
+                <td class="text-center" style="font-weight: bold;">${escapeHtml(item.classes || '-')}</td>
+                <td>${escapeHtml(item.subject || '-')}</td>
+                <td style="font-weight: bold;">${escapeHtml(item.assigned)}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -2217,14 +2251,41 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
         <div class="signature-container">
           <div class="signature-box">
-            <div class="signature-name">${principalName}</div>
-            <div class="signature-title">${principalTitle}</div>
+            <div class="signature-name">${escapeHtml(principalName)}</div>
+            <div class="signature-title">${escapeHtml(principalTitle)}</div>
           </div>
         </div>
 
         <script>
           window.onload = function() {
-            setTimeout(function() { window.focus(); window.print(); }, 500);
+            var printed = false;
+            var triggerPrint = function() {
+              if (printed) return;
+              printed = true;
+              window.focus();
+              window.print();
+            };
+            var imgs = Array.prototype.slice.call(document.images || []);
+            if (imgs.length === 0) {
+              setTimeout(triggerPrint, 350);
+              return;
+            }
+            var pending = imgs.length;
+            var doneOne = function() {
+              pending--;
+              if (pending <= 0) {
+                setTimeout(triggerPrint, 200);
+              }
+            };
+            imgs.forEach(function(img) {
+              if (img.complete) {
+                doneOne();
+              } else {
+                img.addEventListener('load', doneOne);
+                img.addEventListener('error', doneOne);
+              }
+            });
+            setTimeout(triggerPrint, 1800);
           };
         </script>
       </body>
@@ -2251,13 +2312,15 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     const pageDims = printOrientation === 'portrait' 
       ? (printPageSize === 'A3' ? 'width: 297mm; min-height: 420mm;' : 'width: 210mm; min-height: 297mm;')
       : (printPageSize === 'A3' ? 'width: 420mm; min-height: 297mm;' : 'width: 297mm; min-height: 210mm;');
+    const schoolLogoUrl = resolveSchoolLogoUrl(schoolInfo?.logo);
+    const effectiveSchoolName = (schoolInfo?.name && schoolInfo.name !== 'Belirtilmedi' && schoolInfo.name.trim()) ? schoolInfo.name.trim() : 'Atatürk Ortaokulu';
 
     let htmlContent = `
       <!DOCTYPE html>
       <html lang="tr">
       <head>
         <meta charset="utf-8">
-        <title>Nöbet Listesi - Atatürk Ortaokulu</title>
+        <title>Nöbet Listesi - ${escapeHtml(effectiveSchoolName)}</title>
         <style>
           @page {
             size: ${printPageSize} ${printOrientation};
@@ -2306,6 +2369,32 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             text-align: center;
             margin-bottom: 2.5px;
             flex-shrink: 0;
+          }
+          .header-with-logo {
+            display: grid;
+            grid-template-columns: 44px 1fr 44px;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 3px;
+          }
+          .header-logo-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+          }
+          .school-logo {
+            height: 36px;
+            width: auto;
+            max-width: 44px;
+            object-fit: contain;
+            display: block;
+          }
+          .header-titles {
+            text-align: center;
+            min-width: 0;
+          }
+          .header-logo-spacer {
+            width: 44px;
           }
           .header h1 {
             font-size: 11px;
@@ -2448,6 +2537,18 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           }
 
           /* 5-Week (up to 31 rows) Single-Page Adaptive Optimization */
+          .density-5w .header-with-logo {
+            grid-template-columns: 32px 1fr 32px;
+            gap: 6px;
+            margin-bottom: 2px;
+          }
+          .density-5w .school-logo {
+            height: 28px;
+            max-width: 32px;
+          }
+          .density-5w .header-logo-spacer {
+            width: 32px;
+          }
           .density-5w .header h1 {
             font-size: 10px;
           }
@@ -2557,9 +2658,15 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       const daysInMonth = new Date(y, m + 1, 0).getDate();
       const monthName = new Date(y, m, 1).toLocaleDateString('tr-TR', { month: 'long' });
       
-      let html = `<div class="header">
-        <h1>ATATÜRK ORTAOKULU NÖBET LİSTESİ</h1>
-        <h2>${monthName.toUpperCase()} ${y}</h2>
+      let html = `<div class="header header-with-logo">
+        <div class="header-logo-wrap">
+          <img src="${schoolLogoUrl}" alt="${escapeHtml(effectiveSchoolName)} Logosu" class="school-logo" />
+        </div>
+        <div class="header-titles">
+          <h1>${escapeHtml(effectiveSchoolName.toLocaleUpperCase('tr-TR'))} NÖBET LİSTESİ</h1>
+          <h2>${monthName.toUpperCase()} ${y}</h2>
+        </div>
+        <div class="header-logo-spacer" aria-hidden="true"></div>
       </div>`;
 
       // Main table headers with exact column width constraints for perfect fitting
@@ -2713,9 +2820,15 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       let pagesHtml = '';
 
       chunks.forEach((chunkDays, chunkIdx) => {
-        let html = `<div class="header">
-          <h1>ATATÜRK ORTAOKULU NÖBET LİSTESİ</h1>
-          <h2>${startFormatted} - ${endFormatted} TARİH ARALIĞI NÖBET ÇİZELGESİ ${chunks.length > 1 ? `(Sayfa ${chunkIdx + 1}/${chunks.length})` : ''}</h2>
+        let html = `<div class="header header-with-logo">
+          <div class="header-logo-wrap">
+            <img src="${schoolLogoUrl}" alt="${escapeHtml(effectiveSchoolName)} Logosu" class="school-logo" />
+          </div>
+          <div class="header-titles">
+            <h1>${escapeHtml(effectiveSchoolName.toLocaleUpperCase('tr-TR'))} NÖBET LİSTESİ</h1>
+            <h2>${startFormatted} - ${endFormatted} TARİH ARALIĞI NÖBET ÇİZELGESİ ${chunks.length > 1 ? `(Sayfa ${chunkIdx + 1}/${chunks.length})` : ''}</h2>
+          </div>
+          <div class="header-logo-spacer" aria-hidden="true"></div>
         </div>`;
 
         html += `<table style="table-layout: fixed; width: 100%;">
@@ -2831,9 +2944,15 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     };
 
     if (type === 'weekly') {
-      let weeklyBody = `<div class="header">
-        <h1>ATATÜRK ORTAOKULU NÖBET LİSTESİ</h1>
-        <h2>Haftalık Nöbet Dağıtım Çizelgesi</h2>
+      let weeklyBody = `<div class="header header-with-logo">
+        <div class="header-logo-wrap">
+          <img src="${schoolLogoUrl}" alt="${escapeHtml(effectiveSchoolName)} Logosu" class="school-logo" />
+        </div>
+        <div class="header-titles">
+          <h1>${escapeHtml(effectiveSchoolName.toLocaleUpperCase('tr-TR'))} NÖBET LİSTESİ</h1>
+          <h2>Haftalık Nöbet Dağıtım Çizelgesi</h2>
+        </div>
+        <div class="header-logo-spacer" aria-hidden="true"></div>
       </div>`;
       weeklyBody += `<table style="table-layout: fixed; width: 100%;">
         <colgroup>
@@ -2893,7 +3012,34 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     htmlContent += `
         <script>
           window.onload = function() {
-            setTimeout(function() { window.focus(); window.print(); }, 500);
+            var printed = false;
+            var triggerPrint = function() {
+              if (printed) return;
+              printed = true;
+              window.focus();
+              window.print();
+            };
+            var imgs = Array.prototype.slice.call(document.images || []);
+            if (imgs.length === 0) {
+              setTimeout(triggerPrint, 350);
+              return;
+            }
+            var pending = imgs.length;
+            var doneOne = function() {
+              pending--;
+              if (pending <= 0) {
+                setTimeout(triggerPrint, 200);
+              }
+            };
+            imgs.forEach(function(img) {
+              if (img.complete) {
+                doneOne();
+              } else {
+                img.addEventListener('load', doneOne);
+                img.addEventListener('error', doneOne);
+              }
+            });
+            setTimeout(triggerPrint, 1800);
           };
         </script>
       </body>

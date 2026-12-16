@@ -21,7 +21,7 @@ import { Play,
   Search, Save, Wand2, Lock, Unlock, FileText, FolderOpen, FilePlus,
   Book, Settings2, Settings, Clock, AlertCircle, LayoutGrid, Eraser, Presentation, Upload, CheckCircle2, 
   Plus, Trash2, Edit2, X, ArrowRightLeft, ArrowLeftRight, LayoutList, Ban, ChevronDown, ListFilter, Activity, Info, Download, Layers, MapPin, ImageIcon, ZoomIn, ZoomOut,
-  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive, RefreshCw, Undo2 } from 'lucide-react';
+  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive, RefreshCw, Undo2, RotateCcw } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { GoogleDriveSyncModal } from './components/GoogleDriveSyncModal';
 import { initDriveAuth, uploadDriveBackupFile, findDriveBackupFile, downloadDriveBackupFile, getStoredAccessToken, ensureValidAccessToken, isTokenValid, clearStoredAccessToken } from './services/googleDriveService';
@@ -31,6 +31,7 @@ import { MobileTimelineView } from './components/MobileTimelineView';
 import { MobileQuickActionSheet, MobileQuickActionTarget } from './components/MobileQuickActionSheet';
 import { SwapSimulationModal } from './components/SwapSimulationModal';
 import { EntityScheduleModal } from './components/EntityScheduleModal';
+import { processUploadedLogoFile, resolveSchoolLogoUrl, SchoolInfoData } from './utils/schoolLogoUtils';
 
 export const normalizeTeacherName = (name: string, teachersList: string[] = [], shortNames: Record<string, string> = {}): string => {
   if (!name) return '';
@@ -178,7 +179,8 @@ export const isWorkspaceDataEmpty = (data: any): boolean => {
     data.schoolInfo && (
       (data.schoolInfo.name && data.schoolInfo.name !== 'Belirtilmedi' && data.schoolInfo.name.trim() !== '') ||
       Boolean(data.schoolInfo.principal?.trim()) ||
-      Boolean(data.schoolInfo.vicePrincipal?.trim())
+      Boolean(data.schoolInfo.vicePrincipal?.trim()) ||
+      Boolean(data.schoolInfo.logo?.trim())
     )
   );
   const hasSchoolSettings = Boolean(
@@ -456,7 +458,7 @@ function App() {
   const [schoolSettings, setSchoolSettings] = useState(initialWs?.schoolSettings || DEFAULT_SETTINGS);
   const [workspaceKey, setWorkspaceKey] = useState(0);
   
-  const [schoolInfo, setSchoolInfo] = useState(initialWs?.schoolInfo || { name: 'Belirtilmedi', year: '2025-2026', principal: '', vicePrincipal: '' });
+  const [schoolInfo, setSchoolInfo] = useState<SchoolInfoData>(initialWs?.schoolInfo || { name: 'Belirtilmedi', year: '2025-2026', principal: '', vicePrincipal: '', logo: '' });
   const [teachers, setTeachers] = useState<string[]>(initialWs?.teachers || []);
   const [classes, setClasses] = useState<string[]>(initialWs?.classes || []);
   const [subjects, setSubjects] = useState<string[]>(initialWs?.subjects || []);
@@ -1124,7 +1126,8 @@ function App() {
       name: schoolInfo?.name || 'Belirtilmedi',
       year: schoolInfo?.year || '2025-2026',
       principal: effectivePrincipalName,
-      vicePrincipal: schoolInfo?.vicePrincipal || ''
+      vicePrincipal: schoolInfo?.vicePrincipal || '',
+      logo: schoolInfo?.logo || ''
     };
 
     if (dutyData) {
@@ -1208,7 +1211,8 @@ function App() {
           name: parsedData.schoolInfo.name || 'Belirtilmedi',
           year: parsedData.schoolInfo.year || '2025-2026',
           principal: parsedData.schoolInfo.principal || parsedData.dutyData?.principal?.name || '',
-          vicePrincipal: parsedData.schoolInfo.vicePrincipal || ''
+          vicePrincipal: parsedData.schoolInfo.vicePrincipal || '',
+          logo: parsedData.schoolInfo.logo || ''
         };
         setSchoolInfo(loadedInfo);
         if (loadedInfo.principal) {
@@ -3371,7 +3375,8 @@ function App() {
       name: schoolInfo?.name || 'Belirtilmedi',
       year: schoolInfo?.year || '2025-2026',
       principal: safePrincipal,
-      vicePrincipal: schoolInfo?.vicePrincipal || ''
+      vicePrincipal: schoolInfo?.vicePrincipal || '',
+      logo: schoolInfo?.logo || ''
     };
 
     const backupData = {
@@ -7221,6 +7226,65 @@ const handleModalCreatePoolCard = () => {
                        />
                     </div>
                  </div>
+
+                 {/* Okul Logosu Yükleme ve Yönetim Kartı */}
+                 <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5 shadow-2xs">
+                   <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                     <img
+                       src={resolveSchoolLogoUrl(schoolInfo.logo)}
+                       alt="Okul Logosu"
+                       className="w-full h-full object-contain"
+                     />
+                   </div>
+                   <div className="flex-1 min-w-0 flex flex-col gap-2">
+                     <div>
+                       <h3 className="text-sm font-bold text-slate-800">Okul Logosu (Tüm Yazdırılan Belgeler İçin)</h3>
+                       <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                         {schoolInfo.logo
+                           ? 'Özel okul logonuz aktif. Nöbet çizelgeleri, günlük vekalet raporları, ders programı çıktıları ve PDF/PNG belgelerinde otomatik kullanılır.'
+                           : 'Varsayılan okul logosu kullanılıyor. İsterseniz kendi okul logonuzu (PNG, JPG, WebP, SVG) yükleyebilirsiniz.'}
+                       </p>
+                     </div>
+                     <div className="flex flex-wrap items-center gap-2 pt-1">
+                       <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold cursor-pointer transition-all shadow-xs touch-manipulation">
+                         <Upload className="w-4 h-4 shrink-0" />
+                         <span>{schoolInfo.logo ? 'Logoyu Değiştir' : 'Logo Yükle'}</span>
+                         <input
+                           type="file"
+                           accept="image/png,image/jpeg,image/webp,image/svg+xml,image/*"
+                           className="sr-only"
+                           onChange={async (e) => {
+                             const inputEl = e.currentTarget;
+                             const file = inputEl.files?.[0];
+                             if (!file) return;
+                             try {
+                               const processedDataUrl = await processUploadedLogoFile(file);
+                               setSchoolInfo((prev) => ({ ...prev, logo: processedDataUrl }));
+                               showToast('Okul logosu başarıyla güncellendi ve tüm belgelere bağlandı.', 'success');
+                             } catch (err: any) {
+                               showToast(err?.message || 'Logo yüklenemedi.', 'error');
+                             } finally {
+                               inputEl.value = '';
+                             }
+                           }}
+                         />
+                       </label>
+                       {schoolInfo.logo && (
+                         <button
+                           type="button"
+                           onClick={() => {
+                             setSchoolInfo((prev) => ({ ...prev, logo: '' }));
+                             showToast('Varsayılan okul logosuna geri dönüldü.', 'info');
+                           }}
+                           className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 hover:border-rose-200 text-xs font-bold transition-all active:scale-95 touch-manipulation"
+                         >
+                           <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                           <span>Varsayılana Dön</span>
+                         </button>
+                       )}
+                     </div>
+                   </div>
+                 </div>
               </div>
            ) : settingTab === 'time' ? (
              <div className="max-w-4xl flex flex-col lg:flex-row gap-6 lg:gap-8">
@@ -9684,7 +9748,7 @@ const handleModalCreatePoolCard = () => {
           </div>
         ) : mainTab === 'duty' ? (
           <div key={workspaceKey} className="h-full bg-white sm:rounded-2xl shadow-none sm:shadow-sm border-0 sm:border border-slate-200/90 p-1.5 sm:p-3 md:p-5 flex flex-col overflow-hidden min-h-0">
-             <DutyManager teachers={teachers} schedules={schedules} classes={classes} classSchedules={classSchedules} schoolSettings={schoolSettings} />
+             <DutyManager teachers={teachers} schedules={schedules} classes={classes} classSchedules={classSchedules} schoolSettings={schoolSettings} schoolInfo={schoolInfo} />
           </div>
         ) : (
           renderSettings()

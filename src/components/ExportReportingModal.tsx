@@ -41,6 +41,7 @@ import ExcelJS from "exceljs";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ROBOTO_REGULAR_BASE64 } from "../utils/turkishPdfFont";
+import { loadLogoImageAsset, resolveSchoolLogoUrl } from "../utils/schoolLogoUtils";
 
 interface ExportReportingModalProps {
   isOpen: boolean;
@@ -65,6 +66,7 @@ export function ExportReportingModal({
   schoolSettings,
   isInline = false,
 }: ExportReportingModalProps) {
+  const schoolLogoUrl = resolveSchoolLogoUrl(schoolInfo?.logo);
   const [activeTab, setActiveTab] = useState<"print" | "qr">("print");
   const [exportType, setExportType] = useState<"teacher" | "class" | "school">(
     "teacher",
@@ -476,11 +478,12 @@ export function ExportReportingModal({
   };
 
   // Helper function to render high-resolution canvas for image exports
-  const createRenderedCanvas = () => {
+  const createRenderedCanvas = async () => {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
+    const logoAsset = await loadLogoImageAsset(schoolLogoUrl);
     const scale = 2; // Crisp Retina scale
     const numPeriods = maxPeriods;
     const numDays = activeDays.length;
@@ -504,6 +507,14 @@ export function ExportReportingModal({
       // Background
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, totalWidth, totalHeight);
+
+      if (logoAsset) {
+        const maxLogoPx = 82;
+        const ratio = Math.min(maxLogoPx / logoAsset.width, maxLogoPx / logoAsset.height);
+        const drawW = logoAsset.width * ratio;
+        const drawH = logoAsset.height * ratio;
+        ctx.drawImage(logoAsset.img, 40, 20 + (maxLogoPx - drawH) / 2, drawW, drawH);
+      }
 
       // Header Title
       ctx.fillStyle = "#0f172a";
@@ -663,6 +674,14 @@ export function ExportReportingModal({
       // Background
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, totalWidth, totalHeight);
+
+      if (logoAsset) {
+        const maxLogoPx = 82;
+        const ratio = Math.min(maxLogoPx / logoAsset.width, maxLogoPx / logoAsset.height);
+        const drawW = logoAsset.width * ratio;
+        const drawH = logoAsset.height * ratio;
+        ctx.drawImage(logoAsset.img, 40, 20 + (maxLogoPx - drawH) / 2, drawW, drawH);
+      }
 
       // Header Title
       ctx.fillStyle = "#0f172a";
@@ -828,6 +847,7 @@ export function ExportReportingModal({
   const generatePDF = async () => {
     setIsExportingPDF(true);
     try {
+      const logoAsset = await loadLogoImageAsset(schoolLogoUrl);
       const isLandscape = true;
       const pdf = new jsPDF({
         orientation: isLandscape ? "landscape" : "portrait",
@@ -843,6 +863,16 @@ export function ExportReportingModal({
 
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
+      const maxLogoMm = 17;
+      const logoRatio = logoAsset
+        ? Math.min(maxLogoMm / logoAsset.width, maxLogoMm / logoAsset.height)
+        : 1;
+      const pdfLogoW = logoAsset ? logoAsset.width * logoRatio : 0;
+      const pdfLogoH = logoAsset ? logoAsset.height * logoRatio : 0;
+
+      if (logoAsset) {
+        pdf.addImage(logoAsset.pngDataUrl, "PNG", 10, 8, pdfLogoW, pdfLogoH);
+      }
 
       // Title & Subtitle
       pdf.setFont("Roboto", "bold");
@@ -1057,7 +1087,12 @@ export function ExportReportingModal({
         }
 
         selectedEntities.forEach((entity, index) => {
-          if (index > 0) pdf.addPage();
+          if (index > 0) {
+            pdf.addPage();
+            if (logoAsset) {
+              pdf.addImage(logoAsset.pngDataUrl, "PNG", 10, 8, pdfLogoW, pdfLogoH);
+            }
+          }
 
           // Title & Subtitle for each entity page
           pdf.setFont("Roboto", "bold");
@@ -1290,7 +1325,7 @@ export function ExportReportingModal({
   const downloadImage = async () => {
     setIsExportingImage(true);
     try {
-      const canvas = createRenderedCanvas();
+      const canvas = await createRenderedCanvas();
       if (!canvas) {
         setIsExportingImage(false);
         return;
@@ -1313,13 +1348,13 @@ export function ExportReportingModal({
     }
   };
 
-  const handlePreviewPNG = (entityName?: string) => {
+  const handlePreviewPNG = async (entityName?: string) => {
     const target =
       entityName ||
       selectedEntities[0] ||
       (exportType === "school" ? "Okul_Genel" : "Program");
     try {
-      const canvas = createRenderedCanvas();
+      const canvas = await createRenderedCanvas();
       if (canvas) {
         setPreviewImageTarget(target);
         setPreviewImageModalUrl(canvas.toDataURL("image/png"));
@@ -1329,13 +1364,13 @@ export function ExportReportingModal({
     }
   };
 
-  const handleDownloadPNGDirect = (entityName?: string) => {
+  const handleDownloadPNGDirect = async (entityName?: string) => {
     const target =
       entityName ||
       selectedEntities[0] ||
       (exportType === "school" ? "Okul_Genel" : "Program");
     try {
-      const canvas = createRenderedCanvas();
+      const canvas = await createRenderedCanvas();
       if (!canvas) return;
       const link = document.createElement("a");
       const safeEntity = target.replace(/[^a-zA-Z0-9çÇğĞıİöÖşŞüÜ_-]/g, "_");
@@ -1844,7 +1879,7 @@ export function ExportReportingModal({
 
     setIsSharingPNG(true);
     try {
-      const canvas = createRenderedCanvas();
+      const canvas = await createRenderedCanvas();
       if (!canvas) {
         setIsSharingPNG(false);
         return;
@@ -2344,30 +2379,40 @@ export function ExportReportingModal({
             `}</style>
 
               {/* Header Document Banner */}
-              <div className="flex flex-col items-center text-center border-b-2 border-slate-800 pb-2.5 mb-2.5 sm:pb-3 sm:mb-3 md:pb-4 md:mb-4">
-                <h1 className="text-sm sm:text-lg md:text-xl font-black text-slate-900 uppercase tracking-wider">
-                  {schoolInfo.name || "OKUL ADI"}
-                </h1>
-                <h2 className="text-[10px] sm:text-xs font-bold text-slate-600 mt-0.5">
-                  {schoolInfo.year || "2026-2027"} EĞİTİM ÖĞRETİM YILI
-                </h2>
-                <div className="mt-1.5 sm:mt-2 text-xs sm:text-sm font-extrabold text-indigo-900 border border-indigo-200 bg-indigo-50 px-2.5 sm:px-4 py-0.5 sm:py-1 rounded-full inline-flex items-center gap-1.5 sm:gap-2 text-center max-w-full">
-                  <span className="truncate max-w-[260px] sm:max-w-none">
-                    {exportType === "teacher"
-                      ? `${(selectedEntities[0] || "ÖĞRETMEN").toLocaleUpperCase("tr-TR")} HAFTALIK DERS PROGRAMI`
-                      : exportType === "class"
-                        ? `${(selectedEntities[0] || "SINIF").toLocaleUpperCase("tr-TR")} SINIFI HAFTALIK DERS PROGRAMI`
-                        : "OKUL GENEL ÇARŞAF LİSTESİ"}
-                  </span>
-                  {(exportType === "teacher" || exportType === "class") && (
-                    <span className="bg-indigo-600 text-white text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-bold shadow-xs shrink-0">
-                      {selectedEntities[0]
-                        ? calculateEntityTotalHours(selectedEntities[0])
-                        : 0}{" "}
-                      Saat
-                    </span>
-                  )}
+              <div className="grid grid-cols-[44px_1fr_44px] sm:grid-cols-[64px_1fr_64px] items-center gap-2 sm:gap-4 border-b-2 border-slate-800 pb-2.5 mb-2.5 sm:pb-3 sm:mb-3 md:pb-4 md:mb-4">
+                <div className="flex items-center justify-start">
+                  <img
+                    src={schoolLogoUrl}
+                    alt={`${schoolInfo.name || "Okul"} Logosu`}
+                    className="w-10 h-10 sm:w-14 sm:h-14 print:w-12 print:h-12 object-contain"
+                  />
                 </div>
+                <div className="flex flex-col items-center text-center min-w-0">
+                  <h1 className="text-sm sm:text-lg md:text-xl font-black text-slate-900 uppercase tracking-wider">
+                    {schoolInfo.name || "OKUL ADI"}
+                  </h1>
+                  <h2 className="text-[10px] sm:text-xs font-bold text-slate-600 mt-0.5">
+                    {schoolInfo.year || "2026-2027"} EĞİTİM ÖĞRETİM YILI
+                  </h2>
+                  <div className="mt-1.5 sm:mt-2 text-xs sm:text-sm font-extrabold text-indigo-900 border border-indigo-200 bg-indigo-50 px-2.5 sm:px-4 py-0.5 sm:py-1 rounded-full inline-flex items-center gap-1.5 sm:gap-2 text-center max-w-full">
+                    <span className="truncate max-w-[210px] sm:max-w-none">
+                      {exportType === "teacher"
+                        ? `${(selectedEntities[0] || "ÖĞRETMEN").toLocaleUpperCase("tr-TR")} HAFTALIK DERS PROGRAMI`
+                        : exportType === "class"
+                          ? `${(selectedEntities[0] || "SINIF").toLocaleUpperCase("tr-TR")} SINIFI HAFTALIK DERS PROGRAMI`
+                          : "OKUL GENEL ÇARŞAF LİSTESİ"}
+                    </span>
+                    {(exportType === "teacher" || exportType === "class") && (
+                      <span className="bg-indigo-600 text-white text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-bold shadow-xs shrink-0">
+                        {selectedEntities[0]
+                          ? calculateEntityTotalHours(selectedEntities[0])
+                          : 0}{" "}
+                        Saat
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="w-[44px] sm:w-[64px]" aria-hidden="true" />
               </div>
 
               {/* VIEW A: OKUL GENEL ÇARŞAF LİSTESİ */}
