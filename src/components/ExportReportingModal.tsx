@@ -42,6 +42,20 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ROBOTO_REGULAR_BASE64 } from "../utils/turkishPdfFont";
 import { loadLogoImageAsset, resolveSchoolLogoUrl } from "../utils/schoolLogoUtils";
+import {
+  SchoolViewScope,
+  SchoolDisplayMode,
+  SchoolPaperSize,
+  computeSchoolActiveDays,
+  formatSchoolSubject,
+  formatSchoolSecondary,
+  calculateSchoolEntityHours,
+  buildSchoolDaySegments,
+  hexToRgbTuple,
+  buildMasterSheetPrintHtml,
+  buildSingleSchedulesPrintHtml,
+  printHtmlViaHiddenIframe,
+} from "../utils/schoolMasterSheetUtils";
 
 interface ExportReportingModalProps {
   isOpen: boolean;
@@ -52,6 +66,7 @@ interface ExportReportingModalProps {
   classes: string[];
   schoolInfo: any;
   schoolSettings: any;
+  shortNames?: Record<string, string>;
   isInline?: boolean;
 }
 
@@ -64,6 +79,7 @@ export function ExportReportingModal({
   classes,
   schoolInfo,
   schoolSettings,
+  shortNames,
   isInline = false,
 }: ExportReportingModalProps) {
   const schoolLogoUrl = resolveSchoolLogoUrl(schoolInfo?.logo);
@@ -86,6 +102,11 @@ export function ExportReportingModal({
   
   const [schoolSearchQuery, setSchoolSearchQuery] = useState("");
   const [isCompactSchoolView, setIsCompactSchoolView] = useState(false);
+  const [schoolViewScope, setSchoolViewScope] = useState<SchoolViewScope>("teacher");
+  const [schoolDisplayMode, setSchoolDisplayMode] = useState<SchoolDisplayMode>("abbr");
+  const [schoolMergeBlocks, setSchoolMergeBlocks] = useState<boolean>(true);
+  const [schoolPaperSize, setSchoolPaperSize] = useState<SchoolPaperSize>("a3");
+  const [schoolDayFilter, setSchoolDayFilter] = useState<"all" | number>("all");
   const [selectedDayIndex, setSelectedDayIndex] = useState<number>(0);
   const [mobileScheduleViewMode, setMobileScheduleViewMode] = useState<"cards" | "table">("cards");
 
@@ -154,6 +175,37 @@ export function ExportReportingModal({
   activeDays.sort((a: any, b: any) => a.id - b.id);
 
   const maxPeriods = Math.max(...activeDays.map((d: any) => d.periods), 9);
+
+  // Real active days & per-day periods for School Master Sheet (no phantom empty days/periods)
+  const schoolActiveDays = computeSchoolActiveDays(
+    schoolSettings,
+    schedules,
+    classSchedules,
+  );
+  const visibleSchoolDays =
+    schoolDayFilter === "all"
+      ? schoolActiveDays
+      : schoolActiveDays.filter((d) => d.id === schoolDayFilter).length > 0
+        ? schoolActiveDays.filter((d) => d.id === schoolDayFilter)
+        : schoolActiveDays;
+  const schoolDayFilterLabel =
+    schoolDayFilter !== "all"
+      ? visibleSchoolDays[0]?.name || ""
+      : "";
+  const schoolAllEntities = schoolViewScope === "teacher" ? teachers : classes;
+  const filteredSchoolEntities = schoolAllEntities.filter((item) =>
+    item
+      .toLocaleLowerCase("tr-TR")
+      .includes(schoolSearchQuery.trim().toLocaleLowerCase("tr-TR")),
+  );
+  const schoolScopeHeaderTitle =
+    schoolViewScope === "teacher"
+      ? "OKUL GENELİ ÖĞRETMEN ÇARŞAF LİSTESİ"
+      : "OKUL GENELİ SINIF ÇARŞAF LİSTESİ";
+  const schoolTotalVisiblePeriods = visibleSchoolDays.reduce(
+    (acc, d) => acc + d.periods,
+    0,
+  );
 
   // Auto-select user's current real calendar/device day of week when modal opens or activeDays change
   useEffect(() => {
@@ -510,16 +562,38 @@ export function ExportReportingModal({
     };
 
     if (exportType === "school") {
-      const colWidth = 110;
-      const rowHeight = 44;
-      const headerHeight = 160;
-      const footerHeight = 110;
-      const teacherColWidth = 160;
+      const targetEntities =
+        filteredSchoolEntities.length > 0
+          ? filteredSchoolEntities
+          : schoolAllEntities;
+      const colWidth =
+        visibleSchoolDays.length === 1
+          ? 124
+          : schoolDisplayMode === "abbr"
+            ? isCompactSchoolView
+              ? 68
+              : 84
+            : isCompactSchoolView
+              ? 92
+              : 112;
+      const rowHeight = isCompactSchoolView ? 38 : 44;
+      const headerHeight = 148;
+      const tableHeaderHeight = 46;
+      const footerHeight = 96;
+      const nameColWidth = schoolViewScope === "teacher" ? 186 : 112;
+      const hoursColWidth = 46;
+      const totalPeriodCols = visibleSchoolDays.reduce(
+        (sum, d) => sum + d.periods,
+        0,
+      );
 
       const totalWidth =
-        40 + teacherColWidth + numPeriods * numDays * colWidth + 40;
+        40 + nameColWidth + hoursColWidth + totalPeriodCols * colWidth + 40;
       const totalHeight =
-        headerHeight + teachers.length * rowHeight + footerHeight;
+        headerHeight +
+        tableHeaderHeight +
+        Math.max(1, targetEntities.length) * rowHeight +
+        footerHeight;
 
       canvas.width = totalWidth * scale;
       canvas.height = totalHeight * scale;
@@ -530,142 +604,286 @@ export function ExportReportingModal({
       ctx.fillRect(0, 0, totalWidth, totalHeight);
 
       if (logoAsset) {
-        const maxLogoPx = 82;
+        const maxLogoPx = 76;
         const ratio = Math.min(maxLogoPx / logoAsset.width, maxLogoPx / logoAsset.height);
         const drawW = logoAsset.width * ratio;
         const drawH = logoAsset.height * ratio;
-        ctx.drawImage(logoAsset.img, 40, 20 + (maxLogoPx - drawH) / 2, drawW, drawH);
+        ctx.drawImage(logoAsset.img, 40, 22 + (maxLogoPx - drawH) / 2, drawW, drawH);
       }
 
       // Header Title
       ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 22px system-ui, -apple-system, sans-serif";
+      ctx.font = `800 21px ${fontFamily}`;
       ctx.textAlign = "center";
       ctx.fillText(
         (schoolInfo.name || "OKUL ADI").toLocaleUpperCase("tr-TR"),
         totalWidth / 2,
-        45,
+        46,
       );
 
       ctx.fillStyle = "#475569";
-      ctx.font = "600 13px system-ui, -apple-system, sans-serif";
+      ctx.font = `600 13px ${fontFamily}`;
       ctx.fillText(
-        `${schoolInfo.year || ""} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase(
-          "tr-TR",
-        ),
+        `${schoolInfo.year || "2026-2027"} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase("tr-TR"),
         totalWidth / 2,
-        70,
+        69,
       );
 
-      // Badge
-      ctx.fillStyle = "#eef2ff";
-      ctx.beginPath();
-      ctx.roundRect(totalWidth / 2 - 180, 85, 360, 34, 17);
-      ctx.fill();
-      ctx.strokeStyle = "#c7d2fe";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      const subtitle = schoolDayFilterLabel
+        ? `${schoolScopeHeaderTitle} — ${schoolDayFilterLabel.toLocaleUpperCase("tr-TR")}`
+        : schoolScopeHeaderTitle;
 
       ctx.fillStyle = "#312e81";
-      ctx.font = "bold 14px system-ui, -apple-system, sans-serif";
-      ctx.fillText("OKUL GENEL ÇARŞAF LİSTESİ", totalWidth / 2, 107);
+      ctx.font = `800 15px ${fontFamily}`;
+      ctx.fillText(subtitle, totalWidth / 2, 100);
+
+      // Divider under header
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(40, 122);
+      ctx.lineTo(totalWidth - 40, 122);
+      ctx.stroke();
 
       // Table Header
-      const startY = 140;
+      const startY = headerHeight;
       const startX = 40;
 
-      // Teacher header cell
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(startX, startY, teacherColWidth, 40);
-      ctx.strokeStyle = "#cbd5e1";
+      // Corner header cell (Name)
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(startX, startY, nameColWidth, tableHeaderHeight);
+      ctx.strokeStyle = "#334155";
       ctx.lineWidth = 1;
-      ctx.strokeRect(startX, startY, teacherColWidth, 40);
+      ctx.strokeRect(startX, startY, nameColWidth, tableHeaderHeight);
 
-      ctx.fillStyle = "#1e293b";
-      ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 12px ${fontFamily}`;
+      ctx.textAlign = "left";
+      ctx.fillText(
+        schoolViewScope === "teacher" ? "ÖĞRETMEN" : "SINIF",
+        startX + 10,
+        startY + 27,
+      );
+
+      // Hours header cell
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(startX + nameColWidth, startY, hoursColWidth, tableHeaderHeight);
+      ctx.strokeRect(startX + nameColWidth, startY, hoursColWidth, tableHeaderHeight);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 11px ${fontFamily}`;
       ctx.textAlign = "center";
-      ctx.fillText("Öğretmen", startX + teacherColWidth / 2, startY + 24);
+      ctx.fillText("SAAT", startX + nameColWidth + hoursColWidth / 2, startY + 27);
 
-      let curX = startX + teacherColWidth;
-      activeDays.forEach((day: any) => {
+      let curX = startX + nameColWidth + hoursColWidth;
+      visibleSchoolDays.forEach((day, dIdx) => {
         const dayWidth = day.periods * colWidth;
-        ctx.fillStyle = "#f1f5f9";
-        ctx.fillRect(curX, startY, dayWidth, 20);
-        ctx.strokeRect(curX, startY, dayWidth, 20);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(curX, startY, dayWidth, 23);
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(curX, startY, dayWidth, 23);
 
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
-        ctx.fillText(day.name, curX + dayWidth / 2, startY + 14);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 11.5px ${fontFamily}`;
+        ctx.textAlign = "center";
+        ctx.fillText(day.name.toLocaleUpperCase("tr-TR"), curX + dayWidth / 2, startY + 15);
 
         for (let p = 0; p < day.periods; p++) {
           const pX = curX + p * colWidth;
-          ctx.fillStyle = "#f8fafc";
-          ctx.fillRect(pX, startY + 20, colWidth, 20);
-          ctx.strokeRect(pX, startY + 20, colWidth, 20);
+          ctx.fillStyle = "#f1f5f9";
+          ctx.fillRect(pX, startY + 23, colWidth, 23);
+          ctx.strokeStyle = "#cbd5e1";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pX, startY + 23, colWidth, 23);
 
-          ctx.fillStyle = "#475569";
-          ctx.font = "600 10px system-ui, -apple-system, sans-serif";
-          ctx.fillText(`${p + 1}.Ders`, pX + colWidth / 2, startY + 34);
+          const startTime = schoolSettings?.lessonTimes?.[p]?.start || "";
+          ctx.fillStyle = "#0f172a";
+          ctx.font = `800 10.5px ${fontFamily}`;
+          ctx.fillText(`${p + 1}.`, pX + colWidth / 2, startY + (startTime ? 34 : 38));
+          if (startTime) {
+            ctx.fillStyle = "#64748b";
+            ctx.font = `500 8px ${fontFamily}`;
+            ctx.fillText(startTime, pX + colWidth / 2, startY + 43);
+          }
+        }
+
+        if (dIdx < visibleSchoolDays.length - 1) {
+          ctx.strokeStyle = "#475569";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(curX + dayWidth, startY);
+          ctx.lineTo(curX + dayWidth, startY + tableHeaderHeight);
+          ctx.stroke();
         }
         curX += dayWidth;
       });
 
       // Table Rows
-      teachers.forEach((t, tIdx) => {
-        const rowY = startY + 40 + tIdx * rowHeight;
+      targetEntities.forEach((entity, eIdx) => {
+        const rowY = startY + tableHeaderHeight + eIdx * rowHeight;
+        const entityHours = calculateSchoolEntityHours(
+          entity,
+          schoolViewScope,
+          visibleSchoolDays,
+          schedules,
+          classSchedules,
+        );
 
-        // Teacher name cell
-        ctx.fillStyle = tIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
-        ctx.fillRect(startX, rowY, teacherColWidth, rowHeight);
-        ctx.strokeRect(startX, rowY, teacherColWidth, rowHeight);
-
+        // Name cell
+        ctx.fillStyle = eIdx % 2 === 0 ? "#f8fafc" : "#f1f5f9";
+        ctx.fillRect(startX, rowY, nameColWidth, rowHeight);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(startX, rowY, nameColWidth, rowHeight);
         ctx.fillStyle = "#0f172a";
-        drawFittedText(t, startX + 8, rowY + 26, teacherColWidth - 16, "700", 11, 6.8, "left");
+        drawFittedText(
+          entity,
+          startX + 10,
+          rowY + rowHeight / 2 + 4,
+          nameColWidth - 18,
+          "800",
+          11.5,
+          7.5,
+          "left",
+        );
 
-        let cellX = startX + teacherColWidth;
-        activeDays.forEach((day: any) => {
-          const dIdx = day.id - 1;
-          for (let p = 0; p < day.periods; p++) {
-            const val = schedules[t]?.[dIdx]?.[p];
-            const parsed = parseCellData(val);
+        // Hours cell
+        ctx.fillStyle = eIdx % 2 === 0 ? "#f8fafc" : "#f1f5f9";
+        ctx.fillRect(startX + nameColWidth, rowY, hoursColWidth, rowHeight);
+        ctx.strokeRect(startX + nameColWidth, rowY, hoursColWidth, rowHeight);
+        ctx.fillStyle = "#334155";
+        ctx.font = `700 10.5px ${fontFamily}`;
+        ctx.textAlign = "center";
+        ctx.fillText(
+          `${entityHours}`,
+          startX + nameColWidth + hoursColWidth / 2,
+          rowY + rowHeight / 2 + 4,
+        );
 
-            ctx.fillStyle = tIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
-            ctx.fillRect(cellX, rowY, colWidth, rowHeight);
-            ctx.strokeRect(cellX, rowY, colWidth, rowHeight);
+        // Strong divider after Hours col
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(startX + nameColWidth + hoursColWidth, rowY);
+        ctx.lineTo(startX + nameColWidth + hoursColWidth, rowY + rowHeight);
+        ctx.stroke();
 
-            if (parsed) {
+        let cellX = startX + nameColWidth + hoursColWidth;
+        visibleSchoolDays.forEach((day, dIdx) => {
+          const segments = buildSchoolDaySegments(
+            entity,
+            day,
+            schoolViewScope,
+            schedules,
+            classSchedules,
+            parseCellData,
+            schoolMergeBlocks,
+          );
+          segments.forEach((seg) => {
+            const segWidth = seg.colSpan * colWidth;
+            if (seg.data) {
               const colorTheme = getCellColorTheme(
-                parsed.subject,
-                parsed.classes,
-                parsed.teachers,
-                parsed.teacher,
-                parsed.isElective,
-                "school"
+                seg.data.subject,
+                seg.data.classes,
+                seg.data.teachers,
+                seg.data.teacher,
+                seg.data.isElective,
+                "school",
               );
               ctx.fillStyle = colorTheme.hexBg;
-              ctx.fillRect(cellX, rowY, colWidth, rowHeight);
-              ctx.strokeStyle = colorTheme.hexBorder;
-              ctx.strokeRect(cellX, rowY, colWidth, rowHeight);
+              ctx.fillRect(cellX, rowY, segWidth, rowHeight);
+              ctx.strokeStyle = "#cbd5e1";
+              ctx.lineWidth = 1;
+              ctx.strokeRect(cellX, rowY, segWidth, rowHeight);
 
-              const sub = parsed.subject || "";
-              const cls = parsed.classes?.join(", ") || "";
-              const subLen = sub.length;
+              // Top color accent line
+              ctx.fillStyle = colorTheme.hexBorder;
+              ctx.fillRect(cellX + 0.5, rowY + 0.5, segWidth - 1, 2.5);
+
+              const sub = formatSchoolSubject(
+                seg.data.subject,
+                shortNames,
+                schoolDisplayMode,
+              );
+              const sec = formatSchoolSecondary(
+                seg.data,
+                schoolViewScope,
+                shortNames,
+                schoolDisplayMode,
+              );
 
               ctx.fillStyle = colorTheme.hexText;
-              drawFittedText(sub, cellX + colWidth / 2, rowY + 18, colWidth - 8, "700", subLen > 14 ? 8.8 : 10, 6.2, "center");
+              drawFittedText(
+                sub,
+                cellX + segWidth / 2,
+                rowY + (sec ? rowHeight * 0.44 : rowHeight * 0.58),
+                segWidth - 10,
+                "800",
+                seg.colSpan >= 2 ? 11.2 : 10,
+                6.5,
+                "center",
+              );
 
-              ctx.fillStyle = "#475569";
-              drawFittedText(cls, cellX + colWidth / 2, rowY + 32, colWidth - 8, "600", cls.length > 14 ? 7.8 : 9, 5.8, "center");
+              if (sec) {
+                ctx.fillStyle = "#334155";
+                drawFittedText(
+                  sec,
+                  cellX + segWidth / 2,
+                  rowY + rowHeight * 0.77,
+                  segWidth - 10,
+                  "700",
+                  seg.colSpan >= 2 ? 9.8 : 8.8,
+                  6.0,
+                  "center",
+                );
+              }
             } else {
+              ctx.fillStyle = eIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
+              ctx.fillRect(cellX, rowY, segWidth, rowHeight);
+              ctx.strokeStyle = "#e2e8f0";
+              ctx.lineWidth = 1;
+              ctx.strokeRect(cellX, rowY, segWidth, rowHeight);
+
               ctx.fillStyle = "#cbd5e1";
               ctx.font = `10px ${fontFamily}`;
               ctx.textAlign = "center";
-              ctx.fillText("-", cellX + colWidth / 2, rowY + 26);
+              ctx.fillText("·", cellX + segWidth / 2, rowY + rowHeight / 2 + 4);
             }
-            cellX += colWidth;
-          }
+
+            if (seg.isDayEnd && dIdx < visibleSchoolDays.length - 1) {
+              ctx.strokeStyle = "#475569";
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(cellX + segWidth, rowY);
+              ctx.lineTo(cellX + segWidth, rowY + rowHeight);
+              ctx.stroke();
+            }
+
+            cellX += segWidth;
+          });
         });
       });
+
+      // Signatures footer
+      const sigY = totalHeight - 52;
+      ctx.fillStyle = "#1e293b";
+      ctx.font = `800 12px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.fillText("Müdür Yardımcısı", 180, sigY);
+      ctx.fillText("Okul Müdürü", totalWidth - 180, sigY);
+
+      ctx.fillStyle = "#475569";
+      ctx.font = `600 11px ${fontFamily}`;
+      ctx.fillText(
+        schoolInfo.vicePrincipal || "...........................",
+        180,
+        sigY + 24,
+      );
+      ctx.fillText(
+        schoolInfo.principal || "...........................",
+        totalWidth - 180,
+        sigY + 24,
+      );
 
       return canvas;
     } else {
@@ -853,11 +1071,12 @@ export function ExportReportingModal({
     setIsExportingPDF(true);
     try {
       const logoAsset = await loadLogoImageAsset(schoolLogoUrl);
-      const isLandscape = true;
+      const isSchool = exportType === "school";
+      const pdfFormat = isSchool ? schoolPaperSize : "a4";
       const pdf = new jsPDF({
-        orientation: isLandscape ? "landscape" : "portrait",
+        orientation: "landscape",
         unit: "mm",
-        format: "a4",
+        format: pdfFormat,
       });
 
       // Register Turkish-compatible Unicode TTF Font
@@ -868,7 +1087,7 @@ export function ExportReportingModal({
 
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
-      const maxLogoMm = 17;
+      const maxLogoMm = isSchool && schoolPaperSize === "a3" ? 18 : 15;
       const logoRatio = logoAsset
         ? Math.min(maxLogoMm / logoAsset.width, maxLogoMm / logoAsset.height)
         : 1;
@@ -876,64 +1095,89 @@ export function ExportReportingModal({
       const pdfLogoH = logoAsset ? logoAsset.height * logoRatio : 0;
 
       if (logoAsset) {
-        pdf.addImage(logoAsset.pngDataUrl, "PNG", 10, 8, pdfLogoW, pdfLogoH);
+        pdf.addImage(logoAsset.pngDataUrl, "PNG", 10, 7, pdfLogoW, pdfLogoH);
       }
 
       // Title & Subtitle
       pdf.setFont("Roboto", "bold");
-      pdf.setFontSize(13.5);
+      pdf.setFontSize(isSchool && schoolPaperSize === "a3" ? 15 : 13);
       pdf.setTextColor(15, 23, 42);
       pdf.text(
         (schoolInfo.name || "OKUL ADI").toLocaleUpperCase("tr-TR"),
         pageWidth / 2,
-        13,
+        12.5,
         { align: "center" },
       );
 
       pdf.setFont("Roboto", "normal");
-      pdf.setFontSize(8.5);
+      pdf.setFontSize(isSchool && schoolPaperSize === "a3" ? 9.5 : 8.5);
       pdf.setTextColor(71, 85, 105);
       pdf.text(
-        `${schoolInfo.year || ""} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase(
-          "tr-TR",
-        ),
+        `${schoolInfo.year || "2026-2027"} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase("tr-TR"),
         pageWidth / 2,
-        18,
+        17.5,
         { align: "center" },
       );
 
-      // Program Type Badge
+      // Program Type Title
       pdf.setFont("Roboto", "bold");
-      pdf.setFontSize(10);
+      pdf.setFontSize(isSchool && schoolPaperSize === "a3" ? 11 : 9.5);
       pdf.setTextColor(49, 46, 129);
       const titleBadge =
         exportType === "teacher"
           ? `${(selectedEntities[0] || "ÖĞRETMEN").toLocaleUpperCase("tr-TR")} HAFTALIK DERS PROGRAMI`
           : exportType === "class"
             ? `${(selectedEntities[0] || "SINIF").toLocaleUpperCase("tr-TR")} SINIFI HAFTALIK DERS PROGRAMI`
-            : "OKUL GENEL ÇARŞAF LİSTESİ";
-      pdf.text(titleBadge, pageWidth / 2, 24.5, { align: "center" });
+            : `${schoolScopeHeaderTitle}${
+                schoolDayFilterLabel
+                  ? ` — ${schoolDayFilterLabel.toLocaleUpperCase("tr-TR")}`
+                  : ""
+              }`;
+      pdf.text(titleBadge, pageWidth / 2, 23.5, { align: "center" });
 
       if (exportType === "school") {
-        const totalPeriods = activeDays.reduce(
-          (acc: number, d: any) => acc + d.periods,
+        const targetEntities =
+          filteredSchoolEntities.length > 0
+            ? filteredSchoolEntities
+            : schoolAllEntities;
+        const marginX = schoolPaperSize === "a3" ? 8 : 6;
+        const totalPeriods = visibleSchoolDays.reduce(
+          (acc, d) => acc + d.periods,
           0,
         );
-        const teacherColWidth = 30;
-        const totalTableWidth = pageWidth - 16; // 297 - 16 = 281mm
+        const nameColWidth =
+          schoolViewScope === "class"
+            ? schoolPaperSize === "a3"
+              ? 26
+              : 20
+            : schoolPaperSize === "a3"
+              ? 44
+              : 32;
+        const hoursColWidth = schoolPaperSize === "a3" ? 10 : 8.5;
+        const totalTableWidth = pageWidth - marginX * 2;
         const periodColWidth =
-          (totalTableWidth - teacherColWidth) / Math.max(1, totalPeriods);
+          (totalTableWidth - nameColWidth - hoursColWidth) /
+          Math.max(1, totalPeriods);
 
-        const schoolColStyles: any = {
+        const schoolColStyles: Record<number, any> = {
           0: {
-            cellWidth: teacherColWidth,
+            cellWidth: nameColWidth,
             fontStyle: "bold",
-            fontSize: 7,
+            fontSize: schoolPaperSize === "a3" ? 7.5 : 6.2,
             halign: "left",
             valign: "middle",
+            fillColor: [248, 250, 252],
+          },
+          1: {
+            cellWidth: hoursColWidth,
+            fontStyle: "bold",
+            fontSize: schoolPaperSize === "a3" ? 7 : 5.8,
+            halign: "center",
+            valign: "middle",
+            fillColor: [248, 250, 252],
           },
         };
-        for (let i = 1; i <= totalPeriods; i++) {
+        for (let i = 2; i < 2 + totalPeriods; i++) {
           schoolColStyles[i] = {
             cellWidth: periodColWidth,
             halign: "center",
@@ -941,87 +1185,222 @@ export function ExportReportingModal({
           };
         }
 
+        // Track last column index of each day to draw crisp day dividers
+        const dayEndColIndices = new Set<number>([1]);
+        let colCounter = 1;
+        visibleSchoolDays.forEach((day, dIdx) => {
+          colCounter += day.periods;
+          if (dIdx < visibleSchoolDays.length - 1) {
+            dayEndColIndices.add(colCounter);
+          }
+        });
+
         const headRow1: any[] = [
           {
-            content: "Öğretmen",
+            content: schoolViewScope === "teacher" ? "ÖĞRETMEN" : "SINIF",
+            rowSpan: 2,
+            styles: {
+              font: "Roboto",
+              halign: "left",
+              valign: "middle",
+              fontStyle: "bold",
+              fillColor: [15, 23, 42],
+              textColor: [255, 255, 255],
+              fontSize: schoolPaperSize === "a3" ? 7.8 : 6.5,
+            },
+          },
+          {
+            content: "SAAT",
             rowSpan: 2,
             styles: {
               font: "Roboto",
               halign: "center",
               valign: "middle",
               fontStyle: "bold",
+              fillColor: [15, 23, 42],
+              textColor: [255, 255, 255],
+              fontSize: schoolPaperSize === "a3" ? 7 : 5.8,
             },
           },
         ];
         const headRow2: any[] = [];
 
-        activeDays.forEach((day: any) => {
+        visibleSchoolDays.forEach((day) => {
           headRow1.push({
-            content: day.name,
+            content: day.name.toLocaleUpperCase("tr-TR"),
             colSpan: day.periods,
-            styles: { font: "Roboto", halign: "center", fontStyle: "bold" },
+            styles: {
+              font: "Roboto",
+              halign: "center",
+              fontStyle: "bold",
+              fillColor: [30, 41, 59],
+              textColor: [255, 255, 255],
+              fontSize: schoolPaperSize === "a3" ? 7.8 : 6.6,
+            },
           });
           for (let p = 0; p < day.periods; p++) {
+            const startTime =
+              periodColWidth >= 10 && schoolSettings?.lessonTimes?.[p]?.start
+                ? `\n${schoolSettings.lessonTimes[p].start}`
+                : "";
             headRow2.push({
-              content: `${p + 1}`,
-              styles: { font: "Roboto", halign: "center", fontSize: 6 },
+              content: `${p + 1}${startTime}`,
+              styles: {
+                font: "Roboto",
+                halign: "center",
+                fontStyle: "bold",
+                fillColor: [241, 245, 249],
+                textColor: [51, 65, 85],
+                fontSize: schoolPaperSize === "a3" ? 6.5 : 5.6,
+              },
             });
           }
         });
 
+        const baseCellFont =
+          periodColWidth >= 14
+            ? 7.5
+            : periodColWidth >= 10
+              ? 6.6
+              : periodColWidth >= 7.5
+                ? 5.8
+                : periodColWidth >= 6
+                  ? 5.2
+                  : 4.6;
+
         const bodyRows: any[] = [];
-        teachers.forEach((t) => {
-          const teacherFontSize = t.length > 26 ? 4.8 : t.length > 21 ? 5.4 : t.length > 17 ? 6.0 : 6.8;
+        targetEntities.forEach((entity) => {
+          const totalH = calculateSchoolEntityHours(
+            entity,
+            schoolViewScope,
+            visibleSchoolDays,
+            schedules,
+            classSchedules,
+          );
+          const nameFontSize =
+            schoolPaperSize === "a3"
+              ? entity.length > 24
+                ? 6.2
+                : 7.4
+              : entity.length > 24
+                ? 5.2
+                : entity.length > 18
+                  ? 5.7
+                  : 6.2;
+
           const row: any[] = [
             {
-              content: t,
-              styles: { font: "Roboto", fontStyle: "bold", fontSize: teacherFontSize },
+              content: entity,
+              styles: {
+                font: "Roboto",
+                fontStyle: "bold",
+                fontSize: nameFontSize,
+                textColor: [15, 23, 42],
+              },
+            },
+            {
+              content: `${totalH}`,
+              styles: {
+                font: "Roboto",
+                fontStyle: "bold",
+                fontSize: schoolPaperSize === "a3" ? 7 : 5.8,
+                textColor: [51, 65, 85],
+              },
             },
           ];
-          activeDays.forEach((day: any) => {
-            const dIdx = day.id - 1;
-            for (let p = 0; p < day.periods; p++) {
-              const val = schedules[t]?.[dIdx]?.[p];
-              const parsed = parseCellData(val);
-              if (parsed) {
-                const sub = parsed.subject || "";
-                const cls = parsed.classes?.join(",") || "";
-                const { jsPdfSize } = getAdaptiveSchoolTypography(sub, cls);
+
+          visibleSchoolDays.forEach((day) => {
+            const segments = buildSchoolDaySegments(
+              entity,
+              day,
+              schoolViewScope,
+              schedules,
+              classSchedules,
+              parseCellData,
+              schoolMergeBlocks,
+            );
+
+            segments.forEach((seg) => {
+              if (seg.data) {
+                const sub = formatSchoolSubject(
+                  seg.data.subject,
+                  shortNames,
+                  schoolDisplayMode,
+                );
+                const sec = formatSchoolSecondary(
+                  seg.data,
+                  schoolViewScope,
+                  shortNames,
+                  schoolDisplayMode,
+                );
+                const colorTheme = getCellColorTheme(
+                  seg.data.subject,
+                  seg.data.classes,
+                  seg.data.teachers,
+                  seg.data.teacher,
+                  seg.data.isElective,
+                  "school",
+                );
+                const effWidth = periodColWidth * seg.colSpan;
+                const longestLine = Math.max(sub.length, sec.length);
+                let cellSize = baseCellFont;
+                if (seg.colSpan >= 2 && effWidth >= 14) {
+                  cellSize = Math.min(7.8, baseCellFont + 0.8);
+                }
+                // Prevent character-by-character wrapping on tight columns
+                const maxSafePt = (effWidth - 1.4) / (Math.max(4, longestLine) * 0.22);
+                cellSize = Math.max(4.2, Math.min(cellSize, maxSafePt));
+
                 row.push({
-                  content: `${sub}\n(${cls})`,
+                  content: sec ? `${sub}\n${sec}` : sub,
+                  colSpan: seg.colSpan,
                   styles: {
                     font: "Roboto",
+                    fontStyle: "bold",
                     halign: "center",
                     valign: "middle",
-                    fontSize: jsPdfSize,
+                    fontSize: Number(cellSize.toFixed(1)),
+                    fillColor: hexToRgbTuple(colorTheme.hexBg),
+                    textColor: hexToRgbTuple(colorTheme.hexText),
                   },
                 });
               } else {
                 row.push({
-                  content: "-",
+                  content: "·",
+                  colSpan: seg.colSpan,
                   styles: {
                     font: "Roboto",
                     halign: "center",
                     valign: "middle",
                     fontSize: 6,
-                    textColor: [148, 163, 184],
+                    textColor: [203, 213, 225],
                   },
                 });
               }
-            }
+            });
           });
+
           bodyRows.push(row);
         });
 
         autoTable(pdf, {
-          startY: 31,
+          startY: 28,
           head: [headRow1, headRow2],
           body: bodyRows,
           theme: "grid",
+          showHead: "everyPage",
+          rowPageBreak: "avoid",
           styles: {
             font: "Roboto",
-            fontSize: 6.5,
-            cellPadding: 1.0,
+            fontSize: baseCellFont,
+            cellPadding: isCompactSchoolView ? 0.65 : 0.9,
+            minCellHeight: isCompactSchoolView
+              ? schoolPaperSize === "a3"
+                ? 7.0
+                : 6.0
+              : schoolPaperSize === "a3"
+                ? 8.5
+                : 7.2,
             textColor: [15, 23, 42],
             lineColor: [203, 213, 225],
             lineWidth: 0.15,
@@ -1037,11 +1416,24 @@ export function ExportReportingModal({
             lineWidth: 0.2,
           },
           alternateRowStyles: {
-            fillColor: [250, 250, 252],
+            fillColor: [250, 251, 252],
           },
           columnStyles: schoolColStyles,
-          margin: { left: 8, right: 8, top: 31, bottom: 22 },
+          margin: { left: marginX, right: marginX, top: 12, bottom: 16 },
           pageBreak: "auto",
+          didDrawCell: (data: any) => {
+            const cellEndCol = data.column.index + ((data.cell.colSpan || 1) - 1);
+            if (dayEndColIndices.has(cellEndCol)) {
+              pdf.setDrawColor(71, 85, 105);
+              pdf.setLineWidth(0.45);
+              pdf.line(
+                data.cell.x + data.cell.width,
+                data.cell.y,
+                data.cell.x + data.cell.width,
+                data.cell.y + data.cell.height,
+              );
+            }
+          },
         });
       } else {
         const isTeacher = exportType === "teacher";
@@ -1275,18 +1667,19 @@ export function ExportReportingModal({
       }
 
       if (exportType === "school") {
-        // Add Signatures for school page
-        const finalY = (pdf as any).lastAutoTable?.finalY || 160;
-        const signatureY = Math.min(
-          pageHeight - 14,
-          Math.max(finalY + 10, pageHeight - 22),
-        );
+        // Add Signatures cleanly on the final page (new page if not enough bottom room)
+        let finalY = (pdf as any).lastAutoTable?.finalY || 160;
+        if (finalY + 18 > pageHeight - 8) {
+          pdf.addPage();
+          finalY = 18;
+        }
+        const signatureY = Math.min(pageHeight - 13, finalY + 11);
 
         pdf.setFont("Roboto", "bold");
         pdf.setFontSize(9);
         pdf.setTextColor(30, 41, 59);
 
-        const leftSigX = 35;
+        const leftSigX = 42;
         pdf.text("Müdür Yardımcısı", leftSigX, signatureY, { align: "center" });
         pdf.setFont("Roboto", "normal");
         pdf.setFontSize(8);
@@ -1298,7 +1691,7 @@ export function ExportReportingModal({
           { align: "center" },
         );
 
-        const rightSigX = pageWidth - 35;
+        const rightSigX = pageWidth - 42;
         pdf.setFont("Roboto", "bold");
         pdf.setFontSize(9);
         pdf.setTextColor(30, 41, 59);
@@ -1314,12 +1707,24 @@ export function ExportReportingModal({
         );
       }
 
-      const safeEntity = (
-        selectedEntities.length > 1
-          ? "Toplu_Cikti"
-          : selectedEntities[0] || "Okul_Genel"
-      ).replace(/[^a-zA-Z0-9çÇğĞıİöÖşŞüÜ_-]/g, "_");
-      pdf.save(`Program_${exportType}_${safeEntity}.pdf`);
+      if (exportType === "school") {
+        const scopeSlug =
+          schoolViewScope === "teacher" ? "Ogretmen" : "Sinif";
+        const schoolSlug = (schoolInfo.name || "Okul").replace(
+          /[^a-zA-Z0-9çÇğĞıİöÖşŞüÜ_-]/g,
+          "_",
+        );
+        pdf.save(
+          `${schoolSlug}_${scopeSlug}_Carsaf_Liste_${schoolPaperSize.toUpperCase()}.pdf`,
+        );
+      } else {
+        const safeEntity = (
+          selectedEntities.length > 1
+            ? "Toplu_Cikti"
+            : selectedEntities[0] || "Program"
+        ).replace(/[^a-zA-Z0-9çÇğĞıİöÖşŞüÜ_-]/g, "_");
+        pdf.save(`Program_${exportType}_${safeEntity}.pdf`);
+      }
     } catch (error) {
       console.error("PDF generation failed:", error);
     } finally {
@@ -1338,11 +1743,21 @@ export function ExportReportingModal({
       }
 
       const link = document.createElement("a");
-      const safeEntity = (
-        selectedEntities[0] ||
-        (exportType === "school" ? "Okul_Genel" : "Program")
-      ).replace(/[^a-zA-Z0-9çÇğĞıİöÖşŞüÜ_-]/g, "_");
-      link.download = `Program_${exportType}_${safeEntity}.png`;
+      if (exportType === "school") {
+        const scopeSlug =
+          schoolViewScope === "teacher" ? "Ogretmen" : "Sinif";
+        const schoolSlug = (schoolInfo.name || "Okul").replace(
+          /[^a-zA-Z0-9çÇğĞıİöÖşŞüÜ_-]/g,
+          "_",
+        );
+        link.download = `${schoolSlug}_${scopeSlug}_Carsaf_Liste.png`;
+      } else {
+        const safeEntity = (selectedEntities[0] || "Program").replace(
+          /[^a-zA-Z0-9çÇğĞıİöÖşŞüÜ_-]/g,
+          "_",
+        );
+        link.download = `Program_${exportType}_${safeEntity}.png`;
+      }
       link.href = canvas.toDataURL("image/png");
       document.body.appendChild(link);
       link.click();
@@ -1406,26 +1821,53 @@ export function ExportReportingModal({
     };
 
     if (exportType === "school") {
-      const ws = wb.addWorksheet("Okul Çarşaf Liste", {
+      const targetEntities =
+        filteredSchoolEntities.length > 0
+          ? filteredSchoolEntities
+          : schoolAllEntities;
+      const sheetTabTitle =
+        schoolViewScope === "teacher"
+          ? "Öğretmen Çarşaf Liste"
+          : "Sınıf Çarşaf Liste";
+      const ws = wb.addWorksheet(sheetTabTitle, {
         pageSetup: {
           orientation: "landscape",
-          paperSize: 9,
+          paperSize: (schoolPaperSize === "a3" ? 8 : 9) as ExcelJS.PaperSize,
           fitToPage: true,
           fitToWidth: 1,
           fitToHeight: 0,
+          printTitlesRow: "1:5",
         },
+        views: [{ state: "frozen", xSplit: 2, ySplit: 5 }],
       });
 
-      const totalPeriodsCount = activeDays.reduce(
-        (acc: number, d: any) => acc + d.periods,
+      const totalPeriodsCount = visibleSchoolDays.reduce(
+        (acc, d) => acc + d.periods,
         0,
       );
-      const totalCols = 1 + totalPeriodsCount;
+      const totalCols = 2 + totalPeriodsCount;
+
+      const daySeparatorCols = new Set<number>([2]);
+      let sepPtr = 2;
+      visibleSchoolDays.forEach((day, dIdx) => {
+        sepPtr += day.periods;
+        if (dIdx < visibleSchoolDays.length - 1) {
+          daySeparatorCols.add(sepPtr);
+        }
+      });
+
+      const getBorderForCol = (colIndex: number): Partial<ExcelJS.Borders> => ({
+        top: { style: "thin", color: { argb: "FFCBD5E1" } },
+        left: { style: "thin", color: { argb: "FFCBD5E1" } },
+        bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+        right: daySeparatorCols.has(colIndex)
+          ? { style: "medium", color: { argb: "FF475569" } }
+          : { style: "thin", color: { argb: "FFCBD5E1" } },
+      });
 
       // Title Row 1
       const titleRow1 = ws.addRow([
-        (schoolInfo.name || "OKUL ADI").toLocaleUpperCase("tr-TR") +
-          " HAFTALIK DERS PROGRAMI",
+        `${(schoolInfo.name || "OKUL ADI").toLocaleUpperCase("tr-TR")} — ${schoolInfo.year || "2026-2027"} EĞİTİM ÖĞRETİM YILI`,
       ]);
       ws.mergeCells(1, 1, 1, totalCols);
       titleRow1.height = 24;
@@ -1443,18 +1885,17 @@ export function ExportReportingModal({
       };
 
       // Title Row 2
-      const titleRow2 = ws.addRow([
-        `${schoolInfo.year || ""} EĞİTİM ÖĞRETİM YILI OKUL GENEL ÇARŞAF LİSTESİ`.toLocaleUpperCase(
-          "tr-TR",
-        ),
-      ]);
+      const subtitleExcel = schoolDayFilterLabel
+        ? `${schoolScopeHeaderTitle} (${schoolDayFilterLabel.toLocaleUpperCase("tr-TR")})`
+        : schoolScopeHeaderTitle;
+      const titleRow2 = ws.addRow([subtitleExcel]);
       ws.mergeCells(2, 1, 2, totalCols);
-      titleRow2.height = 18;
+      titleRow2.height = 19;
       titleRow2.font = {
         name: "Calibri",
         size: 10.5,
         bold: true,
-        color: { argb: "FF1E293B" },
+        color: { argb: "FF312E81" },
       };
       titleRow2.alignment = { horizontal: "center", vertical: "middle" };
       titleRow2.fill = {
@@ -1463,17 +1904,21 @@ export function ExportReportingModal({
         fgColor: { argb: "FFF1F5F9" },
       };
 
-      // Spacer
+      // Spacer (Row 3)
       const spacer = ws.addRow([]);
       spacer.height = 6;
 
       // Day Header Row (Row 4) & Period Header Row (Row 5)
-      const dayHeaderRow = ws.addRow(["Öğretmen"]);
-      const periodHeaderRow = ws.addRow([""]);
+      const dayHeaderRow = ws.addRow([
+        schoolViewScope === "teacher" ? "ÖĞRETMEN" : "SINIF",
+        "SAAT",
+      ]);
+      const periodHeaderRow = ws.addRow(["", ""]);
       ws.mergeCells(4, 1, 5, 1);
+      ws.mergeCells(4, 2, 5, 2);
 
-      let colPtr = 2;
-      activeDays.forEach((day: any) => {
+      let colPtr = 3;
+      visibleSchoolDays.forEach((day) => {
         const startCol = colPtr;
         const endCol = colPtr + day.periods - 1;
 
@@ -1484,13 +1929,16 @@ export function ExportReportingModal({
         }
 
         for (let p = 0; p < day.periods; p++) {
-          periodHeaderRow.getCell(colPtr).value = `${p + 1}.Ders`;
+          const tStart = schoolSettings?.lessonTimes?.[p]?.start;
+          periodHeaderRow.getCell(colPtr).value = tStart
+            ? `${p + 1}.Ders\n${tStart}`
+            : `${p + 1}.Ders`;
           colPtr++;
         }
       });
 
       dayHeaderRow.height = 20;
-      periodHeaderRow.height = 18;
+      periodHeaderRow.height = 22;
 
       for (let c = 1; c <= totalCols; c++) {
         const c1 = dayHeaderRow.getCell(c);
@@ -1504,72 +1952,187 @@ export function ExportReportingModal({
         c1.fill = {
           type: "pattern",
           pattern: "solid",
-          fgColor: { argb: "FF1E293B" },
+          fgColor: { argb: c <= 2 ? "FF0F172A" : "FF1E293B" },
         };
-        c1.border = thinBorder;
+        c1.border = getBorderForCol(c);
 
         const c2 = periodHeaderRow.getCell(c);
         c2.font = {
+          name: "Calibri",
+          size: 8,
+          bold: true,
+          color: { argb: c <= 2 ? "FFFFFFFF" : "FF334155" },
+        };
+        c2.alignment = {
+          horizontal: "center",
+          vertical: "middle",
+          wrapText: true,
+        };
+        c2.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: c <= 2 ? "FF0F172A" : "FFE2E8F0" },
+        };
+        c2.border = getBorderForCol(c);
+      }
+
+      // Data Rows
+      targetEntities.forEach((entity, eIdx) => {
+        const entityHours = calculateSchoolEntityHours(
+          entity,
+          schoolViewScope,
+          visibleSchoolDays,
+          schedules,
+          classSchedules,
+        );
+        const rowVals: any[] = [entity, entityHours];
+        for (let i = 0; i < totalPeriodsCount; i++) {
+          rowVals.push("·");
+        }
+        const r = ws.addRow(rowVals);
+        r.height = isCompactSchoolView ? 24 : 28;
+        const isEven = eIdx % 2 === 0;
+
+        // Name & Hours cells
+        const nameCell = r.getCell(1);
+        nameCell.font = {
+          name: "Calibri",
+          size: 9,
+          bold: true,
+          color: { argb: "FF0F172A" },
+        };
+        nameCell.alignment = {
+          horizontal: "left",
+          vertical: "middle",
+          wrapText: true,
+        };
+        nameCell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFF8FAFC" },
+        };
+        nameCell.border = getBorderForCol(1);
+
+        const hoursCell = r.getCell(2);
+        hoursCell.font = {
           name: "Calibri",
           size: 8.5,
           bold: true,
           color: { argb: "FF334155" },
         };
-        c2.alignment = { horizontal: "center", vertical: "middle" };
-        c2.fill = {
+        hoursCell.alignment = { horizontal: "center", vertical: "middle" };
+        hoursCell.fill = {
           type: "pattern",
           pattern: "solid",
-          fgColor: { argb: "FFE2E8F0" },
+          fgColor: { argb: "FFF8FAFC" },
         };
-        c2.border = thinBorder;
-      }
+        hoursCell.border = getBorderForCol(2);
 
-      // Teacher Data Rows
-      teachers.forEach((t, tIdx) => {
-        const rowVals: any[] = [t];
-        activeDays.forEach((day: any) => {
-          const dIdx = day.id - 1;
-          for (let p = 0; p < day.periods; p++) {
-            const val = schedules[t]?.[dIdx]?.[p];
-            const parsed = parseCellData(val);
-            rowVals.push(
-              parsed
-                ? `${parsed.subject} (${parsed.classes?.join(",") || ""})`
-                : "-",
-            );
-          }
+        let curCol = 3;
+        visibleSchoolDays.forEach((day) => {
+          const segments = buildSchoolDaySegments(
+            entity,
+            day,
+            schoolViewScope,
+            schedules,
+            classSchedules,
+            parseCellData,
+            schoolMergeBlocks,
+          );
+
+          segments.forEach((seg) => {
+            const startCol = curCol;
+            const endCol = curCol + seg.colSpan - 1;
+            const cell = r.getCell(startCol);
+
+            if (seg.data) {
+              const sub = formatSchoolSubject(
+                seg.data.subject,
+                shortNames,
+                schoolDisplayMode,
+              );
+              const sec = formatSchoolSecondary(
+                seg.data,
+                schoolViewScope,
+                shortNames,
+                schoolDisplayMode,
+              );
+              const colorTheme = getCellColorTheme(
+                seg.data.subject,
+                seg.data.classes,
+                seg.data.teachers,
+                seg.data.teacher,
+                seg.data.isElective,
+                "school",
+              );
+              const bgArgb = `FF${colorTheme.hexBg.replace("#", "").toUpperCase()}`;
+              const textArgb = `FF${colorTheme.hexText.replace("#", "").toUpperCase()}`;
+
+              cell.value = sec ? `${sub}\n${sec}` : sub;
+              if (seg.colSpan > 1) {
+                ws.mergeCells(r.number, startCol, r.number, endCol);
+              }
+              for (let c = startCol; c <= endCol; c++) {
+                const subCell = r.getCell(c);
+                subCell.font = {
+                  name: "Calibri",
+                  size: 8,
+                  bold: true,
+                  color: { argb: textArgb },
+                };
+                subCell.alignment = {
+                  horizontal: "center",
+                  vertical: "middle",
+                  wrapText: true,
+                };
+                subCell.fill = {
+                  type: "pattern",
+                  pattern: "solid",
+                  fgColor: { argb: bgArgb },
+                };
+                subCell.border = getBorderForCol(c);
+              }
+            } else {
+              cell.value = "·";
+              cell.font = {
+                name: "Calibri",
+                size: 8.5,
+                color: { argb: "FFCBD5E1" },
+              };
+              cell.alignment = { horizontal: "center", vertical: "middle" };
+              cell.fill = {
+                type: "pattern",
+                pattern: "solid",
+                fgColor: { argb: isEven ? "FFFFFFFF" : "FFF8FAFC" },
+              };
+              cell.border = getBorderForCol(startCol);
+            }
+
+            curCol += seg.colSpan;
+          });
         });
-
-        const r = ws.addRow(rowVals);
-        r.height = 20;
-        const isEven = tIdx % 2 === 0;
-
-        for (let c = 1; c <= totalCols; c++) {
-          const cell = r.getCell(c);
-          cell.font = {
-            name: "Calibri",
-            size: 8.5,
-            bold: c === 1,
-            color: { argb: c === 1 ? "FF0F172A" : "FF334155" },
-          };
-          cell.alignment = {
-            horizontal: c === 1 ? "left" : "center",
-            vertical: "middle",
-            wrapText: true,
-          };
-          cell.border = thinBorder;
-          cell.fill = {
-            type: "pattern",
-            pattern: "solid",
-            fgColor: { argb: isEven ? "FFFFFFFF" : "FFF8FAFC" },
-          };
-        }
       });
 
-      // Auto Column Widths
-      ws.getColumn(1).width = 24;
-      for (let c = 2; c <= totalCols; c++) {
-        ws.getColumn(c).width = 13;
+      // Signature rows
+      const sigSpacer = ws.addRow([]);
+      sigSpacer.height = 12;
+      const sigRow1 = ws.addRow([]);
+      sigRow1.getCell(2).value = "Müdür Yardımcısı";
+      sigRow1.getCell(Math.max(4, totalCols - 2)).value = "Okul Müdürü";
+      sigRow1.font = { name: "Calibri", size: 9.5, bold: true, color: { argb: "FF1E293B" } };
+      const sigRow2 = ws.addRow([]);
+      sigRow2.getCell(2).value =
+        schoolInfo.vicePrincipal || "...........................";
+      sigRow2.getCell(Math.max(4, totalCols - 2)).value =
+        schoolInfo.principal || "...........................";
+      sigRow2.font = { name: "Calibri", size: 9, color: { argb: "FF64748B" } };
+
+      // Column widths
+      ws.getColumn(1).width = schoolViewScope === "teacher" ? 24 : 14;
+      ws.getColumn(2).width = 6.5;
+      for (let c = 3; c <= totalCols; c++) {
+        ws.getColumn(c).width =
+          schoolDisplayMode === "abbr" ? 10.5 : 14.5;
       }
 
       const buffer = await wb.xlsx.writeBuffer();
@@ -1578,7 +2141,8 @@ export function ExportReportingModal({
       });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = `${(schoolInfo.name || "Okul").replace(/[^a-zA-Z0-9çÇğĞıİöÖşŞüÜ_-]/g, "_")}_Carsaf_Liste.xlsx`;
+      const scopeSlug = schoolViewScope === "teacher" ? "Ogretmen" : "Sinif";
+      link.download = `${(schoolInfo.name || "Okul").replace(/[^a-zA-Z0-9çÇğĞıİöÖşŞüÜ_-]/g, "_")}_${scopeSlug}_Carsaf_Liste.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -1787,9 +2351,83 @@ export function ExportReportingModal({
     }
   };
 
-  // 4. Clean System Printing
+  // 4. Clean Isolated System Printing (Hidden Iframe — Zero Modal Clipping, Exact A3/A4 Layout)
   const handlePrint = () => {
-    window.print();
+    if (exportType === "school") {
+      const targetEntities =
+        filteredSchoolEntities.length > 0
+          ? filteredSchoolEntities
+          : schoolAllEntities;
+      const html = buildMasterSheetPrintHtml({
+        schoolName: schoolInfo?.name || "OKUL ADI",
+        schoolYear: schoolInfo?.year || "2026-2027",
+        principal: schoolInfo?.principal || "",
+        vicePrincipal: schoolInfo?.vicePrincipal || "",
+        logoUrl: schoolLogoUrl,
+        scope: schoolViewScope,
+        paperSize: schoolPaperSize,
+        displayMode: schoolDisplayMode,
+        mergeBlocks: schoolMergeBlocks,
+        isCompact: isCompactSchoolView,
+        days: visibleSchoolDays,
+        entities: targetEntities,
+        schedules,
+        classSchedules,
+        shortNames,
+        lessonTimes: schoolSettings?.lessonTimes,
+        parseCellData,
+        getCellColors: (cell) => {
+          const theme = getCellColorTheme(
+            cell.subject,
+            cell.classes,
+            cell.teachers,
+            cell.teacher,
+            cell.isElective,
+            "school",
+          );
+          return {
+            hexBg: theme.hexBg,
+            hexText: theme.hexText,
+            hexBorder: theme.hexBorder,
+          };
+        },
+        dayFilterLabel: schoolDayFilterLabel,
+      });
+      printHtmlViaHiddenIframe(html);
+      return;
+    }
+
+    const html = buildSingleSchedulesPrintHtml({
+      schoolName: schoolInfo?.name || "OKUL ADI",
+      schoolYear: schoolInfo?.year || "2026-2027",
+      principal: schoolInfo?.principal || "",
+      vicePrincipal: schoolInfo?.vicePrincipal || "",
+      logoUrl: schoolLogoUrl,
+      exportType: exportType === "class" ? "class" : "teacher",
+      entities: selectedEntities,
+      days: activeDays,
+      maxPeriods,
+      schedules,
+      classSchedules,
+      lessonTimes: schoolSettings?.lessonTimes,
+      parseCellData,
+      getCellColors: (cell) => {
+        const theme = getCellColorTheme(
+          cell.subject,
+          cell.classes,
+          cell.teachers,
+          cell.teacher,
+          cell.isElective,
+          exportType,
+        );
+        return {
+          hexBg: theme.hexBg,
+          hexText: theme.hexText,
+          hexBorder: theme.hexBorder,
+        };
+      },
+    });
+    printHtmlViaHiddenIframe(html);
   };
 
   const getWhatsAppShareText = (
@@ -1963,11 +2601,6 @@ export function ExportReportingModal({
 
   const currentList = exportType === "teacher" ? teachers : classes;
 
-  // Filter teachers in school view
-  const filteredTeachersForSchool = teachers.filter((t) =>
-    t.toLowerCase().includes(schoolSearchQuery.toLowerCase()),
-  );
-
   const innerContent = (
     <div
       className={
@@ -1997,10 +2630,12 @@ export function ExportReportingModal({
                     ? "Öğretmen Programı Önizleme"
                     : exportType === "class"
                       ? "Sınıf Programı Önizleme"
-                      : "Okul Genel Çarşaf Listesi"}
+                      : schoolViewScope === "teacher"
+                        ? "Okul Geneli Öğretmen Çarşaf Listesi"
+                        : "Okul Geneli Sınıf Çarşaf Listesi"}
               </h2>
               <p className="text-[10px] md:text-xs text-slate-500 font-medium leading-tight mt-0.5">
-                {schoolInfo.name || "Okul"} • {activeTab === "qr" ? "Mobil Erişim & Paylaşım" : (schoolInfo.year || "2026-2027")}
+                {schoolInfo.name || "Okul"} · {activeTab === "qr" ? "Mobil Erişim & Paylaşım" : (schoolInfo.year || "2026-2027")}
               </p>
             </div>
           </div>
@@ -2017,23 +2652,23 @@ export function ExportReportingModal({
         </div>
 
         {/* Primary Type Switcher Bar */}
-        <div className="px-2.5 py-1 md:px-6 md:py-2.5 bg-white border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between">
+        <div className="px-2.5 py-2 md:px-5 md:py-2.5 bg-white border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between">
           {/* Segmented Type Controls */}
-          <div className="w-full sm:w-auto grid grid-cols-3 sm:flex sm:flex-nowrap bg-slate-100 p-1 sm:p-0.5 rounded-xl gap-1 sm:gap-0 shrink-0 shadow-2xs">
+          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-nowrap bg-slate-100 p-1 rounded-xl gap-1 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setExportType("teacher");
                 setActiveTab("print");
               }}
-              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-2 sm:px-4 rounded-lg font-bold text-xs transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 exportType === "teacher" && activeTab === "print"
                   ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 active:bg-slate-200"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
               }`}
             >
               <Users className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Öğretmenler</span>
+              <span>Öğretmenler</span>
             </button>
             <button
               type="button"
@@ -2041,14 +2676,14 @@ export function ExportReportingModal({
                 setExportType("class");
                 setActiveTab("print");
               }}
-              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-2 sm:px-4 rounded-lg font-bold text-xs transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 exportType === "class" && activeTab === "print"
                   ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 active:bg-slate-200"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
               }`}
             >
               <Book className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Sınıflar</span>
+              <span>Sınıflar</span>
             </button>
             <button
               type="button"
@@ -2056,10 +2691,10 @@ export function ExportReportingModal({
                 setExportType("school");
                 setActiveTab("print");
               }}
-              className={`hidden sm:flex flex-none items-center justify-center gap-1.5 py-1.5 px-3 md:px-4 rounded-lg font-bold text-xs transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 exportType === "school" && activeTab === "print"
                   ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 active:bg-slate-200"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
               }`}
             >
               <Building2 className="w-3.5 h-3.5 shrink-0" />
@@ -2068,62 +2703,74 @@ export function ExportReportingModal({
             <button
               type="button"
               onClick={() => setActiveTab("qr")}
-              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-2 sm:px-4 rounded-lg font-bold text-xs transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 activeTab === "qr"
                   ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 active:bg-slate-200"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
               }`}
             >
               <QrCode className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Mobil QR & WhatsApp</span>
-              <span className="sm:hidden truncate">Paylaşım</span>
+              <span className="hidden lg:inline">Mobil QR & WhatsApp</span>
+              <span className="lg:hidden">QR & Paylaşım</span>
             </button>
           </div>
 
           {/* Quick Action Export Buttons */}
-          <div className="hidden sm:flex flex-wrap items-center gap-2 w-full sm:w-auto pt-1 sm:pt-0 pb-1 sm:pb-0">
-            <button
-              type="button"
-              onClick={generatePDF}
-              disabled={isExportingPDF}
-              className="shrink-0 flex items-center gap-1 bg-indigo-600   text-white px-2.5 py-1.5 rounded-lg text-xs font-bold  -xs disabled:opacity-60 cursor-pointer -md hover:-lg focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md hover:shadow-lg focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all active:scale-95"
-              title="Vektörel PDF Olarak İndir"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>{isExportingPDF ? "Hazırlanıyor..." : "PDF İndir"}</span>
-            </button>
+          {activeTab === "print" && (
+            <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-end">
+              <button
+                type="button"
+                onClick={generatePDF}
+                disabled={isExportingPDF}
+                className="shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-xs disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors"
+                title={
+                  exportType === "school"
+                    ? `${schoolPaperSize.toUpperCase()} Yatay Vektörel PDF İndir`
+                    : "Vektörel PDF Olarak İndir"
+                }
+              >
+                <FileText className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {isExportingPDF
+                    ? "Hazırlanıyor..."
+                    : exportType === "school"
+                      ? `PDF (${schoolPaperSize.toUpperCase()})`
+                      : "PDF İndir"}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="shrink-0 flex items-center gap-1 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
-              title="Doğrudan Yazıcıya Gönder"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Yazdır</span>
-            </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+                title="Doğrudan Yazıcıya Gönder"
+              >
+                <Printer className="w-3.5 h-3.5 shrink-0" />
+                <span>Yazdır</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={generateExcel}
-              className="shrink-0 flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
-              title="Excel (XLSX) Formatında İndir"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Excel</span>
-            </button>
+              <button
+                type="button"
+                onClick={generateExcel}
+                className="shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                title="Excel (XLSX) Formatında İndir"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                <span>Excel</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={downloadImage}
-              disabled={isExportingImage}
-              className="shrink-0 flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-2xs disabled:opacity-60 cursor-pointer"
-              title="Resim (PNG) Olarak Kaydet"
-            >
-              <ImageIcon className="w-3.5 h-3.5 text-slate-500" />
-              <span>Resim (PNG)</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={downloadImage}
+                disabled={isExportingImage}
+                className="shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                title="Yüksek Çözünürlüklü PNG İndir"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <span>{isExportingImage ? "Hazırlanıyor..." : "PNG"}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Secondary Sub-Controls Bar (Entity Selectors / Stepper / Search / View Modes) */}
@@ -2310,6 +2957,240 @@ export function ExportReportingModal({
                 </div>
               </>
             )}
+
+            {/* When viewing School Master Sheet: Scope, Filter, Display & Print Settings */}
+            {exportType === "school" && (
+              <div className="w-full flex flex-col gap-2.5">
+                {/* Row 1: Scope Switcher + Search + Day Filter */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Öğretmen / Sınıf Çarşafı Segmented Control */}
+                    <div className="inline-flex items-center bg-slate-200/80 p-0.5 rounded-lg shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSchoolViewScope("teacher");
+                          setSchoolSearchQuery("");
+                        }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          schoolViewScope === "teacher"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <Users className="w-3.5 h-3.5 shrink-0" />
+                        <span>Öğretmen Çarşafı</span>
+                        <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+                          ({teachers.length})
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSchoolViewScope("class");
+                          setSchoolSearchQuery("");
+                        }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          schoolViewScope === "class"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <Book className="w-3.5 h-3.5 shrink-0" />
+                        <span>Sınıf Çarşafı</span>
+                        <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+                          ({classes.length})
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Live Search Input */}
+                    <div className="relative min-w-[180px] sm:min-w-[220px]">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={schoolSearchQuery}
+                        onChange={(e) => setSchoolSearchQuery(e.target.value)}
+                        placeholder={
+                          schoolViewScope === "teacher"
+                            ? "Öğretmen ara..."
+                            : "Sınıf ara (örn. 7C)..."
+                        }
+                        className="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500"
+                      />
+                      {schoolSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSchoolSearchQuery("")}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          title="Aramayı temizle"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Day Filter */}
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      <select
+                        value={schoolDayFilter === "all" ? "all" : String(schoolDayFilter)}
+                        onChange={(e) =>
+                          setSchoolDayFilter(
+                            e.target.value === "all" ? "all" : Number(e.target.value),
+                          )
+                        }
+                        className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 cursor-pointer"
+                        title="Önizleme ve çıktı için gün filtresi"
+                      >
+                        <option value="all">
+                          Tüm Hafta ({schoolActiveDays.length} Gün)
+                        </option>
+                        {schoolActiveDays.map((d) => (
+                          <option key={d.id} value={String(d.id)}>
+                            Sadece {d.name} ({d.periods} Ders)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Quiet Unboxed Summary Metadata */}
+                  <div className="text-xs text-slate-500 font-medium tabular-nums flex items-center gap-1.5">
+                    <span>
+                      {filteredSchoolEntities.length}{" "}
+                      {schoolViewScope === "teacher" ? "öğretmen" : "sınıf"}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{visibleSchoolDays.length} gün</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{schoolTotalVisiblePeriods} sütun</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-slate-700 font-semibold">
+                      {schoolPaperSize.toUpperCase()} Yatay
+                    </span>
+                  </div>
+                </div>
+
+                {/* Row 2: Display & Print Format Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Subject Display Mode */}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Ders Adı:
+                      </span>
+                      <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() => setSchoolDisplayMode("abbr")}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                            schoolDisplayMode === "abbr"
+                              ? "bg-white text-slate-900 shadow-xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          Kısaltmalı
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSchoolDisplayMode("full")}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                            schoolDisplayMode === "full"
+                              ? "bg-white text-slate-900 shadow-xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          Tam Ad
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Consecutive Block Merge Toggle */}
+                    <button
+                      type="button"
+                      onClick={() => setSchoolMergeBlocks((prev) => !prev)}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        schoolMergeBlocks
+                          ? "bg-indigo-50 border-indigo-300 text-indigo-800"
+                          : "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
+                      }`}
+                      title="Aynı gün ardışık aynı ders saatlerini tek blok hücrede birleştirir"
+                    >
+                      <Layers className="w-3.5 h-3.5 shrink-0" />
+                      <span>Blok Birleştir</span>
+                    </button>
+
+                    {/* Compact vs Standard Density */}
+                    <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg">
+                      <button
+                        type="button"
+                        onClick={() => setIsCompactSchoolView(false)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          !isCompactSchoolView
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Normal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsCompactSchoolView(true)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          isCompactSchoolView
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Kompakt
+                      </button>
+                    </div>
+
+                    {/* Paper Size for Print & PDF */}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Kağıt:
+                      </span>
+                      <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() => setSchoolPaperSize("a3")}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                            schoolPaperSize === "a3"
+                              ? "bg-white text-slate-900 shadow-xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                          title="Tüm haftalık çarşaf liste için en okunaklı boyut"
+                        >
+                          A3 Yatay
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSchoolPaperSize("a4")}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                            schoolPaperSize === "a4"
+                              ? "bg-white text-slate-900 shadow-xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          A4 Yatay
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {schoolPaperSize === "a4" && schoolTotalVisiblePeriods > 30 && (
+                    <div className="text-[11px] text-amber-700 font-medium flex items-center gap-1">
+                      <Info className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Tüm hafta baskısında A3 Yatay veya gün filtresi daha net okunur.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -2328,7 +3209,9 @@ export function ExportReportingModal({
             <div
               ref={printRef}
               id="printable-schedule-area"
-              className="bg-white p-0 sm:p-6 md:p-8 shadow-none sm:shadow-md md:shadow-lg rounded-none sm:rounded-xl md:rounded-2xl print:shadow-none print:p-0 print:m-0 w-full max-w-7xl mx-auto min-h-0"
+              className={`bg-white p-2 sm:p-5 md:p-6 shadow-none sm:shadow-sm rounded-none sm:rounded-xl border border-slate-200/80 print:shadow-none print:border-none print:p-0 print:m-0 w-full mx-auto min-h-0 ${
+                exportType === "school" ? "max-w-[1680px]" : "max-w-7xl"
+              }`}
             >
               {/* Embedded Print CSS */}
                 <style>{`
@@ -2409,16 +3292,21 @@ export function ExportReportingModal({
                   <h2 className="text-[10px] sm:text-xs font-bold text-slate-600 mt-0.5">
                     {schoolInfo.year || "2026-2027"} EĞİTİM ÖĞRETİM YILI
                   </h2>
-                  <div className="mt-1.5 sm:mt-2 text-xs sm:text-sm font-extrabold text-indigo-900 border border-indigo-200 bg-indigo-50 px-2.5 sm:px-4 py-0.5 sm:py-1 rounded-full inline-flex items-center gap-1.5 sm:gap-2 text-center max-w-full">
-                    <span className="truncate max-w-[210px] sm:max-w-none print:whitespace-normal print:overflow-visible print:text-clip print:max-w-none">
+                  <div className="mt-1.5 text-xs sm:text-sm font-extrabold text-indigo-900 inline-flex items-center gap-2 text-center max-w-full">
+                    <span className="truncate max-w-[260px] sm:max-w-none print:whitespace-normal print:overflow-visible print:text-clip print:max-w-none">
                       {exportType === "teacher"
                         ? `${(selectedEntities[0] || "ÖĞRETMEN").toLocaleUpperCase("tr-TR")} HAFTALIK DERS PROGRAMI`
                         : exportType === "class"
                           ? `${(selectedEntities[0] || "SINIF").toLocaleUpperCase("tr-TR")} SINIFI HAFTALIK DERS PROGRAMI`
-                          : "OKUL GENEL ÇARŞAF LİSTESİ"}
+                          : `${schoolScopeHeaderTitle}${
+                              schoolDayFilterLabel
+                                ? ` — ${schoolDayFilterLabel.toLocaleUpperCase("tr-TR")}`
+                                : ""
+                            }`}
                     </span>
                     {(exportType === "teacher" || exportType === "class") && (
-                      <span className="bg-indigo-600 text-white text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-bold shadow-xs shrink-0">
+                      <span className="text-xs font-bold text-slate-500 tabular-nums shrink-0">
+                        ·{" "}
                         {selectedEntities[0]
                           ? calculateEntityTotalHours(selectedEntities[0])
                           : 0}{" "}
@@ -2430,306 +3318,297 @@ export function ExportReportingModal({
                 <div className="w-[44px] sm:w-[64px]" aria-hidden="true" />
               </div>
 
-              {/* VIEW A: OKUL GENEL ÇARŞAF LİSTESİ */}
-              {exportType === "school" && (
-                <>
-                  {/* 1. MOBILE CARD VIEW FOR ÇARŞAF LİSTE */}
-                  <div className={mobileScheduleViewMode === "cards" ? "space-y-4 block lg:hidden print:hidden" : "hidden"}>
-                      {/* All Days Vertical List */}
-                      <div className="space-y-6">
-                        {activeDays.map((currentDay: any) => {
-                          const dIdx = currentDay.id - 1;
-                          const daySlots: any[] = [];
-                          let activeCount = 0;
-                          for (let p = 0; p < currentDay.periods; p++) {
-                            const val =
-                              exportType === "teacher"
-                                ? schedules[selectedEntities[0]]?.[dIdx]?.[p]
-                                : classSchedules[selectedEntities[0]]?.[dIdx]?.[p];
-                            const parsed = val ? parseCellData(val) : null;
-                            if (parsed) activeCount++;
-                            daySlots.push({
-                              period: p,
-                              time: schoolSettings?.lessonTimes?.[p],
-                              data: parsed,
-                            });
-                          }
-                          return (
-                            <div key={currentDay.id} className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-                              {/* Table Header Banner */}
-                              <div className="bg-slate-900 text-white px-2 py-1.5 sm:px-3.5 sm:py-2.5 flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  <Calendar className="w-4 h-4 text-indigo-400" />
-                                  <span className="font-black text-xs sm:text-sm tracking-wide">
-                                    {selectedEntities[0]} — {currentDay.name.toUpperCase()}
-                                  </span>
-                                </div>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
-                                  {activeCount} Ders
-                                </span>
-                              </div>
-                              {/* Detailed Day Schedule Table */}
-                              <div className="overflow-x-auto">
-                                <table className="w-full min-w-max text-left text-xs border-collapse">
-                                  <thead>
-                                    <tr className="bg-slate-100 border-b border-slate-200 text-slate-600 font-extrabold text-[9px] sm:text-[11px]">
-                                      <th className="p-1 sm:p-2.5 text-center w-12 sm:w-24 leading-tight">
-                                        Saat / Ders
-                                      </th>
-                                      <th className="p-1 sm:p-2.5 leading-tight">Ders Adı</th>
-                                      <th className="p-1 sm:p-2.5 leading-tight">
-                                        {exportType === "teacher"
-                                          ? "Sınıf(lar)"
-                                          : "Öğretmen(ler)"}
-                                      </th>
-                                      <th className="p-1 sm:p-2.5 text-center leading-tight">
-                                        Derslik
-                                      </th>
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-slate-100">
-                                    {daySlots.map(({ period, time, data }) => (
-                                      <tr
-                                        key={period}
-                                        className={
-                                          data
-                                            ? "bg-indigo-50/25 hover:bg-indigo-50/40"
-                                            : "bg-slate-50/20"
-                                        }
-                                      >
-                                        {/* Period Number & Time */}
-                                        <td className="p-1 sm:p-2 text-center align-middle font-bold">
-                                          <div className="flex flex-col items-center">
-                                            <span className="text-indigo-700 font-black text-[10px] sm:text-xs">
-                                              {period + 1}. Ders
+              {/* VIEW A: OKUL GENELİ ÖĞRETMEN & SINIF ÇARŞAF LİSTESİ */}
+              {exportType === "school" && (() => {
+                const nameColPx =
+                  schoolViewScope === "class"
+                    ? isCompactSchoolView
+                      ? 84
+                      : 96
+                    : isCompactSchoolView
+                      ? 148
+                      : 176;
+                const hoursColPx = 44;
+                const periodColPx =
+                  visibleSchoolDays.length === 1
+                    ? isCompactSchoolView
+                      ? 96
+                      : 118
+                    : schoolDisplayMode === "abbr"
+                      ? isCompactSchoolView
+                        ? 54
+                        : 68
+                      : isCompactSchoolView
+                        ? 74
+                        : 92;
+                const totalTableWidthPx =
+                  nameColPx + hoursColPx + schoolTotalVisiblePeriods * periodColPx;
+
+                return (
+                  <div className="flex flex-col gap-2">
+                    <div
+                      className="overflow-auto max-h-[66vh] custom-scrollbar border border-slate-300 rounded-xl bg-white"
+                      style={{ WebkitOverflowScrolling: "touch" }}
+                    >
+                      <table
+                        className="border-collapse table-fixed"
+                        style={{ width: `${totalTableWidthPx}px`, minWidth: "100%" }}
+                      >
+                        <colgroup>
+                          <col style={{ width: `${nameColPx}px` }} />
+                          <col style={{ width: `${hoursColPx}px` }} />
+                          {visibleSchoolDays.flatMap((day) =>
+                            Array.from({ length: day.periods }).map((_, p) => (
+                              <col
+                                key={`col-${day.id}-${p}`}
+                                style={{ width: `${periodColPx}px` }}
+                              />
+                            )),
+                          )}
+                        </colgroup>
+                        <thead className="sticky top-0 z-30">
+                          {/* Row 1: Entity Header + Hours + Day Groupings */}
+                          <tr>
+                            <th
+                              rowSpan={2}
+                              className="sticky left-0 z-40 bg-slate-900 text-white border-r border-b-2 border-slate-700 px-3 py-2 font-extrabold text-xs text-left tracking-wide"
+                            >
+                              {schoolViewScope === "teacher" ? "ÖĞRETMEN" : "SINIF"}
+                            </th>
+                            <th
+                              rowSpan={2}
+                              style={{ left: `${nameColPx}px` }}
+                              className="sticky z-40 bg-slate-900 text-slate-200 border-r-2 border-b-2 border-slate-600 px-1 py-2 font-bold text-[10px] text-center tracking-wide shadow-[2px_0_4px_-1px_rgba(15,23,42,0.18)]"
+                            >
+                              SAAT
+                            </th>
+                            {visibleSchoolDays.map((day, dIdx) => (
+                              <th
+                                key={day.id}
+                                colSpan={day.periods}
+                                className={`bg-slate-800 text-white border-b border-slate-700 py-1.5 px-2 font-extrabold text-[11px] text-center tracking-wider uppercase ${
+                                  dIdx < visibleSchoolDays.length - 1
+                                    ? "border-r-2 border-r-slate-500"
+                                    : "border-r border-r-slate-700"
+                                }`}
+                              >
+                                {day.name}
+                              </th>
+                            ))}
+                          </tr>
+                          {/* Row 2: Period Numbers & Times */}
+                          <tr>
+                            {visibleSchoolDays.map((day, dIdx) =>
+                              Array.from({ length: day.periods }).map((_, p) => {
+                                const isDayEnd =
+                                  p === day.periods - 1 &&
+                                  dIdx < visibleSchoolDays.length - 1;
+                                const startTime =
+                                  schoolSettings?.lessonTimes?.[p]?.start;
+                                return (
+                                  <th
+                                    key={`${day.id}-${p}`}
+                                    className={`bg-slate-100 border-b-2 border-b-slate-400 border-r text-center py-1 px-0.5 ${
+                                      isDayEnd
+                                        ? "border-r-2 border-r-slate-400"
+                                        : "border-r-slate-200"
+                                    }`}
+                                  >
+                                    <div className="text-[11px] font-black text-slate-800 tabular-nums leading-none">
+                                      {p + 1}
+                                    </div>
+                                    {startTime && (
+                                      <div className="text-[9px] font-medium text-slate-500 tabular-nums leading-none mt-0.5 whitespace-nowrap">
+                                        {startTime}
+                                      </div>
+                                    )}
+                                  </th>
+                                );
+                              }),
+                            )}
+                          </tr>
+                        </thead>
+
+                        <tbody className="divide-y divide-slate-200">
+                          {filteredSchoolEntities.length === 0 ? (
+                            <tr>
+                              <td
+                                colSpan={2 + schoolTotalVisiblePeriods}
+                                className="p-10 text-center text-slate-500 text-sm font-medium"
+                              >
+                                Arama kriterine uyan{" "}
+                                {schoolViewScope === "teacher" ? "öğretmen" : "sınıf"}{" "}
+                                bulunamadı.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredSchoolEntities.map((entity, eIdx) => {
+                              const entityHours = calculateSchoolEntityHours(
+                                entity,
+                                schoolViewScope,
+                                visibleSchoolDays,
+                                schedules,
+                                classSchedules,
+                              );
+                              const rowStripe =
+                                eIdx % 2 === 0 ? "bg-white" : "bg-slate-50/60";
+                              const stickyBg =
+                                eIdx % 2 === 0 ? "bg-slate-50" : "bg-slate-100/90";
+
+                              return (
+                                <tr
+                                  key={entity}
+                                  className={`${rowStripe} hover:bg-indigo-50/30 transition-colors`}
+                                >
+                                  {/* Sticky Left Column: Teacher or Class Name */}
+                                  <td
+                                    className={`sticky left-0 z-20 ${stickyBg} border-r border-slate-300 px-2.5 py-1.5 font-extrabold text-slate-900 text-left align-middle`}
+                                    title={entity}
+                                  >
+                                    <div
+                                      className={`truncate ${
+                                        isCompactSchoolView
+                                          ? "text-[11px]"
+                                          : "text-xs"
+                                      }`}
+                                    >
+                                      {entity}
+                                    </div>
+                                  </td>
+
+                                  {/* Sticky Total Hours Column */}
+                                  <td
+                                    style={{ left: `${nameColPx}px` }}
+                                    className={`sticky z-20 ${stickyBg} border-r-2 border-slate-400 px-1 py-1.5 text-center align-middle font-bold text-slate-700 tabular-nums shadow-[2px_0_4px_-1px_rgba(15,23,42,0.06)] ${
+                                      isCompactSchoolView
+                                        ? "text-[10.5px]"
+                                        : "text-[11px]"
+                                    }`}
+                                  >
+                                    {entityHours}
+                                  </td>
+
+                                  {/* Schedule Cells (Merged Blocks per Day) */}
+                                  {visibleSchoolDays.map((day, dIdx) => {
+                                    const segments = buildSchoolDaySegments(
+                                      entity,
+                                      day,
+                                      schoolViewScope,
+                                      schedules,
+                                      classSchedules,
+                                      parseCellData,
+                                      schoolMergeBlocks,
+                                    );
+
+                                    return segments.map((seg) => {
+                                      const sepBorder =
+                                        seg.isDayEnd &&
+                                        dIdx < visibleSchoolDays.length - 1
+                                          ? "border-r-2 border-r-slate-400"
+                                          : "border-r border-r-slate-200";
+
+                                      if (!seg.data) {
+                                        return (
+                                          <td
+                                            key={`${day.id}-${seg.startPeriod}`}
+                                            colSpan={seg.colSpan}
+                                            className={`${sepBorder} text-center align-middle ${
+                                              isCompactSchoolView ? "h-9" : "h-11"
+                                            }`}
+                                          >
+                                            <span className="text-slate-300 text-xs select-none">
+                                              ·
                                             </span>
-                                            {time && (
-                                              <span className="text-[8px] sm:text-[9.5px] text-slate-500 font-medium tracking-tighter">
-                                                {time.start} - {time.end}
+                                          </td>
+                                        );
+                                      }
+
+                                      const colorTheme = getCellColorTheme(
+                                        seg.data.subject,
+                                        seg.data.classes,
+                                        seg.data.teachers,
+                                        seg.data.teacher,
+                                        seg.data.isElective,
+                                        "school",
+                                      );
+                                      const subDisplay = formatSchoolSubject(
+                                        seg.data.subject,
+                                        shortNames,
+                                        schoolDisplayMode,
+                                      );
+                                      const secDisplay = formatSchoolSecondary(
+                                        seg.data,
+                                        schoolViewScope,
+                                        shortNames,
+                                        schoolDisplayMode,
+                                      );
+                                      const fullSecondary =
+                                        schoolViewScope === "teacher"
+                                          ? seg.data.classes?.join(", ") ||
+                                            seg.data.className ||
+                                            ""
+                                          : seg.data.teachers?.join(", ") ||
+                                            seg.data.teacher ||
+                                            "";
+                                      const roomInfo =
+                                        seg.data.rooms && seg.data.rooms.length > 0
+                                          ? ` • Derslik: ${seg.data.rooms.join(", ")}`
+                                          : "";
+                                      const periodRange =
+                                        seg.colSpan > 1
+                                          ? `${seg.startPeriod + 1}-${seg.startPeriod + seg.colSpan}. Ders`
+                                          : `${seg.startPeriod + 1}. Ders`;
+                                      const tooltipText = `${day.name} ${periodRange}\n${seg.data.subject}${
+                                        fullSecondary ? ` — ${fullSecondary}` : ""
+                                      }${roomInfo}`;
+
+                                      return (
+                                        <td
+                                          key={`${day.id}-${seg.startPeriod}`}
+                                          colSpan={seg.colSpan}
+                                          title={tooltipText}
+                                          className={`${sepBorder} ${colorTheme.bg} ${colorTheme.hoverBg} ${colorTheme.accentBorder} text-center align-middle px-1 py-0.5 transition-colors ${
+                                            isCompactSchoolView ? "h-9" : "h-11"
+                                          }`}
+                                        >
+                                          <div className="flex flex-col items-center justify-center min-w-0 leading-tight">
+                                            <span
+                                              className={`max-w-full truncate font-extrabold ${colorTheme.text} ${
+                                                isCompactSchoolView
+                                                  ? "text-[10px]"
+                                                  : seg.colSpan >= 2
+                                                    ? "text-[11px]"
+                                                    : "text-[10.5px]"
+                                              }`}
+                                            >
+                                              {subDisplay}
+                                            </span>
+                                            {secDisplay && (
+                                              <span
+                                                className={`max-w-full truncate font-semibold text-slate-700 mt-0.5 ${
+                                                  isCompactSchoolView
+                                                    ? "text-[9px]"
+                                                    : "text-[10px]"
+                                                }`}
+                                              >
+                                                {secDisplay}
                                               </span>
                                             )}
                                           </div>
                                         </td>
-                                        {/* Subject Name */}
-                                        <td className="p-1 sm:p-2 align-middle font-bold text-slate-900">
-                                          {data ? (
-                                            <span className="text-[10px] sm:text-xs font-black text-indigo-950 leading-tight">
-                                              {data.subject}
-                                            </span>
-                                          ) : (
-                                            <span className="text-slate-400 font-normal italic text-[10px] sm:text-[11px]">
-                                              Boş
-                                            </span>
-                                          )}
-                                        </td>
-                                        {/* Target Classes or Teachers */}
-                                        <td className="p-1 sm:p-2 align-middle text-slate-800 font-bold text-[10px] sm:text-xs leading-tight">
-                                          {data ? (
-                                            <span>
-                                              {exportType === "teacher"
-                                                ? data.classes?.join(", ")
-                                                : data.teachers?.join(", ")}
-                                            </span>
-                                          ) : (
-                                            <span className="text-slate-300">
-                                              -
-                                            </span>
-                                          )}
-                                        </td>
-                                        {/* Room */}
-                                        <td className="p-1 sm:p-2 text-center align-middle">
-                                          {data?.rooms &&
-                                          data.rooms.length > 0 ? (
-                                            <span className="inline-flex items-center gap-0.5 sm:gap-1 bg-amber-50 text-amber-800 border border-amber-200 px-1 sm:px-2 py-0.5 rounded font-bold text-[8px] sm:text-[10px] leading-tight">
-                                              <MapPin className="w-2.5 h-2.5" />
-                                              {data.rooms.join(", ")}
-                                            </span>
-                                          ) : (
-                                            <span className="text-slate-300 text-xs">
-                                              -
-                                            </span>
-                                          )}
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  {/* 2. FULL MATRIX TABLE VIEW FOR ÇARŞAF LİSTE */}
-                  <div
-                    className={`overflow-x-auto custom-scrollbar border border-slate-300 rounded-xl shadow-xs print:border-none print:shadow-none ${mobileScheduleViewMode === "table" ? "block" : "hidden lg:block"} print:block`}
-                    style={{ WebkitOverflowScrolling: "touch" }}
-                  >
-                    <table
-                      className={`w-full min-w-[900px] lg:min-w-full print:min-w-0 border-collapse table-fixed ${isCompactSchoolView ? "text-[9px]" : "text-xs"} print:text-[8px]`}
-                    >
-                      <thead>
-                        {/* Row 1: Teacher Header + Day Groupings */}
-                        <tr className="transition-colors hover:bg-slate-50/80">
-                          <th
-                            rowSpan={2}
-                            style={{ width: "130px" }}
-                            className="sticky left-0 bg-slate-100 z-30 border-r-2 border-b-2 border-slate-400 p-2 font-black text-slate-900 text-left shadow-[2px_0_4px_-1px_rgba(0,0,0,0.08)] print:static"
-                          >
-                            Öğretmen
-                          </th>
-                          {activeDays.map((day: any) => (
-                            <th
-                              key={day.id}
-                              colSpan={day.periods}
-                              className="border border-slate-300 bg-indigo-50/90 p-1.5 font-black text-indigo-950 text-center tracking-wide uppercase border-b-2"
-                            >
-                              {typeof window !== "undefined" && window.innerWidth < 640 ? day.name.substring(0, 3) : day.name}
-                            </th>
-                          ))}
-                        </tr>
-                        {/* Row 2: Period Numbers and Times */}
-                        <tr className="transition-colors hover:bg-slate-50/80">
-                          {activeDays.map((day: any) =>
-                            Array.from({ length: day.periods }).map((_, p) => (
-                              <th
-                                key={`${day.id}-${p}`}
-                                className={`border border-slate-300 bg-slate-100/90 font-bold text-slate-700 text-center ${
-                                  isCompactSchoolView
-                                    ? "p-0.5 min-w-[48px]"
-                                    : "p-1 min-w-[58px]"
-                                }`}
-                              >
-                                <span className="font-black text-slate-800">{p + 1}</span>
-                                <div className="text-[7.5px] font-medium text-slate-500 whitespace-nowrap leading-none mt-0.5">
-                                  {schoolSettings?.lessonTimes?.[p]?.start}
-                                </div>
-                              </th>
-                            )),
+                                      );
+                                    });
+                                  })}
+                                </tr>
+                              );
+                            })
                           )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {filteredTeachersForSchool.length === 0 ? (
-                          <tr className="transition-colors hover:bg-slate-50/80">
-                            <td
-                              colSpan={100}
-                              className="p-8 text-center text-slate-400 text-sm font-semibold"
-                            >
-                              Eşleşen öğretmen bulunamadı.
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredTeachersForSchool.map((t, tIdx) => {
-                            // Calculate total hours for this teacher
-                            let tHours = 0;
-                            activeDays.forEach((d: any) => {
-                              const dIdx = d.id - 1;
-                              for (let p = 0; p < d.periods; p++) {
-                                if (schedules[t]?.[dIdx]?.[p]) tHours++;
-                              }
-                            });
-
-                            return (
-                              <tr
-                                key={t}
-                                className={
-                                  tIdx % 2 === 0
-                                    ? "bg-white hover:bg-slate-50"
-                                    : "bg-slate-50/50 hover:bg-slate-100/70"
-                                }
-                              >
-                                {/* Sticky Left Column: Teacher Name */}
-                                <td className="sticky left-0 bg-slate-100 z-20 border-r-2 border-slate-400 p-1.5 sm:p-2 font-black text-slate-900 max-w-[140px] shadow-[2px_0_4px_-1px_rgba(0,0,0,0.08)] print:static">
-                                  <div className="flex items-center justify-between gap-1">
-                                    <span className={`${t.length > 24 ? "text-[8.5px]" : t.length > 18 ? "text-[10px]" : "text-xs"} font-extrabold leading-tight print-no-truncate`}>{t}</span>
-                                    <span className="text-[8.5px] bg-slate-200 text-slate-800 px-1 py-0.2 rounded font-bold shrink-0">
-                                      {tHours}s
-                                    </span>
-                                  </div>
-                                </td>
-
-                                {/* Schedule Cells */}
-                                {activeDays.map((day: any) => {
-                                  const dIdx = day.id - 1;
-                                  return Array.from({
-                                    length: day.periods,
-                                  }).map((_, p) => {
-                                    const val = schedules[t]?.[dIdx]?.[p];
-                                    const cellData = val
-                                      ? parseCellData(val)
-                                      : null;
-
-                                    if (!cellData) {
-                                      return (
-                                        <td
-                                          key={`${day.id}-${p}`}
-                                          className={`border border-slate-200 text-center align-middle ${
-                                            isCompactSchoolView
-                                              ? "p-0.5 h-10"
-                                              : "p-1 h-12"
-                                          }`}
-                                        >
-                                          <span className="text-slate-300 font-light text-[10px] select-none">
-                                            ·
-                                          </span>
-                                        </td>
-                                      );
-                                    }
-
-                                    const { subClass, clsClass } =
-                                      getAdaptiveSchoolTypography(
-                                        cellData.subject,
-                                        cellData.classes?.join(", ") || "",
-                                      );
-
-                                    const colorTheme = getCellColorTheme(
-                                      cellData.subject,
-                                      cellData.classes,
-                                      cellData.teachers,
-                                      cellData.teacher,
-                                      cellData.isElective,
-                                      "school"
-                                    );
-
-                                    return (
-                                      <td
-                                        key={`${day.id}-${p}`}
-                                        className={`border border-slate-300/80 text-center align-middle transition-colors ${colorTheme.bg} ${colorTheme.hoverBg} ${colorTheme.accentBorder} ${
-                                          isCompactSchoolView
-                                            ? "p-0.5 h-10"
-                                            : "p-1 h-12"
-                                        }`}
-                                      >
-                                        <div className="flex flex-col items-center justify-center leading-tight overflow-hidden [word-break:break-word] [overflow-wrap:anywhere] hyphens-auto px-0.5">
-                                          <span
-                                            className={`${subClass} ${colorTheme.text} break-words max-w-full block line-clamp-2 font-black`}
-                                            title={cellData.subject}
-                                          >
-                                            {cellData.subject}
-                                          </span>
-                                          {cellData.classes && cellData.classes.length > 0 && (
-                                            <span
-                                              className={`${clsClass} break-words max-w-full block line-clamp-1 mt-0.5 font-bold opacity-80`}
-                                              title={cellData.classes.join(", ")}
-                                            >
-                                              {cellData.classes.join(", ")}
-                                            </span>
-                                          )}
-                                        </div>
-                                      </td>
-                                    );
-                                  });
-                                })}
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </>
-              )}
+                );
+              })()}
 
               {/* VIEW B: ÖĞRETMEN VEYA SINIF PROGRAMI */}
               {(exportType === "teacher" || exportType === "class") && (

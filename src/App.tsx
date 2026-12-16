@@ -7833,6 +7833,7 @@ const handleModalCreatePoolCard = () => {
         classes={classes}
         schoolInfo={schoolInfo}
         schoolSettings={schoolSettings}
+        shortNames={shortNames}
       />
 
       <SplitCompareModal
@@ -9744,6 +9745,7 @@ const handleModalCreatePoolCard = () => {
                  classes={classes}
                  schoolInfo={schoolInfo}
                  schoolSettings={schoolSettings}
+                 shortNames={shortNames}
              />
           </div>
         ) : mainTab === 'duty' ? (
