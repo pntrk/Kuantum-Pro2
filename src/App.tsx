@@ -1,14 +1,17 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useRef, useEffect, useMemo } from 'react';
 import lodash from 'lodash';
 const { debounce } = lodash;
 import EditableText from './components/EditableText';
-import DutyManager from './components/DutyManager';
+const DutyManager = lazy(() => import('./components/DutyManager'));
 import { DeepPredictiveAnalysisModal } from './components/DeepPredictiveAnalysisModal';
 import { QuantumTelemetryModal } from './components/QuantumTelemetryModal';
+import { DistributionControlStrip } from './components/DistributionControlStrip';
 import { ConflictInspectorModal } from './components/ConflictInspectorModal';
 import { SpotlightPaletteModal } from './components/SpotlightPaletteModal';
 import { SplitCompareModal } from './components/SplitCompareModal';
-import { ExportReportingModal } from './components/ExportReportingModal';
+const ExportReportingModal = lazy(() =>
+  import('./components/ExportReportingModal').then((m) => ({ default: m.ExportReportingModal }))
+);
 import { QuantumWorkerBridge } from './services/quantumWorkerBridge';
 import { globalErrorHandler } from './services/globalErrorHandler';
 import { backgroundTaskManager } from './services/backgroundTaskManager';
@@ -32,6 +35,7 @@ import { MobileTimelineView } from './components/MobileTimelineView';
 import { MobileQuickActionSheet, MobileQuickActionTarget } from './components/MobileQuickActionSheet';
 import { SwapSimulationModal } from './components/SwapSimulationModal';
 import { EntityScheduleModal } from './components/EntityScheduleModal';
+import { CourseCardEditorModal, CreatePoolCardOptions } from './components/CourseCardEditorModal';
 import { processUploadedLogoFile, resolveSchoolLogoUrl, SchoolInfoData } from './utils/schoolLogoUtils';
 import { getSubjectCardClasses, getSubjectColorSpec } from './utils/subjectColors';
 import {
@@ -88,11 +92,28 @@ import { ParsedExternalWorkspace } from './utils/externalFormatUtils';
 import { SchoolOnboardingWizardModal } from './components/SchoolOnboardingWizardModal';
 import { SchoolWorkspaceModal } from './components/SchoolWorkspaceModal';
 import { QualityAndScenariosModal } from './components/QualityAndScenariosModal';
-import { DataImportHubModal } from './components/DataImportHubModal';
-import { EkDersPuantajModal } from './components/EkDersPuantajModal';
-import { TeacherMobilePortal } from './components/TeacherMobilePortal';
+const DataImportHubModal = lazy(() =>
+  import('./components/DataImportHubModal').then((m) => ({ default: m.DataImportHubModal }))
+);
+const EkDersPuantajModal = lazy(() =>
+  import('./components/EkDersPuantajModal').then((m) => ({ default: m.EkDersPuantajModal }))
+);
+const TeacherMobilePortal = lazy(() =>
+  import('./components/TeacherMobilePortal').then((m) => ({ default: m.TeacherMobilePortal }))
+);
+const SystemHealthAndVaultModal = lazy(() =>
+  import('./components/SystemHealthAndVaultModal').then((m) => ({
+    default: m.SystemHealthAndVaultModal,
+  }))
+);
+const StaffroomKioskModal = lazy(() =>
+  import('./components/StaffroomKioskModal').then((m) => ({ default: m.StaffroomKioskModal }))
+);
 import { ExecutiveDashboard } from './components/ExecutiveDashboard';
 import { AppShell, MainTabKey } from './components/AppShell';
+import { createSnapshot, SnapshotPayload } from './services/snapshotVaultService';
+import { AuditInput, RepairResult } from './utils/dataHealthAuditor';
+import { DUTY_STORAGE_KEYS } from './services/tenantService';
 
 export const normalizeTeacherName = (name: string, teachersList: string[] = [], shortNames: Record<string, string> = {}): string => {
   if (!name) return '';
@@ -496,6 +517,11 @@ function App() {
   }>({ open: false, tab: 'quality' });
   const [isImportHubOpen, setIsImportHubOpen] = useState(false);
   const [isEkDersOpen, setIsEkDersOpen] = useState(false);
+  const [healthVaultModalState, setHealthVaultModalState] = useState<{
+    open: boolean;
+    tab: 'health' | 'vault';
+  }>({ open: false, tab: 'health' });
+  const [isKioskBoardOpen, setIsKioskBoardOpen] = useState(false);
 
   const activeSchoolProfile = useMemo<SchoolProfile>(
     () => schools.find((s) => s.id === activeSchoolId) || schools[0],
@@ -1903,6 +1929,16 @@ function App() {
   };
 
   const handleApplyImportedWorkspace = (data: ParsedExternalWorkspace, mode: 'replace' | 'merge') => {
+    try {
+      createSnapshot({
+        schoolId: activeSchoolId,
+        label: mode === 'replace' ? 'Veri İçe Aktarım Öncesi (Değiştir)' : 'Veri İçe Aktarım Öncesi (Birleştir)',
+        trigger: 'auto-import',
+        workspace: getFullBackupData(),
+      });
+    } catch {
+      // ignore snapshot failure
+    }
     if (mode === 'replace') {
       setTeachers(data.teachers);
       setClasses(data.classes);
@@ -3986,24 +4022,23 @@ function App() {
       });
   };
 
-  const handleCreatePoolCard = () => {
+  const handleCreatePoolCard = (options?: CreatePoolCardOptions) => {
     if (poolForm.teachers.length === 0 || poolForm.classes.length === 0 || !poolForm.subject || !poolForm.format) {
         return showToast("Eksik alan var. Öğretmen, Sınıf ve Ders zorunludur.", "warning");
     }
-    const parts = poolForm.format.split('+').map(s => parseInt(s.trim())).filter(n => !isNaN(n) && n > 0);
+    const parts = poolForm.format
+        .replace(/[,;.\s]+/g, '+')
+        .split('+')
+        .map(s => parseInt(s.trim(), 10))
+        .filter(n => !isNaN(n) && n > 0);
     if (parts.length === 0) return showToast("Geçersiz saat formatı. Örnek: 2+1, 3", "error");
     
     let currentUnplaced = unplacedCourses;
     
-    let isPlaced = false;
     if (poolForm.editingId) {
-        // Find the original card in unplaced
         const inUnplaced = currentUnplaced.find(c => c.id === poolForm.editingId);
         
         if (!inUnplaced) {
-            // It might be on the board!
-            isPlaced = true;
-            // Let's remove it from the board
             const newTSched = JSON.parse(JSON.stringify(schedules));
             const newCSched = JSON.parse(JSON.stringify(classSchedules));
             const newRSched = JSON.parse(JSON.stringify(roomSchedules));
@@ -4011,7 +4046,7 @@ function App() {
             let cardStrToRemove = null;
             (Object.values(newTSched) as any[]).forEach(days => {
                 days.forEach((periods: any) => {
-                    periods.forEach((val, pIdx) => {
+                    periods.forEach((val) => {
                         if (val && val.includes(poolForm.editingId)) {
                             cardStrToRemove = val;
                         }
@@ -4028,27 +4063,71 @@ function App() {
                 setRoomSchedules(newRSched);
             }
         }
-    }
-    if (poolForm.editingId) {
         currentUnplaced = currentUnplaced.filter(c => c.id !== poolForm.editingId);
     }
 
-    const newCards = parts.map(h => ({ 
-        id: generateId(), 
-        teachers: poolForm.teachers, 
-        classes: poolForm.classes, 
-        rooms: poolForm.rooms, 
-        subject: poolForm.subject, 
-        hours: h,
-        failCount: 0 
-    }));
+    const shouldSplitByClass = Boolean(options?.splitByClass) && !poolForm.editingId && poolForm.classes.length > 1;
+    const targetClassGroups = shouldSplitByClass
+        ? poolForm.classes.map(cls => [cls])
+        : [poolForm.classes];
+
+    const newCards = targetClassGroups.flatMap(clsGroup =>
+        parts.map(h => ({ 
+            id: generateId(), 
+            teachers: poolForm.teachers, 
+            classes: clsGroup, 
+            rooms: poolForm.rooms, 
+            subject: poolForm.subject, 
+            hours: h,
+            failCount: 0 
+        }))
+    );
     
     setUnplacedCourses([...currentUnplaced, ...newCards]);
-    setPoolForm({ teachers: [], classes: [], rooms: [], subject: '', format: '2', editingId: null });
-    showToast(poolForm.editingId ? "Kart güncellendi!" : "Kartlar havuza eklendi!");
+
+    if (options?.keepOpen && !poolForm.editingId) {
+        setPoolForm(prev => ({ ...prev, classes: [], editingId: null }));
+        showToast(`${newCards.length} kart havuza eklendi! Yeni sınıf seçip devam edebilirsiniz.`);
+    } else {
+        setPoolForm({ teachers: [], classes: [], rooms: [], subject: '', format: '2', editingId: null });
+        setPoolMenuOpen(false);
+        showToast(poolForm.editingId ? "Kart güncellendi!" : `${newCards.length} kart havuza eklendi!`);
+    }
   };
 
   const handleDeletePoolCard = (id) => setUnplacedCourses(unplacedCourses.filter(c => c.id !== id));
+
+  const handleDeleteEditingCard = (cardId: string) => {
+    const inUnplaced = unplacedCourses.some(c => c.id === cardId);
+    if (inUnplaced) {
+        setUnplacedCourses(unplacedCourses.filter(c => c.id !== cardId));
+    } else {
+        const newTSched = JSON.parse(JSON.stringify(schedules));
+        const newCSched = JSON.parse(JSON.stringify(classSchedules));
+        const newRSched = JSON.parse(JSON.stringify(roomSchedules));
+        let cardStrToRemove: string | null = null;
+        (Object.values(newTSched) as any[]).forEach(days => {
+            days.forEach((periods: any) => {
+                periods.forEach((val: any) => {
+                    if (val && typeof val === 'string' && val.includes(cardId)) {
+                        cardStrToRemove = val;
+                    }
+                });
+            });
+        });
+        if (cardStrToRemove) {
+            (Object.values(newTSched) as any[]).forEach(days => days.forEach((periods: any) => periods.forEach((val: any, pIdx: number, arr: any[]) => { if (val === cardStrToRemove) arr[pIdx] = ''; })));
+            (Object.values(newCSched) as any[]).forEach(days => days.forEach((periods: any) => periods.forEach((val: any, pIdx: number, arr: any[]) => { if (val === cardStrToRemove) arr[pIdx] = ''; })));
+            (Object.values(newRSched) as any[]).forEach(days => days.forEach((periods: any) => periods.forEach((val: any, pIdx: number, arr: any[]) => { if (val === cardStrToRemove) arr[pIdx] = ''; })));
+            setSchedules(newTSched);
+            setClassSchedules(newCSched);
+            setRoomSchedules(newRSched);
+        }
+    }
+    setPoolForm({ teachers: [], classes: [], rooms: [], subject: '', format: '2', editingId: null });
+    setPoolMenuOpen(false);
+    showToast("Ders kartı silindi.");
+  };
   
   const editPoolCard = (card) => {
      setPoolForm({ 
@@ -4059,7 +4138,6 @@ function App() {
          format: String(card.hours),
          editingId: card.id
      });
-     showToast("Kart düzenleniyor... Formda güncelleyip Karta Çevir'e basın.", "info");
   };
 
   
@@ -4122,6 +4200,20 @@ function App() {
     );
     if (unplacedCourses.length === 0 && !hasBoardLessons) {
       return showToast("Dağıtılacak kart havuzda veya tabloda yok.", "warning");
+    }
+
+    // Automatic safety snapshot before solver run
+    try {
+      createSnapshot({
+        schoolId: activeSchoolId,
+        label: redistributeUnlockedOnly
+          ? 'Açık Dersleri Yeniden Dağıtma Öncesi'
+          : 'Otomatik Dağıtım Öncesi',
+        trigger: 'auto-solver',
+        workspace: getFullBackupData(),
+      });
+    } catch {
+      // ignore snapshot quota error
     }
 
     setInitialDistributeUnplacedCount(unplacedCourses.length);
@@ -8304,6 +8396,13 @@ const handleModalCreatePoolCard = () => {
         coreStates={coreStates}
         onStop={stopDistributePro}
         totalInitialUnplaced={initialDistributeUnplacedCount || unplacedCourses.length}
+        lockedBlockCount={countLockedLessonBlocks(
+          schedules,
+          classSchedules,
+          roomSchedules,
+          lockedCells,
+          parseCellData
+        )}
       />
 
       <ConflictInspectorModal
@@ -8428,7 +8527,17 @@ const handleModalCreatePoolCard = () => {
         }}
       />
 
-      <ExportReportingModal
+      {exportMenuOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-[250] bg-[#141926]/30 flex items-center justify-center">
+              <div className="bg-white border border-[#E6E3DC] rounded-xl px-5 py-3 text-xs font-semibold text-[#141926] shadow-lg">
+                Çıktı ve raporlama modülü yükleniyor...
+              </div>
+            </div>
+          }
+        >
+          <ExportReportingModal
         isOpen={exportMenuOpen}
         onClose={() => setExportMenuOpen(false)}
         schedules={schedules}
@@ -8439,6 +8548,8 @@ const handleModalCreatePoolCard = () => {
         schoolSettings={schoolSettings}
         shortNames={shortNames}
       />
+        </Suspense>
+      )}
 
       <SplitCompareModal
         isOpen={isSplitCompareOpen}
@@ -8467,6 +8578,27 @@ const handleModalCreatePoolCard = () => {
           }));
           setPoolMenuOpen(true);
         }}
+      />
+
+      <CourseCardEditorModal
+        isOpen={poolMenuOpen}
+        poolForm={poolForm}
+        setPoolForm={setPoolForm}
+        onToggleMultiSelect={toggleMultiSelect}
+        onSubmit={handleCreatePoolCard}
+        onDeleteCard={handleDeleteEditingCard}
+        onClose={() => {
+          setPoolForm({ teachers: [], classes: [], rooms: [], subject: '', format: '2', editingId: null });
+          setPoolMenuOpen(false);
+        }}
+        teachers={teachers}
+        classes={classes}
+        rooms={rooms}
+        subjects={subjects}
+        schedules={schedules}
+        classSchedules={classSchedules}
+        unplacedCourses={unplacedCourses}
+        dailyPeriods={schoolSettings.dailyPeriods || 8}
       />
 
       <AnimatePresence>
@@ -8532,22 +8664,30 @@ const handleModalCreatePoolCard = () => {
 
       {activeRole === 'teacher' ? (
         <div className="h-[100dvh] w-full overflow-hidden">
-          <TeacherMobilePortal
-            schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
-            teachers={teachers}
-            selectedTeacher={activePortalTeacher}
-            onSelectTeacher={(t) => {
-              setActivePortalTeacher(t);
-              setActivePortalTeacherState(t);
-            }}
-            schedules={schedules}
-            schoolSettings={schoolSettings}
-            coverAcknowledgements={coverAcknowledgements}
-            onAcknowledgeCover={handleAcknowledgeCover}
-            announcements={announcements}
-            onMarkAnnouncementRead={handleMarkAnnouncementRead}
-            onExitTeacherPortal={() => handleChangeRole('principal')}
-          />
+          <Suspense
+            fallback={
+              <div className="h-full w-full bg-[#F7F6F2] flex items-center justify-center text-xs font-semibold text-[#4B5263]">
+                Öğretmen portalı yükleniyor...
+              </div>
+            }
+          >
+            <TeacherMobilePortal
+              schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
+              teachers={teachers}
+              selectedTeacher={activePortalTeacher}
+              onSelectTeacher={(t) => {
+                setActivePortalTeacher(t);
+                setActivePortalTeacherState(t);
+              }}
+              schedules={schedules}
+              schoolSettings={schoolSettings}
+              coverAcknowledgements={coverAcknowledgements}
+              onAcknowledgeCover={handleAcknowledgeCover}
+              announcements={announcements}
+              onMarkAnnouncementRead={handleMarkAnnouncementRead}
+              onExitTeacherPortal={() => handleChangeRole('principal')}
+            />
+          </Suspense>
         </div>
       ) : (
         <AppShell
@@ -8580,10 +8720,24 @@ const handleModalCreatePoolCard = () => {
           onOpenEkDers={() => setIsEkDersOpen(true)}
           onOpenWizard={() => setIsWizardOpen(true)}
           onOpenWorkspaceModal={() => setIsWorkspaceModalOpen(true)}
+          onOpenHealthVault={(tab = 'health') => setHealthVaultModalState({ open: true, tab })}
+          onOpenKioskBoard={() => setIsKioskBoardOpen(true)}
           onEnterTeacherPortal={() => handleChangeRole('teacher')}
           fileMenuOpen={fileMenuOpen}
           setFileMenuOpen={setFileMenuOpen}
-          onRequestNewWorkspace={handleRequestNewWorkspace}
+          onRequestNewWorkspace={() => {
+            try {
+              createSnapshot({
+                schoolId: activeSchoolId,
+                label: 'Yeni Çalışma Alanı Öncesi Otomatik Yedek',
+                trigger: 'auto-reset',
+                workspace: getFullBackupData(),
+              });
+            } catch {
+              // ignore
+            }
+            handleRequestNewWorkspace();
+          }}
           onTriggerProgramUpload={() => programInputRef.current?.click()}
           onExportProgramData={exportProgramData}
           onTriggerLegacyXmlUpload={() => fileInputRef.current?.click()}
@@ -8617,7 +8771,54 @@ const handleModalCreatePoolCard = () => {
             />
           </div>
         ) : mainTab === 'matrix' ? (
-          <div className="h-full flex flex-col md:flex-row gap-2 md:gap-4">
+          <div className="h-full flex flex-col gap-2.5 min-h-0">
+            {!focusMode && (
+              <DistributionControlStrip
+                isDistributing={distributeState.isRunning}
+                unplacedCount={unplacedCourses.length}
+                placedHours={liveQualitySummary.placedHours}
+                totalHours={liveQualitySummary.totalHours}
+                placementRate={liveQualitySummary.placementRate}
+                qualityScore={liveQualitySummary.overallScore}
+                teacherGaps={liveQualitySummary.totalTeacherGaps}
+                lockedBlockCount={countLockedLessonBlocks(
+                  schedules,
+                  classSchedules,
+                  roomSchedules,
+                  lockedCells,
+                  parseCellData
+                )}
+                deadEndCount={poolAnalysisStats.deadEndCount}
+                scenarioCount={scenarios.length}
+                selectedCoreCount={selectedCoreCount}
+                onSelectCoreCount={setSelectedCoreCount}
+                softProfile={softProfile}
+                onUpdateSoftProfile={handleUpdateSoftProfile}
+                deepLearningActive={deepLearningActive}
+                isRunningDeepAnalysis={isRunningDeepAnalysis}
+                feasibilityScore={shadowAnalysis?.feasibilityScore ?? null}
+                onToggleDeepLearning={setDeepLearningActive}
+                onOpenDeepAnalysis={() => {
+                  setIsDeepModalOpen(true);
+                  handleForceDeepRun();
+                }}
+                onAutoDistribute={() => autoDistributePro()}
+                onRedistributeUnlocked={() =>
+                  autoDistributePro({ redistributeUnlockedOnly: true })
+                }
+                onRunPreAnalysis={analyzeConflicts}
+                onOpenRulesModal={() => setShowRulesModal(true)}
+                onOpenQualityModal={(tab) => setQualityModalState({ open: true, tab })}
+                onFilterDeadEnds={() => {
+                  setIsTimetableExpanded(false);
+                  setPoolRiskFilter('dead_end');
+                }}
+                isPoolCollapsed={isTimetableExpanded}
+                onExpandPool={() => setIsTimetableExpanded(false)}
+              />
+            )}
+
+            <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2 md:gap-4">
              {/* Mobile-only Timeline View (Kompakt Ders Blokları & Akıllı Hücre Taşıma) */}
              <div className="md:hidden flex-1 h-full w-full overflow-hidden flex flex-col">
                 <MobileTimelineView
@@ -8637,6 +8838,8 @@ const handleModalCreatePoolCard = () => {
                   isDistributing={distributeState.isRunning}
                   onAutoDistribute={() => autoDistributePro()}
                   onRedistributeUnlocked={() => autoDistributePro({ redistributeUnlockedOnly: true })}
+                  softProfile={softProfile}
+                  onUpdateSoftProfile={handleUpdateSoftProfile}
                   canUndo={manualHistory.length > 0}
                   onUndo={undoLastManualChange}
                   onStartPlacePoolCard={handleMobileStartPlacePoolCard}
@@ -8688,206 +8891,10 @@ const handleModalCreatePoolCard = () => {
                       </button>
                     </div>
                   </div>
-                  {poolMenuOpen && (
-                     <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-0 md:p-4" onClick={() => setPoolMenuOpen(false)}>
-                        <div className="bg-white rounded-t-3xl md:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-md flex flex-col max-h-[90vh] relative pb-safe md:pb-0" onClick={e => e.stopPropagation()}>
-                           {/* Drag handle for mobile */}
-                           <div className="w-full flex justify-center pt-3 pb-1.5 md:hidden shrink-0 touch-none">
-                              <div className="w-10 h-1 bg-[#D5D0C5] rounded-full"></div>
-                           </div>
-                           
-                           {/* Header */}
-                           <div className="px-4 py-3.5 border-b border-[#E6E3DC] flex justify-between items-center bg-white md:rounded-t-2xl shrink-0 sticky top-0 z-10">
-                              <h3 className="font-bold text-[#141926] flex items-center gap-2 text-sm"><Plus className="w-4 h-4 text-[#26356B]"/> Kart Düzenle</h3>
-                              <button onClick={() => setPoolMenuOpen(false)} className="w-8 h-8 flex items-center justify-center hover:bg-[#F0EFEA] rounded-lg text-[#717889] hover:text-[#141926] transition-colors cursor-pointer" aria-label="Kapat">
-                                <X className="w-4 h-4" />
-                              </button>
-                           </div>
-
-                           <div className="p-4 space-y-4 overflow-y-auto custom-scrollbar flex-1 pb-24 md:pb-4">
-                           <div>
-                              <div className="text-xs font-bold text-[#141926] mb-1.5 flex justify-between items-center">
-                                  <span>Öğretmenler *</span>
-                                  <div className="flex items-center gap-1.5">
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, teachers: [...teachers] }))} className="text-[11px] font-semibold text-[#26356B] hover:bg-[#EDF0FA] px-2 py-0.5 rounded transition-colors cursor-pointer">Tümünü Seç</button>
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, teachers: [] }))} className="text-[11px] font-semibold text-[#717889] hover:bg-[#F0EFEA] px-2 py-0.5 rounded transition-colors cursor-pointer">Temizle</button>
-                                  </div>
-                              </div>
-                              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar border border-[#E6E3DC] p-2 rounded-xl bg-[#F7F6F2]">
-                                 {teachers.map(t => (
-                                     <button key={t} type="button" onClick={() => toggleMultiSelect('teachers', t)} className={`px-2.5 py-1.5 text-xs rounded-lg font-semibold transition-colors cursor-pointer ${poolForm.teachers.includes(t) ? 'bg-[#26356B] text-white' : 'bg-white border border-[#E6E3DC] hover:bg-[#EDF0FA] text-[#4B5263]'}`}>
-                                         {t}
-                                     </button>
-                                 ))}
-                              </div>
-                           </div>
-                           <div>
-                              <div className="text-xs font-bold text-[#141926] mb-1.5 flex justify-between items-center">
-                                  <span>Sınıflar *</span>
-                                  <div className="flex items-center gap-1.5">
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, classes: [...classes] }))} className="text-[11px] font-semibold text-[#26356B] hover:bg-[#EDF0FA] px-2 py-0.5 rounded transition-colors cursor-pointer">Tümünü Seç</button>
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, classes: [] }))} className="text-[11px] font-semibold text-[#717889] hover:bg-[#F0EFEA] px-2 py-0.5 rounded transition-colors cursor-pointer">Temizle</button>
-                                  </div>
-                              </div>
-                              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar border border-[#E6E3DC] p-2 rounded-xl bg-[#F7F6F2]">
-                                 {classes.map(c => (
-                                     <button key={c} type="button" onClick={() => toggleMultiSelect('classes', c)} className={`px-2.5 py-1.5 text-xs rounded-lg font-semibold transition-colors cursor-pointer ${poolForm.classes.includes(c) ? 'bg-[#26356B] text-white' : 'bg-white border border-[#E6E3DC] hover:bg-[#EDF0FA] text-[#4B5263]'}`}>
-                                         {c}
-                                     </button>
-                                 ))}
-                              </div>
-                           </div>
-                           <div>
-                              <div className="text-xs font-bold text-[#141926] mb-1.5 flex justify-between items-center">
-                                  <span>Derslikler (Toplu Seçilebilir)</span>
-                                  <div className="flex items-center gap-1.5">
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, rooms: [...rooms] }))} className="text-[11px] font-semibold text-[#26356B] hover:bg-[#EDF0FA] px-2 py-0.5 rounded transition-colors cursor-pointer">Tümünü Seç</button>
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, rooms: [] }))} className="text-[11px] font-semibold text-[#717889] hover:bg-[#F0EFEA] px-2 py-0.5 rounded transition-colors cursor-pointer">Temizle</button>
-                                  </div>
-                              </div>
-                              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar border border-[#E6E3DC] p-2 rounded-xl bg-[#F7F6F2]">
-                                 {rooms.length === 0 ? (
-                                     <span className="text-xs text-[#717889] p-1 italic">Tanımlı derslik bulunmuyor</span>
-                                 ) : (
-                                     rooms.map(r => (
-                                         <button key={r} type="button" onClick={() => toggleMultiSelect('rooms', r)} className={`px-2.5 py-1.5 text-xs rounded-lg font-semibold transition-colors cursor-pointer ${poolForm.rooms.includes(r) ? 'bg-[#26356B] text-white' : 'bg-white border border-[#E6E3DC] hover:bg-[#EDF0FA] text-[#4B5263]'}`}>
-                                             {r}
-                                         </button>
-                                     ))
-                                 )}
-                              </div>
-                           </div>
-                           <div className="flex gap-3">
-                               <div className="flex-1">
-                                  <div className="text-xs font-bold text-[#141926] mb-1">Ders *</div>
-                                  <select className="w-full border border-[#E6E3DC] rounded-xl p-2.5 text-sm font-semibold text-[#141926] outline-none focus:border-[#26356B] bg-[#F7F6F2] focus:bg-white" value={poolForm.subject} onChange={e => setPoolForm({...poolForm, subject: e.target.value})}>
-                                      <option value="">Seçiniz</option>
-                                      {subjects.map(s => <option key={s} value={s}>{s}</option>)}
-                                  </select>
-                               </div>
-                               <div className="w-32">
-                                  <div className="text-xs font-bold text-[#141926] mb-1">Dağılım *</div>
-                                  <input type="text" className="w-full border border-[#E6E3DC] rounded-xl p-2.5 text-sm font-bold text-center text-[#141926] outline-none focus:border-[#26356B] bg-[#F7F6F2] focus:bg-white font-mono" placeholder="Örn: 2+1" value={poolForm.format} onChange={e => setPoolForm({...poolForm, format: e.target.value})} />
-                               </div>
-                           </div>
-                           </div>
-                           
-                           {/* Footer */}
-                           <div className="p-4 border-t border-[#E6E3DC] bg-[#F7F6F2] flex gap-2.5 shrink-0 sticky bottom-0 z-10 w-full md:rounded-b-2xl">
-                               <button type="button" onClick={() => {setPoolForm({ teachers: [], classes: [], rooms: [], subject: '', format: '2', editingId: null }); setPoolMenuOpen(false);}} className="flex-1 py-2.5 px-4 text-xs sm:text-sm font-semibold text-[#4B5263] hover:bg-[#E6E3DC] bg-white border border-[#E6E3DC] rounded-xl transition-colors min-h-[44px] cursor-pointer">İptal</button>
-                               <button type="button" onClick={handleCreatePoolCard} className="btn-tactile flex-[2] bg-[#26356B] hover:bg-[#1B2652] text-white rounded-xl py-2.5 px-5 text-xs sm:text-sm font-semibold transition-colors min-h-[44px] cursor-pointer flex items-center justify-center">{poolForm.editingId ? 'Güncelle' : 'Karta Çevir'}</button>
-                           </div>
-                        </div>
-                     </div>
-                  )}
                 </div>
 
-                {/* Engine Operations & Diagnostic Controls */}
+                {/* Streamlined Pool Filters & Dead-End Alert (Engine controls live in top DistributionControlStrip) */}
                 <div className="p-3 bg-white border-b border-[#E6E3DC] shrink-0 space-y-2">
-                  {/* Primary Action: Cores & Auto Distribute Engine */}
-                  <div className="flex items-center gap-1.5">
-                    <div className="relative shrink-0" title="Kullanılacak İşlemci Çekirdeği">
-                      <select 
-                        disabled={distributeState.isRunning} 
-                        value={selectedCoreCount} 
-                        onChange={e => setSelectedCoreCount(Number(e.target.value))} 
-                        className="h-8 bg-[#F7F6F2] hover:bg-[#F0EFEA] border border-[#E6E3DC] rounded-lg text-xs font-semibold text-[#141926] outline-none focus:border-[#26356B] cursor-pointer px-2 pr-6 appearance-none tabular-nums"
-                      >
-                        {[1,2,3,4,6,8,12,16].map(c => <option key={c} value={c}>{c} Çekirdek</option>)}
-                      </select>
-                      <Cpu className="w-3.5 h-3.5 text-[#717889] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-
-                    <button 
-                      type="button"
-                      onClick={() => autoDistributePro(unplacedCourses.length === 0 ? { redistributeUnlockedOnly: true } : undefined)} 
-                      disabled={distributeState.isRunning} 
-                      className="btn-tactile flex-1 h-8 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-                      title={unplacedCourses.length > 0 ? 'Çok Çekirdekli Otomatik Dağıtım Motorunu Başlat' : 'Kilitli dersleri koruyarak açık derslerin kalitesini optimize et'}
-                    >
-                      <Wand2 className={`w-3.5 h-3.5 shrink-0 ${distributeState.isRunning ? 'animate-spin' : ''}`} />
-                      <span className="truncate">{distributeState.isRunning ? 'Dağıtılıyor...' : unplacedCourses.length > 0 ? 'Otomatik Dağıt' : 'Kalite İyileştir'}</span>
-                    </button>
-                  </div>
-
-                  {/* Secondary Tools: Rules & Pre-Analysis */}
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button 
-                      onClick={() => setShowRulesModal(true)} 
-                      className="h-7 px-2 bg-[#F7F6F2] hover:bg-[#F0EFEA] border border-[#E6E3DC] text-[#4B5263] hover:text-[#141926] rounded-lg font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors truncate cursor-pointer"
-                      title="Kısıtlamaları ve Dağıtım Kurallarını Düzenle"
-                    >
-                      <Settings2 className="w-3.5 h-3.5 text-[#717889] shrink-0" />
-                      <span className="truncate">Şartlar / Kurallar</span>
-                    </button>
-                    <button 
-                      onClick={analyzeConflicts} 
-                      className="h-7 px-2 bg-[#F7F6F2] hover:bg-[#F0EFEA] border border-[#E6E3DC] text-[#4B5263] hover:text-[#141926] rounded-lg font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors truncate cursor-pointer"
-                      title="Çakışma ve Yerleşim Uygunluk Analizi Yap"
-                    >
-                      <Activity className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
-                      <span className="truncate">Ön Analiz</span>
-                    </button>
-                  </div>
-
-                  {/* Quality Scorecard & Multi-Scenario Quick Button */}
-                  <button
-                    type="button"
-                    onClick={() => setQualityModalState({ open: true, tab: 'quality' })}
-                    className="w-full h-8 px-2.5 rounded-lg border border-[#C7D0EE] bg-[#EDF0FA]/75 hover:bg-[#E1E7F8] text-[#26356B] text-[11px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer"
-                    title="Program Kalite Karnesi, Pedagojik Kısıtlar ve 3 Senaryo Karşılaştırma"
-                  >
-                    <span className="flex items-center gap-1.5 truncate">
-                      <GitCompare className="w-3.5 h-3.5 shrink-0" />
-                      Kalite & Senaryolar ({scenarios.length}/3)
-                    </span>
-                    <span className="font-mono tabular-nums font-bold shrink-0">
-                      {liveQualitySummary.overallScore}/100
-                    </span>
-                  </button>
-
-                  {/* Deep Learning & Predictive Simulation Card */}
-                  <div 
-                    onClick={() => {
-                      setIsDeepModalOpen(true);
-                      handleForceDeepRun();
-                    }}
-                    className={`flex items-center justify-between p-2 rounded-lg border cursor-pointer transition-colors select-none group ${
-                      deepLearningActive ? 'bg-[#EDF0FA]/60 border-[#C7D0EE] text-[#141926]' : 'bg-[#F7F6F2] border-[#E6E3DC] hover:bg-[#F0EFEA] text-[#4B5263]'
-                    }`}
-                    title="Derin Kestirimsel Analizi İncele & Simülasyon Çalıştır"
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Brain className={`w-3.5 h-3.5 shrink-0 ${
-                        isRunningDeepAnalysis ? 'text-[#26356B] animate-spin' :
-                        deepLearningActive ? 'text-[#26356B]' : 'text-[#717889]'
-                      }`} />
-                      <span className="text-[11px] font-semibold truncate">Derin Analiz</span>
-                      {shadowAnalysis && (
-                        <span className={`text-[10px] font-bold tabular-nums shrink-0 ${
-                          shadowAnalysis.feasibilityScore >= 80 ? 'text-[#15694B]' :
-                          shadowAnalysis.feasibilityScore >= 50 ? 'text-[#B45309]' :
-                          'text-[#B91C1C]'
-                        }`}>
-                          · %{shadowAnalysis.feasibilityScore}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[10px] text-[#717889] group-hover:text-[#26356B] font-medium transition-colors">Rapor</span>
-                      <div 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeepLearningActive(!deepLearningActive);
-                        }}
-                        className={`w-7 h-4 rounded-full transition-colors relative cursor-pointer ${deepLearningActive ? 'bg-[#26356B]' : 'bg-[#D5D0C5]'}`}
-                        title={deepLearningActive ? 'Otomatik Kestirimsel Havuz Sıralamasını Kapat' : 'Otomatik Kestirimsel Havuz Sıralamasını Aç'}
-                      >
-                        <div className={`absolute top-0.5 bottom-0.5 w-3 rounded-full bg-white transition-all shadow-xs ${deepLearningActive ? 'left-[14px]' : 'left-0.5'}`}></div>
-                      </div>
-                    </div>
-                  </div>
-                  
                   {/* Dead-End Global Warning Alert Banner */}
                   {poolAnalysisStats.deadEndCount > 0 && (
                     <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200/90 text-rose-900 shadow-2xs flex flex-col gap-1">
@@ -8910,7 +8917,7 @@ const handleModalCreatePoolCard = () => {
                   )}
 
                   {/* Pool Filters & Search Toolbar */}
-                  <div className="space-y-2 pt-1 border-t border-slate-100">
+                  <div className="space-y-2">
                     {/* Search Bar */}
                     <div className="relative">
                       <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -9354,7 +9361,7 @@ const handleModalCreatePoolCard = () => {
                             <span>{focusMode ? 'Odak Açık' : 'Odak Modu'}</span>
                         </button>
 
-                        {isTimetableExpanded && (
+                        {focusMode && (
                             <button
                                 type="button"
                                 onClick={() => autoDistributePro()}
@@ -10393,24 +10400,41 @@ const handleModalCreatePoolCard = () => {
                 </div>
              </div>
           </div>
+          </div>
         ) : mainTab === 'preview' ? (
           <div key={workspaceKey + '_prev'} className="h-full bg-white rounded-none sm:rounded-xl border-0 sm:border border-slate-200/90 flex flex-col overflow-hidden min-h-0">
-             <ExportReportingModal
-                 isOpen={true}
-                 isInline={true}
-                 onClose={() => {}}
-                 schedules={schedules}
-                 classSchedules={classSchedules}
-                 teachers={teachers}
-                 classes={classes}
-                 schoolInfo={schoolInfo}
-                 schoolSettings={schoolSettings}
-                 shortNames={shortNames}
-             />
+             <Suspense
+               fallback={
+                 <div className="h-full w-full flex items-center justify-center text-xs font-semibold text-[#5A6275]">
+                   Çarşaf liste ve baskı önizleme yükleniyor...
+                 </div>
+               }
+             >
+               <ExportReportingModal
+                   isOpen={true}
+                   isInline={true}
+                   onClose={() => {}}
+                   schedules={schedules}
+                   classSchedules={classSchedules}
+                   teachers={teachers}
+                   classes={classes}
+                   schoolInfo={schoolInfo}
+                   schoolSettings={schoolSettings}
+                   shortNames={shortNames}
+               />
+             </Suspense>
           </div>
         ) : mainTab === 'duty' ? (
           <div key={workspaceKey} className="h-full bg-[#F7F6F2] sm:bg-white rounded-none sm:rounded-xl border-0 sm:border border-[#E6E3DC] p-2 sm:p-3.5 md:p-4 flex flex-col overflow-hidden min-h-0">
-             <DutyManager teachers={teachers} schedules={schedules} classes={classes} classSchedules={classSchedules} schoolSettings={schoolSettings} schoolInfo={schoolInfo} />
+             <Suspense
+               fallback={
+                 <div className="h-full w-full flex items-center justify-center text-xs font-semibold text-[#5A6275]">
+                   Nöbet ve vekalet modülü yükleniyor...
+                 </div>
+               }
+             >
+               <DutyManager teachers={teachers} schedules={schedules} classes={classes} classSchedules={classSchedules} schoolSettings={schoolSettings} schoolInfo={schoolInfo} />
+             </Suspense>
           </div>
         ) : (
           renderSettings()
@@ -10526,37 +10550,257 @@ const handleModalCreatePoolCard = () => {
         }}
       />
 
-      <DataImportHubModal
-        isOpen={isImportHubOpen}
-        onClose={() => setIsImportHubOpen(false)}
-        schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
-        teachers={teachers}
-        classes={classes}
-        subjects={subjects}
-        rooms={rooms}
-        shortNames={shortNames}
-        schedules={schedules}
-        unplacedCourses={unplacedCourses}
-        schoolSettings={schoolSettings}
-        onApplyImportedWorkspace={handleApplyImportedWorkspace}
-        showToast={showToast}
-      />
+      {isImportHubOpen && (
+        <Suspense fallback={null}>
+          <DataImportHubModal
+            isOpen={isImportHubOpen}
+            onClose={() => setIsImportHubOpen(false)}
+            schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
+            teachers={teachers}
+            classes={classes}
+            subjects={subjects}
+            rooms={rooms}
+            shortNames={shortNames}
+            schedules={schedules}
+            unplacedCourses={unplacedCourses}
+            schoolSettings={schoolSettings}
+            onApplyImportedWorkspace={handleApplyImportedWorkspace}
+            showToast={showToast}
+          />
+        </Suspense>
+      )}
 
-      <EkDersPuantajModal
-        isOpen={isEkDersOpen}
-        onClose={() => setIsEkDersOpen(false)}
-        schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
-        principalName={schoolInfo?.principal || activeSchoolProfile?.principal || ''}
-        vicePrincipalName={schoolInfo?.vicePrincipal || activeSchoolProfile?.vicePrincipal || ''}
-        teachers={teachers}
-        schedules={schedules}
-        schoolSettings={schoolSettings}
-        classTeachers={classTeachers}
-        payrollSettings={payrollSettings}
-        onUpdatePayrollSettings={handleUpdatePayrollSettings}
-        coverAcknowledgements={coverAcknowledgements}
-        showToast={showToast}
-      />
+      {isEkDersOpen && (
+        <Suspense fallback={null}>
+          <EkDersPuantajModal
+            isOpen={isEkDersOpen}
+            onClose={() => setIsEkDersOpen(false)}
+            schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
+            principalName={schoolInfo?.principal || activeSchoolProfile?.principal || ''}
+            vicePrincipalName={schoolInfo?.vicePrincipal || activeSchoolProfile?.vicePrincipal || ''}
+            teachers={teachers}
+            schedules={schedules}
+            schoolSettings={schoolSettings}
+            classTeachers={classTeachers}
+            payrollSettings={payrollSettings}
+            onUpdatePayrollSettings={handleUpdatePayrollSettings}
+            coverAcknowledgements={coverAcknowledgements}
+            showToast={showToast}
+          />
+        </Suspense>
+      )}
+
+      {healthVaultModalState.open && (
+        <Suspense fallback={null}>
+          <SystemHealthAndVaultModal
+            isOpen={healthVaultModalState.open}
+            onClose={() => setHealthVaultModalState((prev) => ({ ...prev, open: false }))}
+            schoolId={activeSchoolId}
+            schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul Çalışma Alanı'}
+            initialTab={healthVaultModalState.tab}
+            auditInput={(() => {
+              const activeWeekDays = (schoolSettings?.weekDays || []).filter((d: any) => d.active);
+              const dailyCount = Math.max(
+                8,
+                ...activeWeekDays.map((d: any) => Number(d?.periods || 0))
+              );
+              const periodsArr = Array.from({ length: dailyCount }, (_, i) => i + 1);
+              const placedCourses: any[] = [];
+              const seenCourseMap = new Map<string, any>();
+              const seenSlotSigs = new Set<string>();
+
+              // Build deduplicated placedCourses from teacher schedules grid
+              Object.entries(schedules || {}).forEach(([tName, grid]: [string, any]) => {
+                if (!Array.isArray(grid)) return;
+                grid.forEach((dayRow: any, dIdx: number) => {
+                  if (!Array.isArray(dayRow)) return;
+                  dayRow.forEach((rawCell: any, pIdx: number) => {
+                    if (!rawCell) return;
+                    let parsed: any = null;
+                    try {
+                      parsed = typeof rawCell === 'string' ? JSON.parse(rawCell) : rawCell;
+                    } catch {
+                      parsed = { subject: String(rawCell) };
+                    }
+                    const cid = String(parsed?.id || `${tName}_${dIdx}_${pIdx}`);
+                    const slotSig = `${cid}::${dIdx}::${pIdx}`;
+                    if (seenSlotSigs.has(slotSig)) return;
+                    seenSlotSigs.add(slotSig);
+
+                    const slotTeachers =
+                      Array.isArray(parsed?.teachers) && parsed.teachers.length > 0
+                        ? parsed.teachers
+                        : [tName];
+                    const slotClasses = Array.isArray(parsed?.classes)
+                      ? parsed.classes
+                      : parsed?.className
+                        ? [parsed.className]
+                        : [];
+                    const slotRooms = Array.isArray(parsed?.rooms)
+                      ? parsed.rooms
+                      : parsed?.room
+                        ? [parsed.room]
+                        : [];
+                    placedCourses.push({
+                      id: `${cid}::${dIdx}_${pIdx}`,
+                      courseId: cid,
+                      dayIdx: dIdx,
+                      periodIdx: pIdx,
+                      duration: 1,
+                      teachers: slotTeachers,
+                      classes: slotClasses,
+                      rooms: slotRooms,
+                      room: slotRooms[0] || '',
+                      subject: parsed?.subject || '',
+                    });
+                    if (!seenCourseMap.has(cid)) {
+                      seenCourseMap.set(cid, {
+                        id: cid,
+                        subject: parsed?.subject || '',
+                        teachers: slotTeachers,
+                        classes: slotClasses,
+                        weeklyHours: 0,
+                      });
+                    }
+                    seenCourseMap.get(cid).weeklyHours += 1;
+                  });
+                });
+              });
+
+              (unplacedCourses || []).forEach((u: any) => {
+                const cid = String(u?.id || '');
+                if (!cid) return;
+                const hrs = Number(u?.hours || 1);
+                if (!seenCourseMap.has(cid)) {
+                  seenCourseMap.set(cid, {
+                    id: cid,
+                    subject: u?.subject || '',
+                    teachers: Array.isArray(u?.teachers) ? u.teachers : [],
+                    classes: Array.isArray(u?.classes) ? u.classes : [],
+                    weeklyHours: hrs,
+                  });
+                } else {
+                  seenCourseMap.get(cid).weeklyHours += hrs;
+                }
+              });
+
+              let dutyLocations: string[] = [];
+              let dutyAssignments: Record<string, string[]> = {};
+              let exemptTeachers: string[] = [];
+              try {
+                dutyLocations = JSON.parse(localStorage.getItem('ataturk_duty_locations') || '[]');
+                dutyAssignments = JSON.parse(localStorage.getItem('ataturk_duty_assignments') || '{}');
+                exemptTeachers = JSON.parse(localStorage.getItem('ataturk_exempt_teachers') || '[]');
+              } catch {
+                // ignore malformed storage
+              }
+
+              const input: AuditInput = {
+                teachers,
+                classes,
+                courses: Array.from(seenCourseMap.values()),
+                days: activeWeekDays.length > 0 ? activeWeekDays : [{ id: 1, name: 'Pazartesi' }, { id: 2, name: 'Salı' }, { id: 3, name: 'Çarşamba' }, { id: 4, name: 'Perşembe' }, { id: 5, name: 'Cuma' }],
+                periods: periodsArr,
+                placedCourses,
+                lockedCardIds: Object.entries(lockedCells || {})
+                  .filter(([, v]) => Boolean(v))
+                  .map(([k]) => k),
+                schoolInfo,
+                dutyLocations,
+                dutyAssignments,
+                exemptTeachers,
+                principalName:
+                  schoolInfo?.principal ||
+                  localStorage.getItem('ataturk_principal_name') ||
+                  activeSchoolProfile?.principal ||
+                  '',
+              };
+              return input;
+            })()}
+            currentWorkspacePayload={getFullBackupData()}
+            onApplyRepair={(result: RepairResult) => {
+              const nextLockedMap: Record<string, boolean> = {};
+              result.lockedCardIds.forEach((k) => {
+                nextLockedMap[k] = true;
+              });
+              setLockedCells(nextLockedMap);
+              try {
+                localStorage.setItem(
+                  'ataturk_duty_assignments',
+                  JSON.stringify(result.dutyAssignments)
+                );
+                saveSchoolDutyStorageSnapshot(activeSchoolId, captureCurrentDutyStorage());
+              } catch {
+                // ignore storage write error
+              }
+              setWorkspaceKey((prev) => prev + 1);
+              showToast(
+                `${result.repairedItemsCount} veri tutarsızlığı güvenle onarıldı.`,
+                'success'
+              );
+            }}
+            onRestoreSnapshot={(payload: SnapshotPayload, label: string) => {
+              applyFullBackupData(payload.workspace, true);
+              DUTY_STORAGE_KEYS.forEach((k) => {
+                try {
+                  localStorage.removeItem(k);
+                } catch {
+                  // ignore
+                }
+              });
+              Object.entries(payload.dutyStorage || {}).forEach(([k, v]) => {
+                try {
+                  localStorage.setItem(k, v);
+                } catch {
+                  // ignore
+                }
+              });
+              saveSchoolWorkspaceSnapshot(activeSchoolId, payload.workspace);
+              saveSchoolDutyStorageSnapshot(activeSchoolId, payload.dutyStorage || {});
+              setWorkspaceKey((prev) => prev + 1);
+              showToast(`"${label}" anlık yedeği geri yüklendi.`, 'success');
+            }}
+          />
+        </Suspense>
+      )}
+
+      {isKioskBoardOpen && (
+        <Suspense fallback={null}>
+          <StaffroomKioskModal
+            isOpen={isKioskBoardOpen}
+            onClose={() => setIsKioskBoardOpen(false)}
+            schoolId={activeSchoolId}
+            schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul Çalışma Alanı'}
+            schoolLogo={schoolInfo?.logo || activeSchoolProfile?.logo || ''}
+            academicYear={schoolInfo?.year || activeSchoolProfile?.year || ''}
+            principalName={schoolInfo?.principal || activeSchoolProfile?.principal || ''}
+            totalTeachers={teachers.length}
+            activeDays={(schoolSettings?.weekDays || []).filter((d: any) => d.active)}
+            periods={(() => {
+              const activeWd = (schoolSettings?.weekDays || []).filter((d: any) => d.active);
+              const maxP = Math.max(
+                8,
+                ...activeWd.map((d: any) => Number(d?.periods || 0))
+              );
+              return Array.from({ length: maxP }, (_, i) => i + 1);
+            })()}
+            periodTimes={(() => {
+              const map: Record<number, { start: string; end: string }> = {};
+              const rawTimes = (schoolSettings as any)?.lessonTimes;
+              if (Array.isArray(rawTimes)) {
+                rawTimes.forEach((item: any, idx: number) => {
+                  if (item?.start && item?.end) {
+                    map[idx + 1] = { start: item.start, end: item.end };
+                  }
+                });
+              }
+              return map;
+            })()}
+            teacherSchedules={schedules}
+            classSchedules={classSchedules}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

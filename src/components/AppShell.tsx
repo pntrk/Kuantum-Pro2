@@ -21,7 +21,9 @@ import {
   Save,
   Search,
   Settings,
+  ShieldCheck,
   Smartphone,
+  Tv,
   Upload,
   X,
 } from 'lucide-react';
@@ -54,6 +56,8 @@ interface AppShellProps {
   onOpenEkDers: () => void;
   onOpenWizard: () => void;
   onOpenWorkspaceModal: () => void;
+  onOpenHealthVault?: (tab?: 'health' | 'vault') => void;
+  onOpenKioskBoard?: () => void;
   onEnterTeacherPortal: () => void;
   // File menu handlers
   fileMenuOpen: boolean;
@@ -115,6 +119,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenEkDers,
   onOpenWizard,
   onOpenWorkspaceModal,
+  onOpenHealthVault,
+  onOpenKioskBoard,
   onEnterTeacherPortal,
   fileMenuOpen,
   setFileMenuOpen,
@@ -390,6 +396,22 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {!collapsed && <span className="truncate">Veri Aktarımı</span>}
               </span>
             </button>
+
+            {onOpenKioskBoard && (
+              <button
+                type="button"
+                onClick={() => handleNavClick(onOpenKioskBoard)}
+                title="Öğretmenler Odası Dijital Pano (TV / Kiosk Modu)"
+                className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] flex items-center transition-colors cursor-pointer touch-manipulation ${
+                  collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Tv className="w-4 h-4 shrink-0 text-[#26356B]" />
+                  {!collapsed && <span className="truncate">Dijital Pano</span>}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -436,6 +458,22 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {!collapsed && <span className="truncate">Yeni Okul / Şablon</span>}
               </span>
             </button>
+
+            {onOpenHealthVault && (
+              <button
+                type="button"
+                onClick={() => handleNavClick(() => onOpenHealthVault('health'))}
+                title="Veri Sağlık Denetçisi ve Otomatik Yedekleme Kasası"
+                className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] flex items-center transition-colors cursor-pointer touch-manipulation ${
+                  collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <ShieldCheck className="w-4 h-4 shrink-0 text-[#15694B]" />
+                  {!collapsed && <span className="truncate">Sağlık &amp; Yedek Kasası</span>}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -728,8 +766,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                       className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-24px)] bg-white text-[#141926] rounded-2xl shadow-xl border border-[#E6E3DC] z-[180] overflow-hidden divide-y divide-[#F0EFEA]"
                       style={{ transformOrigin: 'top right' }}
                     >
-                      {/* Google Drive */}
-                      <div className="p-1.5">
+                      {/* Google Drive & Snapshot Vault */}
+                      <div className="p-1.5 space-y-0.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -746,6 +784,19 @@ export const AppShell: React.FC<AppShellProps> = ({
                             {driveUser && driveToken ? 'Bağlı' : 'Aç'}
                           </span>
                         </button>
+                        {onOpenHealthVault && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFileMenuOpen(false);
+                              onOpenHealthVault('vault');
+                            }}
+                            className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[#141926] hover:bg-[#EDF6F0] hover:text-[#15694B] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
+                          >
+                            <ShieldCheck className="w-4 h-4 text-[#15694B] shrink-0" />
+                            <span className="truncate">Sağlık &amp; Anlık Yedek Kasası</span>
+                          </button>
+                        )}
                       </div>
 
                       {/* JSON Backup */}

@@ -31,6 +31,7 @@ import {
 import { MobileQuickActionTarget } from './MobileQuickActionSheet';
 import { getSubjectColorSpec } from '../utils/subjectColors';
 import { isCardBlockLocked } from '../utils/cardLockUtils';
+import { SOFT_CONSTRAINT_PRESETS, SoftConstraintProfile } from '../types/saas';
 
 interface MobileTimelineViewProps {
   previewType: 'teacher' | 'class' | 'room';
@@ -49,6 +50,8 @@ interface MobileTimelineViewProps {
   isDistributing?: boolean;
   onAutoDistribute?: () => void;
   onRedistributeUnlocked?: () => void;
+  softProfile?: SoftConstraintProfile;
+  onUpdateSoftProfile?: (profile: SoftConstraintProfile) => void;
   canUndo?: boolean;
   onUndo?: () => void;
   onStartPlacePoolCard?: (card: any) => void;
@@ -143,6 +146,8 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
   isDistributing = false,
   onAutoDistribute,
   onRedistributeUnlocked,
+  softProfile,
+  onUpdateSoftProfile,
   canUndo = false,
   onUndo,
   onStartPlacePoolCard,
@@ -1268,9 +1273,44 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
                 )}
               </div>
 
-              {(onAutoDistribute || onRedistributeUnlocked) && unplacedCourses.length > 0 && (
-                <div className="p-3 bg-white border-t border-[#ECE9E2] pb-safe space-y-2">
-                  {onAutoDistribute && (
+              {(onAutoDistribute || onRedistributeUnlocked) && (
+                <div className="p-3 bg-white border-t border-[#ECE9E2] pb-safe space-y-2.5">
+                  {softProfile && onUpdateSoftProfile && (
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-semibold text-[#5A6275]">Dağıtım Modu</div>
+                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-[#F3F2EE] border border-[#E6E3DC]">
+                        {(
+                          [
+                            { id: 'fast', label: 'Hızlı' },
+                            { id: 'balanced', label: 'Dengeli' },
+                            { id: 'zero_gaps', label: 'Sıfır Pencere' },
+                          ] as const
+                        ).map((opt) => {
+                          const active = softProfile.presetId === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                onUpdateSoftProfile({
+                                  ...SOFT_CONSTRAINT_PRESETS[opt.id].profile,
+                                })
+                              }
+                              className={`min-h-[36px] rounded-lg text-xs cursor-pointer transition-colors touch-manipulation ${
+                                active
+                                  ? 'bg-white text-[#26356B] font-bold shadow-2xs'
+                                  : 'text-[#5A6275] font-medium'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {onAutoDistribute && unplacedCourses.length > 0 && (
                     <button
                       type="button"
                       disabled={isDistributing}
@@ -1281,7 +1321,11 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
                       className="btn-tactile w-full min-h-[46px] rounded-xl bg-[#26356B] hover:bg-[#1B2652] disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer touch-manipulation"
                     >
                       <Wand2 className={`w-4 h-4 ${isDistributing ? 'animate-spin' : ''}`} />
-                      <span>{isDistributing ? 'Dağıtılıyor...' : 'Otomatik Dağıtımı Başlat'}</span>
+                      <span>
+                        {isDistributing
+                          ? 'Dağıtılıyor...'
+                          : `Otomatik Dağıtımı Başlat (${unplacedCourses.length} Kart)`}
+                      </span>
                     </button>
                   )}
                   {onRedistributeUnlocked && (

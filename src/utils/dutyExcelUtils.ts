@@ -1,7 +1,9 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+import { CORPORATE_EXCEL_PALETTE, loadExcelJS, triggerBlobDownload } from './exportLoaders';
 import { getAcademicWeekIndex, getShiftedTeachersForDay, getAdminForDutyDate, isOfficialHoliday } from './dutyRotationUtils';
 
 interface ExportRangeOptions {
+  schoolName?: string;
   startDate: string;
   endDate: string;
   dutyLocations: string[];
@@ -24,6 +26,7 @@ interface ExportRangeOptions {
 }
 
 interface ExportWeeklyOptions {
+  schoolName?: string;
   activeDays: { id: number; name: string }[];
   dutyLocations: string[];
   dutyAssignments: Record<string, string[]>;
@@ -36,43 +39,44 @@ interface ExportWeeklyOptions {
   attentionRules?: string;
 }
 
-// Styling Constants for Professional Presentation
+// Corporate Warm Porcelain & Deep Indigo-Navy Presentation Palette
 const PALETTE = {
-  headerBg: '1E293B',        // Slate 800 (Dark Navy/Slate)
-  headerText: 'FFFFFF',
-  subHeaderBg: 'F1F5F9',     // Slate 100
-  titleBg: '0F172A',         // Slate 900
-  accentYellow: 'FEF08A',    // Soft warm yellow for key locations
-  accentYellowBorder: 'CA8A04',
-  weekendBg: 'E2E8F0',       // Slate 200
-  weekendText: '475569',     // Slate 600
-  holidayBg: 'FEE2E2',       // Rose 100
-  holidayText: '991B1B',     // Rose 800
-  borderDark: '000000',      // Crisp black border
-  borderMedium: '64748B',    // Slate 500
-  borderLight: 'CBD5E1',     // Slate 300
-  zebraRowBg: 'F8FAFC',      // Slate 50
-  adminBg: 'FEF9C3',         // Amber 100 for admin column header
+  headerBg: CORPORATE_EXCEL_PALETTE.headerBg,
+  headerText: CORPORATE_EXCEL_PALETTE.headerText,
+  subHeaderBg: CORPORATE_EXCEL_PALETTE.subHeaderBg,
+  titleBg: CORPORATE_EXCEL_PALETTE.titleBg,
+  accentYellow: 'FEF3C7',
+  accentYellowBorder: 'B45309',
+  weekendBg: CORPORATE_EXCEL_PALETTE.weekendBg,
+  weekendText: CORPORATE_EXCEL_PALETTE.weekendText,
+  holidayBg: CORPORATE_EXCEL_PALETTE.holidayBg,
+  holidayText: CORPORATE_EXCEL_PALETTE.holidayText,
+  borderDark: CORPORATE_EXCEL_PALETTE.borderDark,
+  borderMedium: CORPORATE_EXCEL_PALETTE.borderMedium,
+  borderLight: CORPORATE_EXCEL_PALETTE.borderLight,
+  zebraRowBg: CORPORATE_EXCEL_PALETTE.zebraRowBg,
+  adminBg: CORPORATE_EXCEL_PALETTE.accentWarmBg,
 };
 
 const thinBorder: Partial<ExcelJS.Borders> = {
-  top: { style: 'thin', color: { argb: 'FF000000' } },
-  left: { style: 'thin', color: { argb: 'FF000000' } },
-  bottom: { style: 'thin', color: { argb: 'FF000000' } },
-  right: { style: 'thin', color: { argb: 'FF000000' } },
+  top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+  left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+  bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+  right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
 };
 
 const mediumBorder: Partial<ExcelJS.Borders> = {
-  top: { style: 'medium', color: { argb: 'FF000000' } },
-  left: { style: 'medium', color: { argb: 'FF000000' } },
-  bottom: { style: 'medium', color: { argb: 'FF000000' } },
-  right: { style: 'medium', color: { argb: 'FF000000' } },
+  top: { style: 'medium', color: { argb: 'FF26356B' } },
+  left: { style: 'thin', color: { argb: 'FF26356B' } },
+  bottom: { style: 'medium', color: { argb: 'FF26356B' } },
+  right: { style: 'thin', color: { argb: 'FF26356B' } },
 };
 
 /**
  * Professional Range Duty Schedule Excel Export
  */
 export async function exportDutyRangeToExcel({
+  schoolName = '',
   startDate,
   endDate,
   dutyLocations,
@@ -93,6 +97,11 @@ export async function exportDutyRangeToExcel({
   generalRules = '',
   attentionRules = ''
 }: ExportRangeOptions) {
+  const ExcelJS = await loadExcelJS();
+  const resolvedSchoolTitle =
+    schoolName && schoolName.trim() && schoolName.trim() !== 'Belirtilmedi'
+      ? schoolName.trim().toLocaleUpperCase('tr-TR')
+      : 'OKUL MÜDÜRLÜĞÜ';
   const dayNamesTR = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 
   const isPrincipal = (name: string) => {
@@ -118,18 +127,19 @@ export async function exportDutyRangeToExcel({
   const endFormatted = `${String(e.getDate()).padStart(2, '0')}.${String(e.getMonth() + 1).padStart(2, '0')}.${e.getFullYear()}`;
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Atatürk Ortaokulu';
-  workbook.lastModifiedBy = 'Nöbet Sistemi';
+  workbook.creator = resolvedSchoolTitle;
+  workbook.lastModifiedBy = 'Kuantum Pro Nöbet Sistemi';
   workbook.created = new Date();
 
   const ws = workbook.addWorksheet('Nöbet Çizelgesi', {
-    views: [{ showGridLines: true }],
+    views: [{ showGridLines: true, state: 'frozen', ySplit: 4 }],
     pageSetup: {
       orientation: 'landscape',
       paperSize: 9, // A4
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
+      printTitlesRow: '1:4',
       margins: {
         left: 0.3,
         right: 0.3,
@@ -143,10 +153,10 @@ export async function exportDutyRangeToExcel({
 
   const totalCols = 2 + dutyLocations.length + 1; // Tarih + Gün + Locations + Nöbetçi Md. Yrd.
 
-  // 1. Title Row 1: School Title
-  const titleRow1 = ws.addRow(['ATATÜRK ORTAOKULU MÜDÜRLÜĞÜ NÖBET ÇİZELGESİ']);
+  // 1. Title Row 1: Dynamic School Title
+  const titleRow1 = ws.addRow([`${resolvedSchoolTitle} NÖBET ÇİZELGESİ`]);
   ws.mergeCells(1, 1, 1, totalCols);
-  titleRow1.height = 24;
+  titleRow1.height = 26;
   titleRow1.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
   titleRow1.alignment = { horizontal: 'center', vertical: 'middle' };
   titleRow1.fill = {
@@ -158,8 +168,8 @@ export async function exportDutyRangeToExcel({
   // 2. Title Row 2: Date Range Subtitle
   const titleRow2 = ws.addRow([`${startFormatted} - ${endFormatted} TARİH ARALIĞI NÖBET DAĞITIM LİSTESİ`]);
   ws.mergeCells(2, 1, 2, totalCols);
-  titleRow2.height = 19;
-  titleRow2.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF1E293B' } };
+  titleRow2.height = 20;
+  titleRow2.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF1D2A59' } };
   titleRow2.alignment = { horizontal: 'center', vertical: 'middle' };
   titleRow2.fill = {
     type: 'pattern',
@@ -322,10 +332,11 @@ export async function exportDutyRangeToExcel({
           isPrincipal
         });
 
-        const teacherCols = shiftedTeachers.map(tList => tList.join(', ') || '-');
+        const teacherCols = shiftedTeachers.map(tList => tList.join('\n') || '-');
+        const maxTeachersInCell = Math.max(1, ...shiftedTeachers.map(tList => tList.length));
         const rowValues = [dayStr, dayName, ...teacherCols, currentAdmin];
         const row = ws.addRow(rowValues);
-        row.height = 18;
+        row.height = Math.max(20, maxTeachersInCell * 14 + 4);
 
         const isEven = overallDayIndex % 2 === 0;
 
@@ -422,9 +433,10 @@ export async function exportDutyRangeToExcel({
   ws.mergeCells(rulesStartRow, splitCol + 1, rulesStartRow + 5, totalCols);
   const signatureCell = ws.getCell(rulesStartRow, splitCol + 1);
   const todayFormatted = new Date().toLocaleDateString('tr-TR');
-  const signatureContent = `... UYGUNDUR ...\n${todayFormatted}\n\n\n${(principalName || 'HİDAYET AS').trim().toUpperCase()}\n${principalTitle || 'Okul Müdürü'}`;
+  const resolvedPrincipal = (principalName || '').trim().toLocaleUpperCase('tr-TR') || 'OKUL MÜDÜRÜ';
+  const signatureContent = `... UYGUNDUR ...\n${todayFormatted}\n\n\n${resolvedPrincipal}\n${principalTitle || 'Okul Müdürü'}`;
   signatureCell.value = signatureContent;
-  signatureCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
+  signatureCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF141926' } };
   signatureCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   signatureCell.border = thinBorder;
   signatureCell.fill = {
@@ -446,20 +458,14 @@ export async function exportDutyRangeToExcel({
   // Write and trigger download in browser
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const url = window.URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `Nobet_Cizelgesi_${startFormatted}_${endFormatted}.xlsx`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  window.URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, `Nobet_Cizelgesi_${startFormatted}_${endFormatted}.xlsx`);
 }
 
 /**
  * Professional Weekly Duty Schedule Excel Export
  */
 export async function exportWeeklyDutyToExcel({
+  schoolName = '',
   activeDays,
   dutyLocations,
   dutyAssignments,
@@ -471,6 +477,12 @@ export async function exportWeeklyDutyToExcel({
   generalRules = '',
   attentionRules = ''
 }: ExportWeeklyOptions) {
+  const ExcelJS = await loadExcelJS();
+  const resolvedSchoolTitle =
+    schoolName && schoolName.trim() && schoolName.trim() !== 'Belirtilmedi'
+      ? schoolName.trim().toLocaleUpperCase('tr-TR')
+      : 'OKUL MÜDÜRLÜĞÜ';
+
   const isPrincipal = (name: string) => {
     if (!name) return false;
     const n = name.trim().toLocaleLowerCase('tr-TR');
@@ -482,17 +494,19 @@ export async function exportWeeklyDutyToExcel({
   };
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Atatürk Ortaokulu';
+  workbook.creator = resolvedSchoolTitle;
+  workbook.lastModifiedBy = 'Kuantum Pro Nöbet Sistemi';
   workbook.created = new Date();
 
   const ws = workbook.addWorksheet('Haftalık Nöbet', {
-    views: [{ showGridLines: true }],
+    views: [{ showGridLines: true, state: 'frozen', ySplit: 4 }],
     pageSetup: {
       orientation: 'landscape',
       paperSize: 9, // A4
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
+      printTitlesRow: '1:4',
       margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
     }
   });
@@ -500,9 +514,9 @@ export async function exportWeeklyDutyToExcel({
   const totalCols = 1 + activeDays.length; // Nöbet Yeri + Günler
 
   // 1. Title Row 1
-  const title1 = ws.addRow(['ATATÜRK ORTAOKULU MÜDÜRLÜĞÜ']);
+  const title1 = ws.addRow([resolvedSchoolTitle]);
   ws.mergeCells(1, 1, 1, totalCols);
-  title1.height = 24;
+  title1.height = 26;
   title1.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
   title1.alignment = { horizontal: 'center', vertical: 'middle' };
   title1.fill = {
@@ -514,8 +528,8 @@ export async function exportWeeklyDutyToExcel({
   // 2. Title Row 2
   const title2 = ws.addRow(['HAFTALIK NÖBET DAĞITIM ÇİZELGESİ']);
   ws.mergeCells(2, 1, 2, totalCols);
-  title2.height = 19;
-  title2.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1E293B' } };
+  title2.height = 20;
+  title2.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1D2A59' } };
   title2.alignment = { horizontal: 'center', vertical: 'middle' };
   title2.fill = {
     type: 'pattern',
@@ -570,14 +584,16 @@ export async function exportWeeklyDutyToExcel({
   let curRowIdx = 6;
   dutyLocations.forEach((loc, idx) => {
     const locValues = [loc];
+    let maxLines = 1;
     activeDays.forEach(day => {
       const key = `${loc}_${day.id}`;
       const assigned = (dutyAssignments[key] || []).filter(t => !isPrincipal(t));
-      locValues.push(assigned.join(', ') || '-');
+      maxLines = Math.max(maxLines, assigned.length);
+      locValues.push(assigned.join('\n') || '-');
     });
 
     const row = ws.addRow(locValues);
-    row.height = 19;
+    row.height = Math.max(20, maxLines * 14 + 4);
     const isEven = idx % 2 === 0;
 
     for (let c = 1; c <= totalCols; c++) {
@@ -590,14 +606,14 @@ export async function exportWeeklyDutyToExcel({
       };
 
       if (c === 1) {
-        cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
+        cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF141926' } };
         cell.fill = {
           type: 'pattern',
           pattern: 'solid',
-          fgColor: { argb: isEven ? 'FFF1F5F9' : 'FFE2E8F0' }
+          fgColor: { argb: isEven ? 'FFEDF0FA' : 'FFE3E8F6' }
         };
       } else {
-        cell.font = { name: 'Calibri', size: 9, bold: false, color: { argb: 'FF000000' } };
+        cell.font = { name: 'Calibri', size: 9, bold: false, color: { argb: 'FF141926' } };
         if (!isEven) {
           cell.fill = {
             type: 'pattern',
@@ -633,15 +649,16 @@ export async function exportWeeklyDutyToExcel({
   rulesCell.fill = {
     type: 'pattern',
     pattern: 'solid',
-    fgColor: { argb: 'FFF8FAFC' }
+    fgColor: { argb: 'FFF9F8F5' }
   };
 
   ws.mergeCells(rulesStartRow, splitCol + 1, rulesStartRow + 5, totalCols);
   const signatureCell = ws.getCell(rulesStartRow, splitCol + 1);
   const todayFormatted = new Date().toLocaleDateString('tr-TR');
-  const signatureContent = `... UYGUNDUR ...\n${todayFormatted}\n\n\n${(principalName || 'HİDAYET AS').trim().toUpperCase()}\n${principalTitle || 'Okul Müdürü'}`;
+  const resolvedPrincipal = (principalName || '').trim().toLocaleUpperCase('tr-TR') || 'OKUL MÜDÜRÜ';
+  const signatureContent = `... UYGUNDUR ...\n${todayFormatted}\n\n\n${resolvedPrincipal}\n${principalTitle || 'Okul Müdürü'}`;
   signatureCell.value = signatureContent;
-  signatureCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
+  signatureCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF141926' } };
   signatureCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   signatureCell.border = thinBorder;
   signatureCell.fill = {
@@ -658,12 +675,5 @@ export async function exportWeeklyDutyToExcel({
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const url = window.URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `Haftalik_Nobet_Dagilim_Cizelgesi.xlsx`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  window.URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, 'Haftalik_Nobet_Dagilim_Cizelgesi.xlsx');
 }

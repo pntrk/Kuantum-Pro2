@@ -37,10 +37,8 @@ import {
   Download,
   Palette,
 } from "lucide-react";
-import ExcelJS from "exceljs";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import { ROBOTO_REGULAR_BASE64 } from "../utils/turkishPdfFont";
+import type ExcelJS from "exceljs";
+import { applyTurkishFontToDoc, loadExcelJS, loadPdfKit } from "../utils/exportLoaders";
 import { loadLogoImageAsset, resolveSchoolLogoUrl } from "../utils/schoolLogoUtils";
 import {
   SchoolViewScope,
@@ -1070,7 +1068,10 @@ export function ExportReportingModal({
   const generatePDF = async () => {
     setIsExportingPDF(true);
     try {
-      const logoAsset = await loadLogoImageAsset(schoolLogoUrl);
+      const [{ jsPDF, autoTable, robotoBase64 }, logoAsset] = await Promise.all([
+        loadPdfKit(),
+        loadLogoImageAsset(schoolLogoUrl),
+      ]);
       const isSchool = exportType === "school";
       const pdfFormat = isSchool ? schoolPaperSize : "a4";
       const pdf = new jsPDF({
@@ -1079,11 +1080,8 @@ export function ExportReportingModal({
         format: pdfFormat,
       });
 
-      // Register Turkish-compatible Unicode TTF Font
-      pdf.addFileToVFS("Roboto-Regular.ttf", ROBOTO_REGULAR_BASE64);
-      pdf.addFont("Roboto-Regular.ttf", "Roboto", "normal");
-      pdf.addFont("Roboto-Regular.ttf", "Roboto", "bold");
-      pdf.setFont("Roboto", "normal");
+      // Register Turkish-compatible Unicode TTF Font (cached on-demand)
+      applyTurkishFontToDoc(pdf, robotoBase64);
 
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
@@ -1807,6 +1805,7 @@ export function ExportReportingModal({
 
   // 3. Professional Excel Export with ExcelJS (Full Turkish Unicode UTF-8 & Rich Styling)
   const generateExcel = async () => {
+    const ExcelJS = await loadExcelJS();
     const wb = new ExcelJS.Workbook();
     wb.creator = "Ders Programı & Nöbet Sistemi";
     wb.lastModifiedBy = (schoolInfo?.name && schoolInfo.name !== 'Belirtilmedi' ? schoolInfo.name : 'Kuantum Pro');

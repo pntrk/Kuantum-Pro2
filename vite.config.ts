@@ -64,10 +64,26 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
-      dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
+      dedupe: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
     },
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'motion/react', 'lodash', 'lucide-react'],
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'motion/react',
+        'lodash',
+        'lucide-react',
+        'lz-string',
+        'qrcode.react',
+        'exceljs',
+        'xlsx',
+        'jspdf',
+        'jspdf-autotable',
+        'html2canvas',
+      ],
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',

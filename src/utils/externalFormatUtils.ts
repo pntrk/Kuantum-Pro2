@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
-import ExcelJS from 'exceljs';
 import { CourseCard, SchedulesMap, SchoolSettings } from '../types/workerMessages';
+import { CORPORATE_EXCEL_PALETTE, loadExcelJS, triggerBlobDownload } from './exportLoaders';
 
 export interface ParsedExternalWorkspace {
   teachers: string[];
@@ -664,8 +664,11 @@ export function buildWorkspaceFromValidatedExcel(
 }
 
 export async function downloadBilsaEokulTemplateExcel(): Promise<void> {
+  const ExcelJS = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Ders Yükü (Bilsa-eOkul)');
+  const ws = wb.addWorksheet('Ders Yükü (Bilsa-eOkul)', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
   ws.columns = [
     { header: 'Öğretmen', key: 'teacher', width: 24 },
     { header: 'Sınıf / Şube', key: 'cls', width: 14 },
@@ -676,8 +679,13 @@ export async function downloadBilsaEokulTemplateExcel(): Promise<void> {
   ];
 
   const headerRow = ws.getRow(1);
-  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF3730A3' } };
+  headerRow.height = 24;
+  headerRow.font = { name: 'Calibri', bold: true, color: { argb: 'FFFFFFFF' } };
+  headerRow.fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FF' + CORPORATE_EXCEL_PALETTE.titleBg },
+  };
 
   const samples = [
     { teacher: 'Ayhan Kaya', cls: '5-A', subject: 'Türkçe', hours: 5, blocks: '2+2+1', room: '' },
@@ -691,14 +699,7 @@ export async function downloadBilsaEokulTemplateExcel(): Promise<void> {
   const blob = new Blob([buf], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'KuantumPro_Bilsa_eOkul_Sablon.xlsx';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, 'KuantumPro_Bilsa_eOkul_Sablon.xlsx');
 }
 
 export async function exportEokulBilsaExcelWorkbook(params: {
@@ -709,13 +710,16 @@ export async function exportEokulBilsaExcelWorkbook(params: {
   unplacedCourses: CourseCard[];
   schoolSettings: SchoolSettings;
 }): Promise<void> {
+  const ExcelJS = await loadExcelJS();
   const { schoolName, teachers, schedules, unplacedCourses, schoolSettings } = params;
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Kuantum Pro';
   wb.lastModifiedBy = schoolName || 'Kuantum Pro';
 
   // Sheet 1: Bilsa / e-Okul Ders Yükü Listesi
-  const wsLoad = wb.addWorksheet('e-Okul Ders Yükü');
+  const wsLoad = wb.addWorksheet('e-Okul Ders Yükü', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
   wsLoad.columns = [
     { header: 'Öğretmen', key: 'teacher', width: 24 },
     { header: 'Sınıf / Şube', key: 'cls', width: 14 },
@@ -724,8 +728,13 @@ export async function exportEokulBilsaExcelWorkbook(params: {
     { header: 'Dağılım (Blok)', key: 'blocks', width: 16 },
     { header: 'Derslik', key: 'room', width: 18 },
   ];
-  wsLoad.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  wsLoad.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+  wsLoad.getRow(1).height = 24;
+  wsLoad.getRow(1).font = { name: 'Calibri', bold: true, color: { argb: 'FFFFFFFF' } };
+  wsLoad.getRow(1).fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FF' + CORPORATE_EXCEL_PALETTE.titleBg },
+  };
 
   const grouped: Record<string, { teacher: string; cls: string; subject: string; blocks: number[]; room: string }> = {};
   const seenBlock = new Set<string>();

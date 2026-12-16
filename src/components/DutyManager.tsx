@@ -4307,6 +4307,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             onPrintWeekly={() => executePrint('weekly', printYear, printMonth)}
             onPrintMonthly={() => executePrint('monthly', printYear, printMonth)}
             onExportRangeExcel={() => exportDutyRangeToExcel({
+              schoolName: schoolInfo?.name,
               startDate: printStartDate,
               endDate: printEndDate,
               dutyLocations,
@@ -4328,6 +4329,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
               attentionRules
             })}
             onExportWeeklyExcel={() => exportWeeklyDutyToExcel({
+              schoolName: schoolInfo?.name,
               activeDays,
               dutyLocations,
               dutyAssignments,

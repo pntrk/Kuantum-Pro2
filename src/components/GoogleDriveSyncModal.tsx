@@ -32,8 +32,7 @@ import {
   getStoredAccessToken,
   clearStoredAccessToken,
   isTokenValid,
-  ensureValidAccessToken,
-  refreshAccessTokenSilently
+  ensureValidAccessToken
 } from '../services/googleDriveService';
 
 interface GoogleDriveSyncModalProps {
@@ -209,18 +208,12 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
     }
   };
 
-  // Ensure an active token exists, checking validity, persistent storage, and silent renewal first
+  // Ensure an active token exists in memory, renewing via Firebase Auth popup when needed
   const getOrRenewToken = async (forcePrompt = false): Promise<string | null> => {
     if (!forcePrompt) {
       if (isTokenValid()) {
         const stored = accessToken || getStoredAccessToken();
         if (stored) return stored;
-      }
-      // Attempt silent background refresh before prompting user
-      const silentToken = await refreshAccessTokenSilently();
-      if (silentToken && currentUser) {
-        onAuthSuccess(currentUser, silentToken);
-        return silentToken;
       }
     }
     try {

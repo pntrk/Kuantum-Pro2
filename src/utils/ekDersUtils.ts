@@ -1,10 +1,10 @@
-import ExcelJS from 'exceljs';
 import {
   CoverAcknowledgement,
   DEFAULT_PAYROLL_SETTINGS,
   PayrollSettings,
 } from '../types/saas';
 import { SchedulesMap, SchoolSettings } from '../types/workerMessages';
+import { CORPORATE_EXCEL_PALETTE, loadExcelJS, triggerBlobDownload } from './exportLoaders';
 import { printHtmlViaHiddenIframe } from './schoolMasterSheetUtils';
 
 export interface CalendarDayMeta {
@@ -463,6 +463,7 @@ export async function exportKbsEkDersExcel(params: {
   rows: TeacherMonthlyPayrollRow[];
   totals: { lesson: number; duty: number; cover: number; prep: number; guidance: number; grand: number };
 }): Promise<void> {
+  const ExcelJS = await loadExcelJS();
   const { schoolName, principalName, year, month, days, rows, totals } = params;
   const monthLabel = `${TURKISH_MONTH_NAMES[month - 1]} ${year}`;
   const wb = new ExcelJS.Workbook();
@@ -470,16 +471,29 @@ export async function exportKbsEkDersExcel(params: {
   wb.lastModifiedBy = schoolName || 'Kuantum Pro';
 
   const ws = wb.addWorksheet('KBS Ek Ders Puantajı', {
-    pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    views: [{ state: 'frozen', xSplit: 2, ySplit: 2, showGridLines: true }],
+    pageSetup: {
+      orientation: 'landscape',
+      paperSize: 9,
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      printTitlesRow: '1:2',
+    },
   });
 
   const totalCols = 2 + days.length + 6;
   ws.mergeCells(1, 1, 1, totalCols);
   const titleCell = ws.getCell(1, 1);
   titleCell.value = `${(schoolName || 'OKUL MÜDÜRLÜĞÜ').toLocaleUpperCase('tr-TR')} — ${monthLabel.toLocaleUpperCase('tr-TR')} AYLIK EK DERS PUANTAJ CETVELİ (KBS)`;
-  titleCell.font = { bold: true, size: 12 };
+  titleCell.font = { name: 'Calibri', bold: true, size: 12, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FF' + CORPORATE_EXCEL_PALETTE.titleBg },
+  };
   titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.getRow(1).height = 24;
+  ws.getRow(1).height = 26;
 
   const headerValues = [
     'Sıra',
@@ -493,14 +507,18 @@ export async function exportKbsEkDersExcel(params: {
     'TOPLAM',
   ];
   const headerRow = ws.addRow(headerValues);
-  headerRow.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
+  headerRow.font = { name: 'Calibri', bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
   headerRow.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   headerRow.height = 28;
   headerRow.eachCell((cell) => {
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF' + CORPORATE_EXCEL_PALETTE.headerBg },
+    };
     cell.border = {
       top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-      bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      bottom: { style: 'medium', color: { argb: 'FF26356B' } },
       left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
       right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
     };
@@ -587,14 +605,10 @@ export async function exportKbsEkDersExcel(params: {
   const blob = new Blob([buf], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${(schoolName || 'Okul').replace(/\s+/g, '_')}_EkDers_Puantaj_${year}_${String(month).padStart(2, '0')}.xlsx`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(
+    blob,
+    `${(schoolName || 'Okul').replace(/\s+/g, '_')}_EkDers_Puantaj_${year}_${String(month).padStart(2, '0')}.xlsx`
+  );
 }
 
 export function printOfficialPuantajReport(params: {

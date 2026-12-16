@@ -68,39 +68,25 @@ export interface GoogleDriveApiError extends Error {
   helpLink?: string;
 }
 
+// In-memory expiry timestamp for the cached OAuth access token (never persisted to localStorage)
+let cachedTokenExpiry = 0;
+
 /**
- * Check if the stored access token is still valid (not expired)
+ * Check if the in-memory access token is still valid (not expired)
  */
 export const isTokenValid = (): boolean => {
-  try {
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-    const expiry = localStorage.getItem(TOKEN_EXPIRY_KEY);
-    if (!token) return false;
-    if (!expiry) return true;
-    const expiryTime = Number(expiry);
-    // Consider token valid if at least 90 seconds remain before expiration
-    return Date.now() < (expiryTime - 90 * 1000);
-  } catch {
-    return false;
-  }
+  if (!cachedAccessToken) return false;
+  if (!cachedTokenExpiry) return true;
+  // Consider token valid if at least 90 seconds remain before expiration
+  return Date.now() < (cachedTokenExpiry - 90 * 1000);
 };
 
 /**
- * Retrieve stored token from memory or localStorage (verifying expiration)
+ * Retrieve cached token from memory (verifying expiration when requested)
  */
 export const getStoredAccessToken = (onlyIfValid = false): string | null => {
   if (onlyIfValid && !isTokenValid()) return null;
-  if (cachedAccessToken) return cachedAccessToken;
-  try {
-    const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (stored) {
-      cachedAccessToken = stored;
-      return stored;
-    }
-  } catch (e) {
-    // localStorage might be restricted in some contexts
-  }
-  return null;
+  return cachedAccessToken;
 };
 
 /**
@@ -117,28 +103,29 @@ export const getCachedDriveUser = (): User | null => {
 };
 
 /**
- * Persist access token in memory and localStorage
+ * Cache access token strictly in memory and purge any legacy localStorage token entries
  */
 export const saveAccessToken = (token: string, expiresInSeconds: number = 3600) => {
   cachedAccessToken = token;
+  cachedTokenExpiry = Date.now() + Math.max(300, expiresInSeconds) * 1000;
   try {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    const expiryTimestamp = Date.now() + Math.max(300, expiresInSeconds) * 1000;
-    localStorage.setItem(TOKEN_EXPIRY_KEY, String(expiryTimestamp));
-  } catch (e) {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(TOKEN_EXPIRY_KEY);
+  } catch {
     // ignore
   }
 };
 
 /**
- * Clear stored token
+ * Clear cached access token
  */
 export const clearStoredAccessToken = () => {
   cachedAccessToken = null;
+  cachedTokenExpiry = 0;
   try {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(TOKEN_EXPIRY_KEY);
-  } catch (e) {
+  } catch {
     // ignore
   }
 };
@@ -150,112 +137,30 @@ export const scheduleTokenRefresh = (_expiresInSeconds: number = 3600) => {
   if (refreshTimer) clearTimeout(refreshTimer);
 };
 
-// Google Identity Services (GIS) Token Client for user-initiated fast renewal
-let gisTokenClient: any = null;
-let gisErrorHandler: ((err: any) => void) | null = null;
-let lastGisPopupClosedByUser = false;
-let isRefreshingSilent = false;
-
-declare global {
-  interface Window {
-    google?: any;
-  }
-}
-
-export const initGisTokenClient = () => {
-  if (gisTokenClient) return gisTokenClient;
-  if (typeof window !== 'undefined' && window.google?.accounts?.oauth2) {
-    try {
-      gisTokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: firebaseConfig.oAuthClientId,
-        scope: 'https://www.googleapis.com/auth/drive.file',
-        callback: () => {}, // Overridden dynamically per request
-        error_callback: (err: any) => {
-          if (gisErrorHandler) gisErrorHandler(err);
-        }
-      });
-      return gisTokenClient;
-    } catch (e) {
-      console.warn('GIS TokenClient başlatma uyarısı:', e);
-    }
-  }
-  return null;
-};
+/**
+ * Deprecated GIS token client initializer kept as a safe no-op.
+ * Direct GIS initTokenClient fails with 400 origin_mismatch on dynamic preview origins;
+ * all Google Drive authentication is routed through Firebase Auth (signInWithPopup).
+ */
+export const initGisTokenClient = () => null;
 
 /**
- * Renew token via GIS using login_hint.
- * NOTE: Because GIS requestAccessToken opens a browser popup window,
- * this MUST ONLY be called when allowInteractive is true (user clicked a button).
+ * Safe compatibility wrapper kept for callers; returns current valid in-memory token if any,
+ * without invoking GIS initTokenClient (which causes origin_mismatch).
  */
 export const refreshAccessTokenSilently = async (): Promise<string | null> => {
-  if (isRefreshingSilent) return null;
-  const email = auth.currentUser?.email || localStorage.getItem(USER_EMAIL_KEY);
-  if (!email) return null;
-
-  lastGisPopupClosedByUser = false;
-  isRefreshingSilent = true;
-  try {
-    const client = initGisTokenClient();
-    if (client) {
-      const tokenPromise = new Promise<string | null>((resolve) => {
-        let settled = false;
-        const finish = (value: string | null) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          gisErrorHandler = null;
-          resolve(value);
-        };
-
-        const timer = setTimeout(() => finish(null), 8000);
-        gisErrorHandler = (err: any) => {
-          if (err?.type === 'popup_closed') {
-            lastGisPopupClosedByUser = true;
-          }
-          finish(null);
-        };
-        client.callback = (resp: any) => {
-          if (resp?.access_token) {
-            const expiresIn = resp.expires_in ? Number(resp.expires_in) : 3600;
-            saveAccessToken(resp.access_token, expiresIn);
-            const activeUser = auth.currentUser || getCachedDriveUser();
-            if (activeUser) {
-              notifyAuthListeners(activeUser, resp.access_token);
-            }
-            finish(resp.access_token);
-          } else {
-            finish(null);
-          }
-        };
-        try {
-          client.requestAccessToken({ prompt: '', hint: email });
-        } catch {
-          finish(null);
-        }
-      });
-
-      const token = await tokenPromise;
-      if (token) return token;
-    }
-  } catch (err) {
-    console.warn('GIS token yenileme denemesi:', err);
-  } finally {
-    isRefreshingSilent = false;
-    gisErrorHandler = null;
-  }
-  return null;
+  return isTokenValid() ? cachedAccessToken : null;
 };
 
 /**
  * Ensure a valid access token exists.
  * IMPORTANT: When allowInteractive is false (startup, background sync, focus),
- * this NEVER opens any popup window—it strictly checks the stored token validity.
+ * this NEVER opens any popup window—it strictly checks the in-memory token validity.
  */
 export const ensureValidAccessToken = async (allowInteractive = false): Promise<string | null> => {
-  // 1. If currently stored token is still valid, return it immediately without any popup
-  if (isTokenValid()) {
-    const token = getStoredAccessToken();
-    if (token) return token;
+  // 1. If currently cached token is still valid, return it immediately without any popup
+  if (isTokenValid() && cachedAccessToken) {
+    return cachedAccessToken;
   }
 
   // Token is missing or expired — clear stale token
@@ -268,17 +173,7 @@ export const ensureValidAccessToken = async (allowInteractive = false): Promise<
     return null;
   }
 
-  // 3. Interactive renewal (user explicitly clicked Reconnect / Sync button)
-  if (auth.currentUser || localStorage.getItem(USER_EMAIL_KEY)) {
-    try {
-      const fastToken = await refreshAccessTokenSilently();
-      if (fastToken) return fastToken;
-      if (lastGisPopupClosedByUser) return null;
-    } catch {
-      // ignore and fall back to signInWithGoogle
-    }
-  }
-
+  // 3. Interactive renewal via Firebase Auth signInWithPopup (uses authorized Firebase authDomain)
   try {
     const result = await signInWithGoogle(false, false);
     return result?.accessToken ?? null;
