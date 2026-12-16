@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   MapPin, Plus, Users, Calendar, ClipboardCheck, AlertCircle,
   CheckCircle2, Wand2, Printer, AlertTriangle, X, ShieldCheck,
@@ -103,6 +103,7 @@ export default function DutySummaryTab({
   commitCoversForDate = () => {},
   selectedCoverDate,
   setSelectedCoverDate,
+  selectedCoverDayId,
   coverDay,
   coverDayScheduleIdx,
   selectedCoverDIdx,
@@ -136,6 +137,8 @@ export default function DutySummaryTab({
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
   const [summaryShareScope, setSummaryShareScope] = useState<string>('AUTO');
   const [collapsedAbsentTeachers, setCollapsedAbsentTeachers] = useState<Record<string, boolean>>({});
+  const dateSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const absentSheetDragYRef = useRef<number | null>(null);
   
   // Modals & Popups (Multi-Teacher Selection)
   const [showAddAbsentModal, setShowAddAbsentModal] = useState(false);
@@ -809,102 +812,127 @@ export default function DutySummaryTab({
   return (
     <div className="flex flex-col gap-2.5 sm:gap-3 pb-4 sm:pb-6 touch-manipulation" id="duty-summary-root">
       
-      {/* 1. TOP HEADER: DATE & WEEKDAY STRIP (Compact mobile controls & guaranteed 5-day fit) */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-2.5 sm:p-3.5 rounded-2xl shadow-xs border border-indigo-900/30 flex flex-col gap-2 w-full max-w-full overflow-hidden touch-manipulation">
+      {/* 1. TOP HEADER: WARM PORCELAIN DATE & SWIPEABLE WEEKDAY STRIP */}
+      <div
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          dateSwipeStartRef.current = { x: t.clientX, y: t.clientY };
+        }}
+        onTouchEnd={(e) => {
+          if (!dateSwipeStartRef.current) return;
+          const t = e.changedTouches[0];
+          const dx = t.clientX - dateSwipeStartRef.current.x;
+          const dy = t.clientY - dateSwipeStartRef.current.y;
+          dateSwipeStartRef.current = null;
+          if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            shiftCoverDate(dx < 0 ? 1 : -1);
+          }
+        }}
+        className="bg-white text-[#141926] p-3 sm:p-3.5 rounded-2xl shadow-2xs border border-[#E6E3DC] flex flex-col gap-2.5 w-full max-w-full overflow-hidden touch-manipulation"
+      >
         {/* Date Row */}
-        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-1.5 w-full touch-manipulation">
-          <div className="flex items-center justify-between sm:justify-start gap-1.5 flex-wrap min-w-0 touch-manipulation">
-            <span className="text-xs sm:text-sm font-extrabold tracking-tight text-white flex items-center gap-1 truncate touch-manipulation">
-              <Calendar className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-              <span className="truncate">{getFormattedDate(selectedCoverDate)}</span>
-            </span>
-            {selectedCoverDate === new Date().toISOString().split('T')[0] && (
-              <span className="text-[9px] font-black uppercase bg-emerald-500 text-white px-1.5 py-0.2 rounded-full shadow-2xs shrink-0">
-                Bugün
+        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 w-full touch-manipulation">
+          <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap min-w-0 touch-manipulation">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Calendar className="w-4 h-4 text-[#26356B] shrink-0" />
+              <span className="text-[13px] sm:text-sm font-bold tracking-tight text-[#141926] truncate tabular-nums">
+                {getFormattedDate(selectedCoverDate)}
               </span>
-            )}
-            <span 
+              {selectedCoverDate === new Date().toISOString().split('T')[0] && (
+                <span className="text-[11px] font-bold text-[#15694B] shrink-0">
+                  · Bugün
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
               onClick={() => setRotateTeachers(!rotateTeachers)}
-              className="text-[9px] sm:text-[10px] font-black bg-indigo-500/30 hover:bg-indigo-500/50 text-indigo-200 border border-indigo-400/30 px-2 py-0.5 rounded-lg flex items-center gap-1 shrink-0 cursor-pointer transition-all active:scale-95 select-none" 
+              className="text-[11px] font-bold bg-[#EDF0FA] hover:bg-[#E1E6F7] text-[#26356B] border border-[#C7D0EE] px-2.5 py-1 rounded-xl flex items-center gap-1.5 shrink-0 cursor-pointer transition-all min-h-[34px] btn-tactile select-none tabular-nums" 
               title="Öğretmen nöbet yeri rotasyon durumunu değiştirmek için tıklayın"
             >
-              <RefreshCw className={`w-3 h-3 text-indigo-300 shrink-0 ${rotateTeachers ? 'animate-spin-once' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[#26356B] shrink-0 ${rotateTeachers ? 'animate-spin-once' : ''}`} />
               <span className="hidden sm:inline">{rotateTeachers ? `${academicWeekIdx + 1}. Hafta ${rotationShiftAmount > 0 ? `(${rotationShiftAmount} Rotasyonlu)` : '(Ana Düzen)'}` : 'Sabit Düzen'}</span>
               <span className="sm:hidden">{rotateTeachers ? `${academicWeekIdx + 1}.H ${rotationShiftAmount > 0 ? `R+${rotationShiftAmount}` : 'Ana'}` : 'Sabit'}</span>
-            </span>
+            </button>
           </div>
 
-          {/* Date Controls - Ultra Compact Mobile Buttons */}
+          {/* Date Controls - 44px Ergonomic Mobile Row */}
           <div className="flex items-center gap-1 w-full sm:w-auto justify-end shrink-0 touch-manipulation">
-            <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-xl border border-white/15 w-full sm:w-auto justify-between sm:justify-end touch-manipulation">
+            <div className="flex items-center gap-1 bg-[#F7F6F2] p-1 rounded-xl border border-[#E6E3DC] w-full sm:w-auto justify-between sm:justify-end touch-manipulation">
               <button 
+                type="button"
                 onClick={() => shiftCoverDate(-1)} 
-                className="p-1 hover:bg-white/20 active:bg-white/30 rounded-lg text-white transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center active:scale-95 flex-1 sm:flex-none touch-manipulation"
+                aria-label="Önceki Gün"
+                className="hover:bg-white active:bg-[#EFECE6] rounded-lg text-[#4B5263] hover:text-[#141926] transition-colors min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center btn-tactile touch-manipulation"
                 title="Önceki Gün"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
               <button 
+                type="button"
                 onClick={setTodayCoverDate} 
-                className="px-2 py-0.5 hover:bg-white/20 active:bg-white/30 rounded-lg text-[10px] font-bold text-white transition-colors min-h-[36px] flex items-center justify-center active:scale-95 flex-1 sm:flex-none touch-manipulation"
+                className="px-2.5 hover:bg-white active:bg-[#EFECE6] rounded-lg text-xs font-bold text-[#26356B] transition-colors min-h-[40px] sm:min-h-[36px] flex items-center justify-center btn-tactile touch-manipulation"
                 title="Bugüne Git"
               >
                 Bugün
               </button>
               <button 
+                type="button"
                 onClick={() => shiftCoverDate(1)} 
-                className="p-1 hover:bg-white/20 active:bg-white/30 rounded-lg text-white transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center active:scale-95 flex-1 sm:flex-none touch-manipulation"
+                aria-label="Sonraki Gün"
+                className="hover:bg-white active:bg-[#EFECE6] rounded-lg text-[#4B5263] hover:text-[#141926] transition-colors min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center btn-tactile touch-manipulation"
                 title="Sonraki Gün"
               >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
 
-              <div className="h-3.5 w-px bg-white/20 my-auto mx-0.5" />
+              <div className="h-5 w-px bg-[#E6E3DC] my-auto mx-0.5" />
 
-              <div className="flex items-center justify-center gap-0.5 bg-white/10 px-1 py-0.5 rounded-lg border border-white/15 min-h-[36px] shrink-0 max-w-[100px] touch-manipulation">
+              <div className="flex items-center justify-center bg-white px-2 rounded-lg border border-[#E6E3DC] min-h-[40px] sm:min-h-[36px] shrink-0 flex-1 sm:flex-none sm:w-[126px] touch-manipulation">
                 <input 
                   type="date" 
                   value={selectedCoverDate} 
                   onChange={e => setSelectedCoverDate(e.target.value)}
-                  className="bg-transparent text-white border-none outline-none font-bold text-[10px] cursor-pointer [color-scheme:dark] w-full text-center"
+                  className="bg-transparent text-[#141926] border-none outline-none font-bold text-xs cursor-pointer w-full text-center tabular-nums"
                 />
               </div>
             </div>
           </div>
         </div>
 
-        {/* Weekday Strip - All 7 Days of the Week (Pazartesi - Pazar) Visible At a Glance */}
-        <div className="pt-1.5 border-t border-white/10 w-full">
-          <div className="grid grid-cols-7 gap-0.5 sm:gap-1 w-full">
+        {/* Weekday Strip - All 7 Days Visible At a Glance */}
+        <div className="pt-2 border-t border-[#EFECE6] w-full">
+          <div className="grid grid-cols-7 gap-1 w-full">
             {weekDaysForCover.map((day) => {
               const isSelected = day.isSelected;
               const isToday = day.isToday;
               const isWeekend = day.dayId === 6 || day.dayId === 7;
               return (
                 <button
+                  type="button"
                   key={day.dateStr}
                   onClick={() => setSelectedCoverDate(day.dateStr)}
-                  className={`flex flex-col items-center justify-center py-1 sm:py-1.5 px-0.5 rounded-xl transition-all min-h-[42px] sm:min-h-[44px] border active:scale-95 touch-manipulation cursor-pointer w-full min-w-0 overflow-hidden ${
+                  className={`flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all min-h-[48px] sm:min-h-[46px] border btn-tactile touch-manipulation cursor-pointer w-full min-w-0 overflow-hidden ${
                     isSelected
-                      ? 'bg-white text-indigo-950 border-white font-black shadow-md ring-2 ring-indigo-400 z-10'
+                      ? 'bg-[#26356B] text-white border-[#26356B] font-bold shadow-xs z-10'
                       : isWeekend
-                        ? 'bg-white/5 hover:bg-white/15 text-indigo-200/70 border-white/5 font-semibold'
-                        : 'bg-white/10 hover:bg-white/20 text-white border-white/10 font-bold'
+                        ? 'bg-[#F7F6F2]/60 hover:bg-[#EFECE6] text-[#8E95A4] border-transparent font-medium'
+                        : 'bg-[#F7F6F2] hover:bg-[#EFECE6] text-[#141926] border-[#E6E3DC] font-semibold'
                   }`}
                   title={`${day.fullName} - ${day.dateStr}`}
                 >
-                  <div className="flex items-center justify-center gap-0.5 w-full min-w-0 touch-manipulation">
-                    <span className="text-[9.5px] sm:text-xs leading-none font-extrabold truncate">{day.shortName}</span>
+                  <div className="flex items-center justify-center gap-0.5 w-full min-w-0">
+                    <span className="text-[10.5px] sm:text-xs leading-none font-bold truncate">{day.shortName}</span>
                     {isToday && (
-                      <span className={`w-1.2 h-1.2 sm:w-1.5 sm:h-1.5 rounded-full shrink-0 ${isSelected ? 'bg-indigo-600' : 'bg-emerald-400'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isSelected ? 'bg-emerald-300' : 'bg-[#15694B]'}`} />
                     )}
                   </div>
-                  <span className={`text-[9px] sm:text-[10px] mt-0.5 leading-none font-black truncate ${
+                  <span className={`text-[11px] sm:text-xs mt-1 leading-none font-bold tabular-nums truncate ${
                     isSelected 
-                      ? 'text-indigo-900' 
+                      ? 'text-[#C7D0EE]' 
                       : isWeekend 
-                        ? 'text-indigo-300/70' 
-                        : 'text-indigo-200'
+                        ? 'text-[#A0A6B4]' 
+                        : 'text-[#4B5263]'
                   }`}>
                     {day.dayNumber}
                   </span>
@@ -917,15 +945,16 @@ export default function DutySummaryTab({
 
       {/* Weekend Notice */}
       {selectedCoverDIdx === -1 ? (
-        <div className="bg-white border border-slate-200 p-8 rounded-2xl text-center flex flex-col items-center justify-center gap-3 shadow-sm touch-manipulation">
-          <AlertTriangle className="w-12 h-12 text-amber-500" />
-          <h4 className="font-bold text-slate-800 text-lg">Hafta Sonu Seçildi</h4>
-          <p className="text-slate-500 text-sm max-w-md">
+        <div className="bg-white border border-[#E6E3DC] p-8 rounded-2xl text-center flex flex-col items-center justify-center gap-3 shadow-2xs touch-manipulation">
+          <AlertTriangle className="w-11 h-11 text-[#B45309]" />
+          <h4 className="font-bold text-[#141926] text-base sm:text-lg">Hafta Sonu Seçildi</h4>
+          <p className="text-[#717889] text-xs sm:text-sm max-w-md">
             Hafta sonları standart ders programı ve nöbet görevleri bulunmamaktadır.
           </p>
           <button 
+            type="button"
             onClick={setTodayCoverDate}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-sm transition-all active:scale-95 min-h-[44px] touch-manipulation"
+            className="bg-[#26356B] hover:bg-[#1B2652] text-white px-6 py-3 rounded-xl font-bold text-sm shadow-xs transition-all btn-tactile min-h-[44px] touch-manipulation"
           >
             Bugüne Git
           </button>
@@ -933,20 +962,21 @@ export default function DutySummaryTab({
       ) : (
         <>
           {/* 2. SUB-VIEW SELECTOR: 3 Equal-Width Touch Tabs */}
-          <div className="bg-slate-200/90 p-1 rounded-2xl grid grid-cols-3 gap-1 border border-slate-300/60 shadow-2xs w-full mb-2.5">
+          <div className="bg-[#EFECE6] p-1 rounded-2xl grid grid-cols-3 gap-1 border border-[#E6E3DC] w-full">
             <button
+              type="button"
               onClick={() => setActiveSubView('vacant')}
-              className={`py-1.5 px-1 text-[11px] sm:text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1 sm:gap-1.5 min-h-[42px] sm:min-h-[42px] touch-manipulation active:scale-95 ${
+              className={`py-2 px-1.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 min-h-[44px] touch-manipulation btn-tactile ${
                 activeSubView === 'vacant'
-                  ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-500'
-                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/50'
+                  ? 'bg-[#26356B] text-white shadow-2xs'
+                  : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/60'
               }`}
             >
-              <Zap className={`w-3.5 h-3.5 shrink-0 ${activeSubView === 'vacant' ? 'text-amber-300' : 'text-amber-600'}`} />
+              <Zap className={`w-3.5 h-3.5 shrink-0 ${activeSubView === 'vacant' ? 'text-amber-300' : 'text-[#B45309]'}`} />
               <span className="truncate">Devamsızlık</span>
               {absentTeachersList.length > 0 && (
-                <span className={`text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full font-black shrink-0 ${
-                  activeSubView === 'vacant' ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-900'
+                <span className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                  activeSubView === 'vacant' ? 'bg-white/20 text-white' : 'bg-[#FEF7EC] text-[#92400E]'
                 }`}>
                   {absentTeachersList.length}
                 </span>
@@ -954,31 +984,33 @@ export default function DutySummaryTab({
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveSubView('duties')}
-              className={`py-1.5 px-1 text-[11px] sm:text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1 sm:gap-1.5 min-h-[42px] sm:min-h-[42px] touch-manipulation active:scale-95 ${
+              className={`py-2 px-1.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 min-h-[44px] touch-manipulation btn-tactile ${
                 activeSubView === 'duties'
-                  ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-500'
-                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/50'
+                  ? 'bg-[#26356B] text-white shadow-2xs'
+                  : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/60'
               }`}
             >
-              <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${activeSubView === 'duties' ? 'text-indigo-200' : 'text-indigo-600'}`} />
+              <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${activeSubView === 'duties' ? 'text-[#C7D0EE]' : 'text-[#26356B]'}`} />
               <span className="truncate">Gün Özeti</span>
-              <span className={`text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full font-black shrink-0 ${
-                activeSubView === 'duties' ? 'bg-indigo-800 text-white' : 'bg-slate-200 text-slate-700'
+              <span className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                activeSubView === 'duties' ? 'bg-white/20 text-white' : 'bg-white text-[#4B5263]'
               }`}>
                 {assignedTeachers.length}
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveSubView('attendance')}
-              className={`py-1.5 px-1 text-[11px] sm:text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1 sm:gap-1.5 min-h-[42px] sm:min-h-[42px] touch-manipulation active:scale-95 ${
+              className={`py-2 px-1.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 min-h-[44px] touch-manipulation btn-tactile ${
                 activeSubView === 'attendance'
-                  ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-500'
-                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/50'
+                  ? 'bg-[#26356B] text-white shadow-2xs'
+                  : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/60'
               }`}
             >
-              <Users className={`w-3.5 h-3.5 shrink-0 ${activeSubView === 'attendance' ? 'text-indigo-200' : 'text-rose-500'}`} />
+              <Users className={`w-3.5 h-3.5 shrink-0 ${activeSubView === 'attendance' ? 'text-[#C7D0EE]' : 'text-[#B91C1C]'}`} />
               <span className="truncate">İzin/Rapor</span>
             </button>
           </div>
@@ -990,15 +1022,18 @@ export default function DutySummaryTab({
             <div className="flex flex-col gap-3 touch-manipulation">
               {/* Absent Teachers & Lessons List */}
               {absentTeachersWithLessons.length === 0 ? (
-                <div className="bg-emerald-50/70 border border-emerald-200 p-6 sm:p-8 rounded-2xl text-center flex flex-col items-center justify-center gap-2 shadow-2xs touch-manipulation">
-                  <CheckCircle2 className="w-10 h-10 sm:w-12 sm:h-12 text-emerald-600" />
-                  <h4 className="font-black text-emerald-900 text-sm sm:text-base">Bugün Tüm Öğretmenler Okulda</h4>
-                  <p className="text-xs text-emerald-700 max-w-sm">
+                <div className="bg-white border border-[#E6E3DC] p-6 sm:p-8 rounded-2xl text-center flex flex-col items-center justify-center gap-2.5 shadow-2xs touch-manipulation">
+                  <div className="w-12 h-12 rounded-2xl bg-[#ECFDF5] border border-emerald-200 flex items-center justify-center text-[#15694B]">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <h4 className="font-bold text-[#141926] text-sm sm:text-base">Bugün Tüm Öğretmenler Okulda</h4>
+                  <p className="text-xs text-[#717889] max-w-sm leading-relaxed">
                     Herhangi bir izinli veya raporlu öğretmen bildirilmedi. Boş ders oluşmadı.
                   </p>
                   <button
+                    type="button"
                     onClick={handleOpenAddAbsentModal}
-                    className="mt-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl text-xs font-bold transition-all min-h-[42px] sm:min-h-[42px] flex items-center gap-1.5 shadow-2xs active:scale-95 touch-manipulation"
+                    className="mt-1 bg-[#26356B] hover:bg-[#1B2652] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[44px] flex items-center gap-1.5 shadow-2xs btn-tactile touch-manipulation"
                   >
                     <Plus className="w-4 h-4" /> Gelmeyen Personel Bildir
                   </button>
@@ -1013,21 +1048,21 @@ export default function DutySummaryTab({
                     const canReset = absentTeachersList.length > 0 && (assignedVacantCount > 0 || lockedSlotsCount > 0 || hasLockedBatch);
 
                     return (
-                      <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-2.5 bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-2xs touch-manipulation">
-                        <div className="flex items-center gap-x-2 gap-y-1 text-xs text-slate-600 font-semibold flex-wrap tabular-nums touch-manipulation">
-                          <span className="font-black text-slate-900">{absentTeachersList.length} Gelmeyen</span>
-                          <span aria-hidden="true" className="text-slate-300">·</span>
+                      <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-2.5 bg-white p-3 sm:p-3.5 rounded-2xl border border-[#E6E3DC] shadow-2xs touch-manipulation">
+                        <div className="flex items-center gap-x-2 gap-y-1 text-xs text-[#4B5263] font-semibold flex-wrap tabular-nums touch-manipulation">
+                          <span className="font-bold text-[#141926]">{absentTeachersList.length} Gelmeyen</span>
+                          <span aria-hidden="true" className="text-[#D5D0C5]">·</span>
                           <span>{totalVacantCount} Boş Ders</span>
                           {unassignedVacantCount > 0 && (
                             <>
-                              <span aria-hidden="true" className="text-slate-300">·</span>
-                              <span className="text-rose-700 font-bold">{unassignedVacantCount} Vekil Bekliyor</span>
+                              <span aria-hidden="true" className="text-[#D5D0C5]">·</span>
+                              <span className="text-[#B91C1C] font-bold">{unassignedVacantCount} Vekil Bekliyor</span>
                             </>
                           )}
                           {lockedSlotsCount > 0 && (
                             <>
-                              <span aria-hidden="true" className="text-slate-300">·</span>
-                              <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                              <span aria-hidden="true" className="text-[#D5D0C5]">·</span>
+                              <span className="inline-flex items-center gap-1 text-[#15694B] font-bold">
                                 <Lock className="w-3 h-3 shrink-0" /> {lockedSlotsCount} Kilitli
                               </span>
                             </>
@@ -1035,26 +1070,39 @@ export default function DutySummaryTab({
                         </div>
                         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto touch-manipulation">
                           <button
+                            type="button"
                             onClick={handleOpenAddAbsentModal}
-                            className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation active:scale-95 transition-all shadow-2xs"
+                            className="bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-bold px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation btn-tactile transition-all shadow-2xs"
                           >
                             <Plus className="w-4 h-4 shrink-0" />
                             <span>Personel Ekle</span>
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleAutoAssignCovers()}
                             disabled={absentTeachersList.length === 0}
                             title={hasLockedBatch && hasUnlockedBatch ? 'Mevcut kilitli dağıtımı bozmadan yeni eklenenleri dağıt' : 'Kilitli olmayan boş derslere otomatik nöbetçi ata'}
-                            className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation active:scale-95 transition-all shadow-2xs disabled:opacity-50"
+                            className="bg-[#B45309] hover:bg-[#92400E] text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation btn-tactile transition-all shadow-2xs disabled:opacity-50"
                           >
                             <Wand2 className="w-4 h-4 shrink-0" />
-                            <span>{hasLockedBatch && hasUnlockedBatch ? 'Ek Grubu Dağıt' : 'Dağıt'}</span>
+                            <span>{hasLockedBatch && hasUnlockedBatch ? 'Ek Grubu Dağıt' : 'Otomatik Dağıt'}</span>
                           </button>
+                          {assignedVacantCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => openShareModal ? openShareModal() : setShowShareModal(true)}
+                              className="col-span-2 sm:col-span-1 sm:w-auto bg-[#15694B] hover:bg-[#10533B] text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation btn-tactile transition-all shadow-2xs"
+                            >
+                              <Share2 className="w-4 h-4 shrink-0" />
+                              <span>WhatsApp Tebliğ Paylaş</span>
+                            </button>
+                          )}
                           {canReset && (
                             <button
+                              type="button"
                               onClick={() => setShowResetConfirmModal(true)}
                               title="Tüm kilitleri kaldır ve tüm devamsızlar için baştan dağıtım yap"
-                              className="col-span-2 sm:col-span-1 sm:w-auto bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 hover:border-rose-300 text-xs font-bold px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation active:scale-95 transition-all shadow-2xs"
+                              className="col-span-2 sm:col-span-1 sm:w-auto bg-white hover:bg-[#FEF2F2] text-[#B91C1C] border border-rose-200 hover:border-rose-300 text-xs font-bold px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap touch-manipulation btn-tactile transition-all shadow-2xs"
                             >
                               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                               <span>Tümünü Sıfırla ve Yeniden Dağıt</span>
@@ -1292,13 +1340,13 @@ export default function DutySummaryTab({
                                                     type="button"
                                                     onClick={() => toggleCoverSlotLock(slot.key)}
                                                     title={isSlotLocked ? 'Bu atama kilitli. Kilidi açmak için tıklayın.' : 'Atamayı kilitle'}
-                                                    className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1 whitespace-nowrap min-h-[36px] transition-colors touch-manipulation active:scale-95 ${
+                                                    className={`text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 whitespace-nowrap min-h-[42px] sm:min-h-[36px] transition-colors touch-manipulation btn-tactile ${
                                                       isSlotLocked
-                                                        ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200/80'
-                                                        : 'bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300'
+                                                        ? 'bg-[#ECFDF5] text-[#15694B] border border-emerald-200 hover:bg-emerald-100'
+                                                        : 'bg-white border border-[#E6E3DC] text-[#4B5263] hover:text-[#15694B] hover:border-emerald-300'
                                                     }`}
                                                   >
-                                                    {isSlotLocked ? <Lock className="w-3 h-3 text-emerald-700 shrink-0" /> : <Unlock className="w-3 h-3 text-slate-400 shrink-0" />}
+                                                    {isSlotLocked ? <Lock className="w-3.5 h-3.5 text-[#15694B] shrink-0" /> : <Unlock className="w-3.5 h-3.5 text-[#717889] shrink-0" />}
                                                     <span>{isSlotLocked ? 'Kilitli' : 'Atandı'}</span>
                                                   </button>
                                                 ) : isOptional ? (
@@ -1610,23 +1658,24 @@ export default function DutySummaryTab({
                 </div>
 
                 {/* WhatsApp & Copy Action Bar for Today's Duties */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
-                  <div className="text-[11px] text-slate-500 font-semibold flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>Günün nöbetçi çizelgesini tek tıkla öğretmen grubuna iletin:</span>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1.5 border-t border-[#EFECE6]">
+                  <div className="text-[11px] text-[#717889] font-medium flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#15694B] shrink-0" />
+                    <span>Günün nöbetçi çizelgesini tek tıkla öğretmen grubuna iletin</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <a
                       href={`https://wa.me/?text=${encodeURIComponent(generateDailyDutyWhatsAppText())}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95 touch-manipulation"
+                      className="flex-1 sm:flex-none bg-[#15694B] hover:bg-[#10533B] text-white font-bold text-xs px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow-2xs min-h-[44px] transition-all btn-tactile touch-manipulation"
                       title="Günün nöbet çizelgesini WhatsApp ile gönder"
                     >
-                      <Send className="w-3.5 h-3.5" />
+                      <Send className="w-3.5 h-3.5 shrink-0" />
                       <span>WhatsApp Nöbet Tebliği</span>
                     </a>
                     <button
+                      type="button"
                       onClick={() => {
                         navigator.clipboard.writeText(generateDailyDutyWhatsAppText());
                         if (window.navigator && window.navigator.vibrate) {
@@ -1635,10 +1684,11 @@ export default function DutySummaryTab({
                         setSuccessMessage("Günün nöbet listesi panoya kopyalandı!");
                         setTimeout(() => setSuccessMessage(''), 3000);
                       }}
-                      className="bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-bold text-xs px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 border border-slate-200 transition-all active:scale-95 touch-manipulation"
+                      aria-label="Metni Kopyala"
+                      className="bg-[#F7F6F2] hover:bg-[#EFECE6] text-[#4B5263] font-bold text-xs px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 border border-[#E6E3DC] min-h-[44px] min-w-[44px] transition-all btn-tactile touch-manipulation"
                       title="Metni Kopyala"
                     >
-                      <Copy className="w-3.5 h-3.5" />
+                      <Copy className="w-4 h-4 shrink-0" />
                       <span className="hidden sm:inline">Kopyala</span>
                     </button>
                   </div>
@@ -1646,82 +1696,84 @@ export default function DutySummaryTab({
               </div>
 
               {/* Mobile Optimization Controls & Navigation Toolbar */}
-              <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col gap-2.5 touch-manipulation">
+              <div className="bg-white p-3 rounded-2xl border border-[#E6E3DC] shadow-2xs flex flex-col gap-2.5 touch-manipulation">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
                   {/* View Mode Toggle (Card vs Table) */}
-                  <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
+                  <div className="flex items-center justify-between sm:justify-start gap-1 bg-[#F0EFEA] p-1 rounded-xl border border-[#E6E3DC]">
                     <button
+                      type="button"
                       onClick={() => setDutyViewMode('card')}
-                      className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition-all active:scale-95 touch-manipulation ${
+                      className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold min-h-[40px] transition-all btn-tactile touch-manipulation ${
                         dutyViewMode === 'card'
-                          ? 'bg-white text-indigo-700 shadow-2xs border border-indigo-100'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white text-[#26356B] shadow-2xs'
+                          : 'text-[#4B5263] hover:text-[#141926]'
                       }`}
                       title="Mobil ekranlar için dikey akıcı kart görünümü"
                     >
-                      <LayoutGrid className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
                       <span>Kart Görünümü</span>
-                      <span className="text-[9px] bg-indigo-50 text-indigo-600 font-bold px-1.5 py-0.2 rounded-full hidden xs:inline">
-                        Mobil
-                      </span>
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => setDutyViewMode('table')}
-                      className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition-all active:scale-95 touch-manipulation ${
+                      className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold min-h-[40px] transition-all btn-tactile touch-manipulation ${
                         dutyViewMode === 'table'
-                          ? 'bg-white text-indigo-700 shadow-2xs border border-indigo-100'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white text-[#26356B] shadow-2xs'
+                          : 'text-[#4B5263] hover:text-[#141926]'
                       }`}
                       title="Klasik geniş tablo görünümü"
                     >
-                      <Table2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <Table2 className="w-3.5 h-3.5 shrink-0" />
                       <span>Tablo Görünümü</span>
                     </button>
                   </div>
 
                   {/* Section Jump / Filter Selector */}
-                  <div className="flex items-center gap-1 overflow-x-auto touch-pan-x pb-0.5 custom-scrollbar">
+                  <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x pb-0.5 hide-scrollbar">
                     <button
+                      type="button"
                       onClick={() => setDutySectionFilter('all')}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all touch-manipulation ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap min-h-[40px] transition-all touch-manipulation ${
                         dutySectionFilter === 'all'
-                          ? 'bg-indigo-600 text-white shadow-2xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          ? 'bg-[#26356B] text-white shadow-2xs'
+                          : 'bg-[#F0EFEA] text-[#4B5263] hover:bg-[#E6E3DC]'
                       }`}
                     >
                       Tümü
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => setDutySectionFilter('locations')}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 touch-manipulation ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap min-h-[40px] transition-all flex items-center gap-1.5 touch-manipulation tabular-nums ${
                         dutySectionFilter === 'locations'
-                          ? 'bg-indigo-600 text-white shadow-2xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          ? 'bg-[#26356B] text-white shadow-2xs'
+                          : 'bg-[#F0EFEA] text-[#4B5263] hover:bg-[#E6E3DC]'
                       }`}
                     >
-                      <MapPin className="w-3 h-3 shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
                       <span>Nöbet Bölgeleri</span>
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                        dutySectionFilter === 'locations' ? 'bg-indigo-800 text-white' : 'bg-slate-200 text-slate-700'
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                        dutySectionFilter === 'locations' ? 'bg-white/20 text-white' : 'bg-white text-[#4B5263]'
                       }`}>
                         {filteredDutyLocations.length}
                       </span>
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => setDutySectionFilter('vacant')}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 touch-manipulation ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap min-h-[40px] transition-all flex items-center gap-1.5 touch-manipulation tabular-nums ${
                         dutySectionFilter === 'vacant'
-                          ? 'bg-indigo-600 text-white shadow-2xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          ? 'bg-[#26356B] text-white shadow-2xs'
+                          : 'bg-[#F0EFEA] text-[#4B5263] hover:bg-[#E6E3DC]'
                       }`}
                     >
-                      <Clock className="w-3 h-3 shrink-0" />
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
                       <span>Vekalet Çizelgesi</span>
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                        dutySectionFilter === 'vacant' ? 'bg-indigo-800 text-white' : 'bg-slate-200 text-slate-700'
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                        dutySectionFilter === 'vacant' ? 'bg-white/20 text-white' : 'bg-white text-[#4B5263]'
                       }`}>
                         {filteredVacantLessons.length}
                       </span>
@@ -1730,52 +1782,56 @@ export default function DutySummaryTab({
                 </div>
 
                 {/* Search & Status Quick Filter Bar */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1 border-t border-slate-100">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-[#EFECE6]">
                   <div className="relative flex-1">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-[#717889] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={dutySearch}
                       onChange={(e) => setDutySearch(e.target.value)}
                       placeholder="Öğretmen, nöbet yeri veya ders ara..."
-                      className="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50/80 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-medium"
+                      className="w-full pl-9 pr-10 py-2 text-[16px] sm:text-xs bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl focus:outline-hidden focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] focus:bg-white transition-all font-medium text-[#141926] placeholder-[#717889] min-h-[44px] sm:min-h-[38px]"
                     />
                     {dutySearch && (
                       <button
+                        type="button"
                         onClick={() => setDutySearch('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                        aria-label="Aramayı temizle"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#717889] hover:text-[#141926] min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-4 h-4" />
                       </button>
                     )}
                   </div>
 
-                  {/* Status Pills */}
-                  <div className="flex items-center gap-1 overflow-x-auto touch-pan-x pb-0.5">
+                  {/* Status Filters */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x pb-0.5 hide-scrollbar">
                     <button
+                      type="button"
                       onClick={() => setDutyStatusFilter('all')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg whitespace-nowrap transition-all touch-manipulation ${
+                      className={`px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap min-h-[40px] transition-all touch-manipulation ${
                         dutyStatusFilter === 'all'
-                          ? 'bg-slate-800 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          ? 'bg-[#141926] text-white'
+                          : 'bg-[#F0EFEA] text-[#4B5263] hover:bg-[#E6E3DC]'
                       }`}
                     >
                       Hepsi
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => setDutyStatusFilter('issues')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg whitespace-nowrap transition-all flex items-center gap-1 touch-manipulation ${
+                      className={`px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap min-h-[40px] transition-all flex items-center gap-1.5 touch-manipulation tabular-nums ${
                         dutyStatusFilter === 'issues'
-                          ? 'bg-rose-600 text-white'
-                          : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60'
+                          ? 'bg-[#B91C1C] text-white'
+                          : 'bg-[#FEF2F2] text-[#B91C1C] hover:bg-rose-100 border border-rose-200/70'
                       }`}
                     >
-                      <AlertTriangle className="w-3 h-3 shrink-0" />
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                       <span>Sorunlu / Eksik</span>
                       {(absentDutyStaff.length > 0 || unassignedVacantCount > 0) && (
-                        <span className={`text-[9px] px-1 rounded-full font-black ${
-                          dutyStatusFilter === 'issues' ? 'bg-rose-800 text-white' : 'bg-rose-200 text-rose-900'
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                          dutyStatusFilter === 'issues' ? 'bg-white/20 text-white' : 'bg-rose-200/70 text-[#B91C1C]'
                         }`}>
                           {absentDutyStaff.length + unassignedVacantCount}
                         </span>
@@ -1783,14 +1839,15 @@ export default function DutySummaryTab({
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => setDutyStatusFilter('covered')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg whitespace-nowrap transition-all flex items-center gap-1 touch-manipulation ${
+                      className={`px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap min-h-[40px] transition-all flex items-center gap-1.5 touch-manipulation ${
                         dutyStatusFilter === 'covered'
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/60'
+                          ? 'bg-[#15694B] text-white'
+                          : 'bg-[#ECFDF5] text-[#15694B] hover:bg-emerald-100 border border-emerald-200/70'
                       }`}
                     >
-                      <CheckCircle2 className="w-3 h-3 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>Tamamlananlar</span>
                     </button>
                   </div>
@@ -1801,29 +1858,30 @@ export default function DutySummaryTab({
               {/* SECTION 1: NÖBET BÖLGELERİ */}
               {/* =============================================================== */}
               {(dutySectionFilter === 'all' || dutySectionFilter === 'locations') && (
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-                  <div className="p-2.5 sm:p-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2 touch-manipulation">
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                      <MapPin className="w-4 h-4 text-indigo-600 shrink-0" />
-                      <h4 className="font-black text-slate-800 text-xs sm:text-sm">
-                        Nöbet Bölgeleri ve Görevli Öğretmen Kadrosu
+                <div className="bg-white rounded-2xl border border-[#E6E3DC] shadow-2xs overflow-hidden">
+                  <div className="p-3 sm:p-3.5 bg-[#F7F6F2] border-b border-[#E6E3DC] flex flex-wrap justify-between items-center gap-2 touch-manipulation">
+                    <div className="flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-[#26356B] shrink-0" />
+                      <h4 className="font-bold text-[#141926] text-xs sm:text-sm">
+                        Nöbet Bölgeleri ve Görevli Kadrosu
                       </h4>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
-                      <span className="bg-white px-2 py-0.5 rounded-lg border border-slate-200">
-                        {filteredDutyLocations.length} Bölge
-                      </span>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4B5263] tabular-nums">
+                      <span>{filteredDutyLocations.length} Bölge</span>
                       {absentDutyStaff.length > 0 && (
-                        <span className="bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3 text-rose-500 shrink-0" />
-                          <span>{absentDutyStaff.length} Eksik</span>
-                        </span>
+                        <>
+                          <span aria-hidden="true" className="text-[#D5D0C5]">·</span>
+                          <span className="text-[#B91C1C] font-bold flex items-center gap-1">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                            <span>{absentDutyStaff.length} Eksik</span>
+                          </span>
+                        </>
                       )}
                     </div>
                   </div>
 
                   {filteredDutyLocations.length === 0 ? (
-                    <div className="p-6 text-center text-slate-400 text-xs font-semibold">
+                    <div className="p-6 text-center text-[#717889] text-xs font-medium">
                       Arama veya filtreleme kriterine uygun nöbet bölgesi bulunamadı.
                     </div>
                   ) : dutyViewMode === 'card' ? (
@@ -1836,36 +1894,49 @@ export default function DutySummaryTab({
                         return (
                           <div
                             key={loc}
-                            className={`rounded-xl border p-2.5 sm:p-3 transition-all ${
+                            className={`rounded-xl border p-3 transition-all ${
                               hasAbsent
-                                ? 'bg-rose-50/30 border-rose-200/80 shadow-2xs'
+                                ? 'bg-[#FEF2F2]/40 border-rose-200/90 shadow-2xs'
                                 : assigned.length === 0
-                                ? 'bg-amber-50/20 border-amber-200/70 border-dashed'
-                                : 'bg-white border-slate-200/80 shadow-2xs hover:border-indigo-200'
+                                ? 'bg-[#FEF7EC]/40 border-[#F5D9A6] border-dashed'
+                                : 'bg-white border-[#E6E3DC] shadow-2xs hover:border-[#26356B]/30'
                             }`}
                           >
-                            {/* Card Header: Location Name & Status Badge */}
-                            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-2">
-                              <div className="flex items-center gap-1.5">
-                                <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-                                  hasAbsent ? 'bg-rose-100 text-rose-700' : 'bg-indigo-50 text-indigo-600'
+                            {/* Card Header: Location Name, Status & 1-Tap Quick Edit */}
+                            <div className="flex items-center justify-between gap-2 border-b border-[#EFECE6] pb-2 mb-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                  hasAbsent ? 'bg-rose-100 text-[#B91C1C]' : 'bg-[#EDF0FA] text-[#26356B]'
                                 }`}>
                                   <MapPin className="w-3.5 h-3.5" />
                                 </div>
-                                <span className="font-black text-slate-800 text-xs sm:text-sm">
-                                  {loc}
-                                </span>
+                                <div className="min-w-0">
+                                  <span className="font-bold text-[#141926] text-xs sm:text-sm truncate block">
+                                    {loc}
+                                  </span>
+                                  <span className={`text-[11px] font-semibold tabular-nums ${
+                                    assigned.length === 0
+                                      ? 'text-[#B45309]'
+                                      : hasAbsent
+                                        ? 'text-[#B91C1C]'
+                                        : 'text-[#15694B]'
+                                  }`}>
+                                    {assigned.length === 0 ? 'Görevli Yok' : `${assigned.length} Nöbetçi`}
+                                  </span>
+                                </div>
                               </div>
 
-                              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
-                                assigned.length === 0
-                                  ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                                  : hasAbsent
-                                  ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              }`}>
-                                {assigned.length === 0 ? 'Görevli Yok' : `${assigned.length} Nöbetçi`}
-                              </span>
+                              {Number(selectedCoverDayId) > 0 && selectedCoverDIdx >= 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectingCell({ loc, dayId: Number(selectedCoverDayId), dIdx: selectedCoverDIdx })}
+                                  className="min-h-[38px] px-2.5 rounded-xl bg-[#F7F6F2] hover:bg-[#EDF0FA] text-[#26356B] border border-[#E6E3DC] text-[11px] font-bold flex items-center gap-1 shrink-0 btn-tactile touch-manipulation"
+                                  title={`${loc} nöbetçilerini düzenle`}
+                                >
+                                  <Edit className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Düzenle</span>
+                                </button>
+                              )}
                             </div>
 
                             {/* Assigned Teachers List */}
@@ -2310,46 +2381,51 @@ export default function DutySummaryTab({
               {/* Search & Filter Bar */}
               <div className="flex flex-col sm:flex-row items-center gap-2 touch-manipulation">
                 <div className="relative w-full sm:flex-1 touch-manipulation">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#717889] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={attendanceSearch}
                     onChange={(e) => setAttendanceSearch(e.target.value)}
                     placeholder="Öğretmen ara..."
-                    className="w-full pl-8 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-indigo-500 min-h-[42px] sm:min-h-[40px]"
+                    className="w-full pl-9 pr-10 py-2 bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl text-[16px] sm:text-xs font-medium text-[#141926] placeholder-[#717889] outline-none focus:bg-white focus:border-[#26356B] min-h-[44px] sm:min-h-[40px]"
                   />
                   {attendanceSearch && (
                     <button
+                      type="button"
                       onClick={() => setAttendanceSearch('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
+                      aria-label="Aramayı temizle"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-[#717889] hover:text-[#141926] rounded-lg"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   )}
                 </div>
 
-                {/* Filter Pills */}
-                <div className="grid grid-cols-3 sm:flex items-center bg-slate-100 p-1 rounded-xl gap-1 w-full sm:w-auto touch-manipulation">
+                {/* Filter Segmented */}
+                <div className="grid grid-cols-3 sm:flex items-center bg-[#F0EFEA] border border-[#E6E3DC] p-1 rounded-xl gap-1 w-full sm:w-auto touch-manipulation tabular-nums">
                   <button
+                    type="button"
                     onClick={() => setAttendanceFilter('all')}
                     className={`px-2 py-1.5 rounded-lg text-xs font-bold transition-all min-h-[42px] text-center ${
-                      attendanceFilter === 'all' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600'
+                      attendanceFilter === 'all' ? 'bg-white text-[#26356B] shadow-2xs' : 'text-[#4B5263]'
                     }`}
                   >
                     Tümü ({teachers.length})
                   </button>
                   <button
+                    type="button"
                     onClick={() => setAttendanceFilter('absent')}
                     className={`px-2 py-1.5 rounded-lg text-xs font-bold transition-all min-h-[42px] text-center ${
-                      attendanceFilter === 'absent' ? 'bg-white text-rose-700 shadow-2xs' : 'text-slate-600'
+                      attendanceFilter === 'absent' ? 'bg-white text-[#B91C1C] shadow-2xs' : 'text-[#4B5263]'
                     }`}
                   >
                     İzinli ({absentTeachersList.length})
                   </button>
                   <button
+                    type="button"
                     onClick={() => setAttendanceFilter('active')}
                     className={`px-2 py-1.5 rounded-lg text-xs font-bold transition-all min-h-[42px] text-center ${
-                      attendanceFilter === 'active' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600'
+                      attendanceFilter === 'active' ? 'bg-white text-[#15694B] shadow-2xs' : 'text-[#4B5263]'
                     }`}
                   >
                     Okulda ({teachers.length - absentTeachersList.length})
@@ -2358,7 +2434,7 @@ export default function DutySummaryTab({
               </div>
 
               {/* Teachers List */}
-              <div className="flex flex-col gap-2 max-h-[500px] overflow-y-auto custom-scrollbar pr-1 touch-manipulation">
+              <div className="flex flex-col gap-2 max-h-[540px] overflow-y-auto overscroll-contain custom-scrollbar pr-0.5 touch-manipulation">
                 {teachers
                   .filter(t => {
                     if (attendanceSearch.trim() && !t.toLowerCase().includes(attendanceSearch.toLowerCase().trim())) {
@@ -2376,33 +2452,34 @@ export default function DutySummaryTab({
                     return (
                       <div
                         key={teacher}
-                        className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 transition-all ${
-                          currentStatus !== 'aktif' ? 'bg-rose-50/40 border-rose-200' : 'bg-white border-slate-200'
+                        className={`p-3 rounded-xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 transition-all ${
+                          currentStatus !== 'aktif' ? 'bg-[#FEF2F2]/45 border-rose-200' : 'bg-white border-[#E6E3DC]'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto justify-between sm:justify-start touch-manipulation">
-                          <span className="font-bold text-xs sm:text-sm text-slate-800 truncate">{teacher}</span>
-                          <span className="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
+                          <span className="font-bold text-[13px] sm:text-sm text-[#141926] truncate">{teacher}</span>
+                          <span className="text-[11px] font-semibold text-[#717889] tabular-nums shrink-0">
                             {lessonCount} Ders
                           </span>
                         </div>
 
-                        {/* Status Buttons (Touch-friendly Grid) */}
+                        {/* Status Buttons (Touch-friendly 44px Grid) */}
                         <div className="grid grid-cols-5 gap-1 w-full sm:w-auto shrink-0">
                           {[
-                            { id: 'aktif', label: 'Okulda', activeClass: 'bg-emerald-600 text-white' },
-                            { id: 'raporlu', label: 'Raporlu', activeClass: 'bg-amber-500 text-white' },
-                            { id: 'izinli', label: 'İzinli', activeClass: 'bg-purple-600 text-white' },
-                            { id: 'görevli', label: 'Görevli', activeClass: 'bg-blue-600 text-white' },
-                            { id: 'mazeretsiz', label: 'Mazeretsiz', activeClass: 'bg-rose-600 text-white' }
+                            { id: 'aktif', label: 'Okulda', activeClass: 'bg-[#15694B] text-white' },
+                            { id: 'raporlu', label: 'Raporlu', activeClass: 'bg-[#B45309] text-white' },
+                            { id: 'izinli', label: 'İzinli', activeClass: 'bg-[#26356B] text-white' },
+                            { id: 'görevli', label: 'Görevli', activeClass: 'bg-[#1D4ED8] text-white' },
+                            { id: 'mazeretsiz', label: 'Maz.', activeClass: 'bg-[#B91C1C] text-white' }
                           ].map(s => (
                             <button
+                              type="button"
                               key={s.id}
                               onClick={() => handleSetTeacherStatusDirect(teacher, s.id)}
-                              className={`py-1.5 px-1 sm:px-2 rounded-lg text-[10px] sm:text-xs font-bold transition-all min-h-[42px] sm:min-h-[42px] border text-center flex items-center justify-center truncate touch-manipulation active:scale-95 ${
+                              className={`py-1.5 px-1 sm:px-2.5 rounded-xl text-[10.5px] sm:text-xs font-bold transition-all min-h-[44px] sm:min-h-[40px] border text-center flex items-center justify-center truncate touch-manipulation btn-tactile ${
                                 currentStatus === s.id
-                                  ? `${s.activeClass} border-transparent shadow-2xs font-black`
-                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                                  ? `${s.activeClass} border-transparent shadow-2xs`
+                                  : 'bg-[#F7F6F2] text-[#4B5263] border-[#E6E3DC] hover:bg-[#EFECE6]'
                               }`}
                             >
                               <span className="truncate">{s.label}</span>
@@ -2423,26 +2500,35 @@ export default function DutySummaryTab({
       {/* ------------------------------------------------------------------ */}
       {showAddAbsentModal && (
         <div 
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[200] flex items-end sm:items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4 animate-in fade-in duration-150 touch-manipulation"
+          className="fixed inset-0 bg-[#141926]/60 backdrop-blur-xs z-[200] flex items-end sm:items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4 animate-in fade-in duration-150 touch-manipulation"
           onClick={() => setShowAddAbsentModal(false)}
         >
           <div 
-            className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-2xl overflow-hidden flex flex-col h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] sm:h-[min(88vh,780px)] sm:max-h-[90vh] touch-manipulation"
+            className="bg-white rounded-t-3xl sm:rounded-2xl border border-[#E6E3DC] shadow-2xl w-full sm:max-w-2xl overflow-hidden flex flex-col h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] sm:h-[min(88vh,780px)] sm:max-h-[90vh] touch-manipulation"
             onClick={e => e.stopPropagation()}
           >
-            {/* Modal Drag handle for mobile */}
-            <div className="w-full flex justify-center pt-2 pb-0.5 sm:hidden shrink-0 touch-manipulation">
-              <div className="w-10 h-1 bg-slate-300 rounded-full" />
+            {/* Modal Drag handle for mobile (swipe down to dismiss) */}
+            <div
+              className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none cursor-grab"
+              onTouchStart={(e) => { absentSheetDragYRef.current = e.touches[0].clientY; }}
+              onTouchEnd={(e) => {
+                if (absentSheetDragYRef.current !== null && e.changedTouches[0].clientY - absentSheetDragYRef.current > 70) {
+                  setShowAddAbsentModal(false);
+                }
+                absentSheetDragYRef.current = null;
+              }}
+            >
+              <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
             </div>
 
             {/* Modal Header */}
-            <div className="px-3.5 py-2.5 sm:px-5 sm:py-3.5 border-b border-slate-200 flex justify-between items-center gap-2 bg-slate-50/90 shrink-0 touch-manipulation">
+            <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-[#E6E3DC] flex justify-between items-center gap-2 bg-[#F7F6F2] shrink-0 touch-manipulation">
               <div className="flex items-center gap-2.5 min-w-0 touch-manipulation">
-                <div className="p-2 sm:p-2.5 bg-indigo-100 text-indigo-700 rounded-xl shadow-2xs shrink-0">
+                <div className="p-2 sm:p-2.5 bg-[#EDF0FA] text-[#26356B] border border-[#C7D0EE] rounded-xl shrink-0">
                   <UserX className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-black text-slate-800 text-sm sm:text-base truncate touch-manipulation">
+                  <h3 className="font-bold text-[#141926] text-sm sm:text-base truncate touch-manipulation">
                     Gelmeyen / İzinli Öğretmen Seçimi
                   </h3>
                   <p className="text-[11px] sm:text-xs text-slate-500 font-medium tabular-nums truncate">
@@ -2618,19 +2704,21 @@ export default function DutySummaryTab({
 
               <div className="grid grid-cols-2 gap-2">
                 <button
+                  type="button"
                   onClick={() => handleAddAbsentSubmit(true)}
                   disabled={modalSelectedStats.teacherCount === 0}
-                  className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-xs sm:text-sm py-2.5 px-3 sm:px-4 rounded-xl shadow-md flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap active:scale-95 transition-all disabled:opacity-50 cursor-pointer touch-manipulation"
+                  className="w-full bg-[#B45309] hover:bg-[#92400E] text-white font-bold text-xs sm:text-sm py-2.5 px-3 sm:px-4 rounded-xl shadow-xs flex items-center justify-center gap-1.5 min-h-[46px] sm:min-h-[44px] whitespace-nowrap btn-tactile transition-all disabled:opacity-50 cursor-pointer touch-manipulation"
                 >
                   <Wand2 className="w-4 h-4 shrink-0" />
-                  <span className="sm:hidden">Kaydet & Dağıt</span>
-                  <span className="hidden sm:inline">Kaydet & Otomatik Dağıt</span>
+                  <span className="sm:hidden">Kaydet &amp; Dağıt</span>
+                  <span className="hidden sm:inline">Kaydet &amp; Otomatik Dağıt</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleAddAbsentSubmit(false)}
                   disabled={modalSelectedStats.teacherCount === 0}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm py-2.5 px-3 sm:px-4 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] whitespace-nowrap active:scale-95 transition-all disabled:opacity-50 cursor-pointer touch-manipulation"
+                  className="w-full bg-[#26356B] hover:bg-[#1B2652] text-white font-bold text-xs sm:text-sm py-2.5 px-3 sm:px-4 rounded-xl flex items-center justify-center gap-1.5 min-h-[46px] sm:min-h-[44px] whitespace-nowrap btn-tactile transition-all disabled:opacity-50 cursor-pointer touch-manipulation"
                 >
                   <Check className="w-4 h-4 shrink-0" />
                   <span className="sm:hidden">Sadece Kaydet</span>

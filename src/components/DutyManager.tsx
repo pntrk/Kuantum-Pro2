@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   MapPin, Plus, Trash2, Users, Calendar, ClipboardCheck, AlertCircle, 
   CheckCircle2, Wand2, Save, Printer, AlertTriangle, X, ShieldCheck, 
@@ -41,7 +41,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
   const [rosterTableDayFilter, setRosterTableDayFilter] = useState<'all' | number>('all');
   const [rosterWarningsTab, setRosterWarningsTab] = useState<'unassigned' | 'multiple'>('unassigned');
   const [rosterWarningsCollapsed, setRosterWarningsCollapsed] = useState(false);
-  const [selectingTeacherFilter, setSelectingTeacherFilter] = useState<'all' | 'recommended' | 'free' | 'unassigned'>('all');
+  const [selectingTeacherFilter, setSelectingTeacherFilter] = useState<'all' | 'recommended' | 'available' | 'unassigned'>('all');
   
   // Summary Tab View States
   const [summaryMobileView, setSummaryMobileView] = useState<'all' | 'duties' | 'attendance' | 'vacant' | 'report'>('all');
@@ -52,6 +52,9 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
   const [showQuickCoverModal, setShowQuickCoverModal] = useState(false);
   const [quickCoverTeacher, setQuickCoverTeacher] = useState('');
   const [quickCoverStatus, setQuickCoverStatus] = useState('raporlu');
+  const [quickCoverSearch, setQuickCoverSearch] = useState('');
+  const rosterSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const sheetDragStartYRef = useRef<number | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareBatchId, setShareBatchId] = useState<string>('AUTO');
   const [sharePreviewMode, setSharePreviewMode] = useState<'preview' | 'edit'>('preview');
@@ -3251,16 +3254,18 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                </div>
               
               {/* Mobile Roster View (Cards View) */}
-              <div className={`${mobileRosterViewMode === 'cards' ? 'flex' : 'hidden'} md:hidden flex-col flex-1 overflow-hidden`}>
+              <div className={`${mobileRosterViewMode === 'cards' ? 'flex' : 'hidden'} md:hidden flex-col flex-1 overflow-hidden bg-[#F7F6F2]`}>
                 {/* Day Navigation & Selector Bar - Optimized for Mobile */}
-                <div className="bg-slate-50 border-b border-slate-200 p-1.5 shrink-0 flex items-center justify-between gap-1 w-full touch-manipulation">
+                <div className="bg-white border-b border-[#E6E3DC] px-1.5 py-2 shrink-0 flex items-center justify-between gap-1 w-full touch-manipulation">
                     <button
+                      type="button"
                       onClick={() => {
                         const curIdx = activeDays.findIndex(d => d.id === mobileRosterDayId);
                         const prevIdx = curIdx > 0 ? curIdx - 1 : activeDays.length - 1;
                         setMobileRosterDayId(activeDays[prevIdx].id);
                       }}
-                      className="p-1 text-slate-400 hover:text-slate-700 active:bg-slate-200 rounded-xl min-h-[44px] min-w-[32px] flex items-center justify-center shrink-0 active:scale-95 touch-manipulation"
+                      className="text-[#717889] hover:text-[#141926] active:bg-[#F0EFEA] rounded-xl min-h-[44px] min-w-[36px] flex items-center justify-center shrink-0 btn-tactile touch-manipulation"
+                      aria-label="Önceki Gün"
                       title="Önceki Gün"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -3276,23 +3281,24 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
                         return (
                           <button
+                            type="button"
                             key={day.id}
-                            onPointerDown={(e) => { e.preventDefault(); setMobileRosterDayId(day.id); }}
-                            className={`flex-1 min-w-0 py-1.5 px-0.5 rounded-xl font-bold text-xs shrink-0 transition-all flex flex-col items-center justify-center min-h-[44px] relative active:scale-95 touch-manipulation ${
+                            onClick={() => setMobileRosterDayId(day.id)}
+                            className={`flex-1 min-w-0 py-1.5 px-1 rounded-xl font-bold text-xs shrink-0 transition-all flex flex-col items-center justify-center min-h-[46px] relative btn-tactile touch-manipulation ${
                               isSelected 
-                                ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-300' 
-                                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                                ? 'bg-[#26356B] text-white shadow-xs' 
+                                : 'bg-[#F7F6F2] text-[#4B5263] border border-[#E6E3DC] active:bg-[#EFECE6]'
                             }`}
                           >
-                            <span className="text-[10px] sm:text-[11px] leading-tight font-black truncate w-full text-center">
+                            <span className="text-[11px] leading-tight font-bold truncate w-full text-center">
                               {day.name.slice(0, 3)}
                             </span>
-                            <div className="flex items-center justify-center gap-0.5 sm:gap-1 mt-0.5 w-full touch-manipulation">
-                              <span className={`text-[9px] sm:text-[10px] font-black ${isSelected ? 'text-indigo-100' : 'text-slate-500'}`}>
+                            <div className="flex items-center justify-center gap-1 mt-0.5 w-full tabular-nums">
+                              <span className={`text-[10px] font-bold ${isSelected ? 'text-[#C7D0EE]' : 'text-[#717889]'}`}>
                                 {dayTotalDuties}
                               </span>
                               <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                dayEmptySlots === 0 ? 'bg-emerald-400' : isSelected ? 'bg-amber-300' : 'bg-amber-400'
+                                dayEmptySlots === 0 ? (isSelected ? 'bg-emerald-300' : 'bg-[#15694B]') : (isSelected ? 'bg-amber-300' : 'bg-[#B45309]')
                               }`} />
                             </div>
                           </button>
@@ -3301,12 +3307,14 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => {
                         const curIdx = activeDays.findIndex(d => d.id === mobileRosterDayId);
                         const nextIdx = curIdx < activeDays.length - 1 ? curIdx + 1 : 0;
                         setMobileRosterDayId(activeDays[nextIdx].id);
                       }}
-                      className="p-1 text-slate-400 hover:text-slate-700 active:bg-slate-200 rounded-xl min-h-[44px] min-w-[32px] flex items-center justify-center shrink-0 active:scale-95 touch-manipulation"
+                      className="text-[#717889] hover:text-[#141926] active:bg-[#F0EFEA] rounded-xl min-h-[44px] min-w-[36px] flex items-center justify-center shrink-0 btn-tactile touch-manipulation"
+                      aria-label="Sonraki Gün"
                       title="Sonraki Gün"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -3314,163 +3322,199 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                 </div>
 
                 {/* Day Summary & Filter Toolbar */}
-                <div className="p-2.5 bg-white border-b border-slate-200 shrink-0 flex flex-col gap-2 touch-manipulation">
-                  <div className="flex items-center justify-between gap-1.5 touch-manipulation">
-                    <div className="flex items-center gap-1.5 min-w-0 touch-manipulation">
-                      <span className="font-black text-slate-800 text-xs sm:text-sm truncate">
-                        {activeDays.find(d => d.id === mobileRosterDayId)?.name} Günü Dağılımı
+                <div className="p-2.5 bg-white border-b border-[#E6E3DC] shrink-0 flex flex-col gap-2 touch-manipulation">
+                  <div className="flex items-center justify-between gap-2 touch-manipulation">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-bold text-[#141926] text-sm truncate">
+                        {activeDays.find(d => d.id === mobileRosterDayId)?.name}
                       </span>
-                    </div>
-                    
-                    <div className="flex items-center gap-1 shrink-0">
                       {(() => {
                         const emptyCount = dutyLocations.filter(loc => !(dutyAssignments[`${loc}_${mobileRosterDayId}`]?.length > 0)).length;
                         return emptyCount === 0 ? (
-                          <span className="text-[10px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" /> Dolu
+                          <span className="text-[11px] font-bold text-[#15694B] flex items-center gap-1 shrink-0 tabular-nums">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Tamam
                           </span>
                         ) : (
-                          <span className="text-[10px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                            <AlertCircle className="w-3 h-3 text-amber-600" /> {emptyCount} Boş
+                          <span className="text-[11px] font-bold text-[#B45309] flex items-center gap-1 shrink-0 tabular-nums">
+                            <AlertCircle className="w-3.5 h-3.5" /> {emptyCount} Boş
                           </span>
                         );
                       })()}
-
-                      {/* WhatsApp Share / Copy Button for Current Day */}
+                    </div>
+                    
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
+                        type="button"
                         onClick={() => handleShareDailyDutyWhatsApp(mobileRosterDayId)}
-                        className="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white p-1.5 rounded-lg font-bold text-[11px] flex items-center gap-1 shadow-2xs min-h-[34px] active:scale-95 transition-all touch-manipulation"
+                        className="bg-[#15694B] hover:bg-[#10533B] text-white px-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-2xs min-h-[38px] btn-tactile touch-manipulation"
                         title="Günün Nöbet Çizelgesini WhatsApp'ta Paylaş"
                       >
-                        <Share2 className="w-3.5 h-3.5" />
-                        <span className="text-[10px] font-extrabold hidden xs:inline">WhatsApp</span>
+                        <Share2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Paylaş</span>
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => handleCopyDailyDutyText(mobileRosterDayId)}
-                        className="bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 p-1.5 rounded-lg font-bold text-[10px] flex items-center gap-1 min-h-[34px] active:scale-95 transition-all touch-manipulation"
+                        className="bg-[#F7F6F2] hover:bg-[#EFECE6] text-[#4B5263] border border-[#E6E3DC] rounded-xl font-bold text-xs flex items-center justify-center min-h-[38px] min-w-[38px] btn-tactile touch-manipulation"
+                        aria-label="Günün Nöbet Listesini Kopyala"
                         title="Metni Kopyala"
                       >
                         {dailyDutyCopiedDay === mobileRosterDayId ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <Check className="w-4 h-4 text-[#15694B]" />
                         ) : (
-                          <FileText className="w-3.5 h-3.5" />
+                          <Copy className="w-4 h-4" />
                         )}
                       </button>
                     </div>
                   </div>
 
                   {/* Search, Filter & Density Controls */}
-                  <div className="flex items-center gap-1.5 touch-manipulation">
-                    <div className="relative flex-1 touch-manipulation">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <div className="flex flex-col gap-2 touch-manipulation">
+                    <div className="relative touch-manipulation">
+                      <Search className="w-4 h-4 text-[#717889] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input 
                         type="text"
                         value={rosterLocationSearch}
                         onChange={(e) => setRosterLocationSearch(e.target.value)}
-                        placeholder="Nöbet yeri ara..."
-                        className="w-full pl-8 pr-7 py-1 bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-indigo-500 focus:bg-white transition-all min-h-[36px]"
+                        placeholder="Nöbet bölgesi ara..."
+                        className="w-full pl-9 pr-10 py-2 bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl text-[16px] sm:text-xs font-medium text-[#141926] placeholder-[#717889] focus:outline-hidden focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] focus:bg-white transition-all min-h-[44px]"
                       />
                       {rosterLocationSearch && (
                         <button 
+                          type="button"
                           onClick={() => setRosterLocationSearch('')}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                          aria-label="Aramayı temizle"
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#717889] hover:text-[#141926] min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-4 h-4" />
                         </button>
                       )}
                     </div>
 
-                    {/* Filter Pills (All / Empty) */}
-                    <div className="flex items-center bg-slate-100 p-0.5 rounded-xl text-xs shrink-0 touch-manipulation">
-                      <button
-                        onClick={() => setRosterLocationFilter('all')}
-                        className={`px-2 py-1 rounded-lg font-bold text-[10px] transition-all min-h-[34px] flex items-center ${
-                          rosterLocationFilter === 'all' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500'
-                        }`}
-                      >
-                        Tümü ({dutyLocations.length})
-                      </button>
-                      <button
-                        onClick={() => setRosterLocationFilter('empty')}
-                        className={`px-2 py-1 rounded-lg font-bold text-[10px] transition-all min-h-[34px] flex items-center ${
-                          rosterLocationFilter === 'empty' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-500'
-                        }`}
-                      >
-                        Boş ({dutyLocations.filter(loc => !(dutyAssignments[`${loc}_${mobileRosterDayId}`]?.length > 0)).length})
-                      </button>
-                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      {/* Filter Segmented (All / Empty) */}
+                      <div className="flex-1 flex items-center bg-[#F0EFEA] p-0.5 rounded-xl border border-[#E6E3DC] touch-manipulation">
+                        <button
+                          type="button"
+                          onClick={() => setRosterLocationFilter('all')}
+                          className={`flex-1 px-2.5 py-1.5 rounded-lg font-bold text-xs transition-all min-h-[38px] flex items-center justify-center tabular-nums ${
+                            rosterLocationFilter === 'all' ? 'bg-white text-[#26356B] shadow-2xs' : 'text-[#4B5263]'
+                          }`}
+                        >
+                          Tümü ({dutyLocations.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRosterLocationFilter('empty')}
+                          className={`flex-1 px-2.5 py-1.5 rounded-lg font-bold text-xs transition-all min-h-[38px] flex items-center justify-center tabular-nums ${
+                            rosterLocationFilter === 'empty' ? 'bg-white text-[#B45309] shadow-2xs' : 'text-[#4B5263]'
+                          }`}
+                        >
+                          Boş ({dutyLocations.filter(loc => !(dutyAssignments[`${loc}_${mobileRosterDayId}`]?.length > 0)).length})
+                        </button>
+                      </div>
 
-                    {/* Density Toggle (Kompakt / Izgara / Detaylı) */}
-                    <div className="flex items-center bg-slate-100 p-0.5 rounded-xl text-xs shrink-0 touch-manipulation">
-                      <button
-                        onClick={() => setMobileCardDensity('compact')}
-                        className={`p-1.5 rounded-lg font-bold text-[10px] transition-all min-h-[34px] flex items-center justify-center ${
-                          mobileCardDensity === 'compact' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500'
-                        }`}
-                        title="Kompakt Liste"
-                      >
-                        <Layers className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => setMobileCardDensity('grid')}
-                        className={`p-1.5 rounded-lg font-bold text-[10px] transition-all min-h-[34px] flex items-center justify-center ${
-                          mobileCardDensity === 'grid' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500'
-                        }`}
-                        title="2'li Izgara Görünümü"
-                      >
-                        <div className="grid grid-cols-2 gap-0.5 w-3.5 h-3.5 p-0.5">
-                          <div className="bg-current rounded-[1px]"></div>
-                          <div className="bg-current rounded-[1px]"></div>
-                          <div className="bg-current rounded-[1px]"></div>
-                          <div className="bg-current rounded-[1px]"></div>
-                        </div>
-                      </button>
-                      <button
-                        onClick={() => setMobileCardDensity('normal')}
-                        className={`p-1.5 rounded-lg font-bold text-[10px] transition-all min-h-[34px] flex items-center justify-center ${
-                          mobileCardDensity === 'normal' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500'
-                        }`}
-                        title="Geniş Detaylı"
-                      >
-                        <BookOpen className="w-3.5 h-3.5" />
-                      </button>
+                      {/* Density Toggle (Kompakt / Izgara / Detaylı) */}
+                      <div className="flex items-center bg-[#F0EFEA] p-0.5 rounded-xl border border-[#E6E3DC] shrink-0 touch-manipulation">
+                        <button
+                          type="button"
+                          onClick={() => setMobileCardDensity('compact')}
+                          className={`min-h-[38px] min-w-[38px] rounded-lg transition-all flex items-center justify-center ${
+                            mobileCardDensity === 'compact' ? 'bg-white text-[#26356B] shadow-2xs' : 'text-[#717889]'
+                          }`}
+                          aria-label="Kompakt Liste"
+                          title="Kompakt Liste"
+                        >
+                          <Layers className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMobileCardDensity('grid')}
+                          className={`min-h-[38px] min-w-[38px] rounded-lg transition-all flex items-center justify-center ${
+                            mobileCardDensity === 'grid' ? 'bg-white text-[#26356B] shadow-2xs' : 'text-[#717889]'
+                          }`}
+                          aria-label="2'li Izgara Görünümü"
+                          title="2'li Izgara Görünümü"
+                        >
+                          <div className="grid grid-cols-2 gap-0.5 w-3.5 h-3.5">
+                            <div className="bg-current rounded-[1px]"></div>
+                            <div className="bg-current rounded-[1px]"></div>
+                            <div className="bg-current rounded-[1px]"></div>
+                            <div className="bg-current rounded-[1px]"></div>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMobileCardDensity('normal')}
+                          className={`min-h-[38px] min-w-[38px] rounded-lg transition-all flex items-center justify-center ${
+                            mobileCardDensity === 'normal' ? 'bg-white text-[#26356B] shadow-2xs' : 'text-[#717889]'
+                          }`}
+                          aria-label="Geniş Detaylı"
+                          title="Geniş Detaylı"
+                        >
+                          <BookOpen className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Duty Location Cards */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-2 sm:p-3 pb-24 md:pb-4 flex flex-col gap-2 touch-manipulation">
-                  {/* Admin Card - Compact Modern Bar */}
-                  <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-2.5 shadow-2xs relative overflow-hidden flex items-center justify-between gap-2 touch-manipulation">
-                    <div className="absolute top-0 left-0 w-1 h-full bg-amber-400"></div>
-                    <div className="flex items-center gap-2 min-w-0 pl-1">
-                      <div className="p-1 bg-amber-100 rounded-lg text-amber-700 shrink-0">
-                        <ShieldCheck className="w-3.5 h-3.5" />
+                {/* Duty Location Cards (Swipe left/right to change day) */}
+                <div
+                  onTouchStart={(e) => {
+                    const touch = e.touches[0];
+                    rosterSwipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+                  }}
+                  onTouchEnd={(e) => {
+                    if (!rosterSwipeStartRef.current || activeDays.length < 2) return;
+                    const touch = e.changedTouches[0];
+                    const dx = touch.clientX - rosterSwipeStartRef.current.x;
+                    const dy = touch.clientY - rosterSwipeStartRef.current.y;
+                    rosterSwipeStartRef.current = null;
+                    if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+                      const curIdx = activeDays.findIndex(d => d.id === mobileRosterDayId);
+                      if (curIdx !== -1) {
+                        const nextIdx = dx < 0
+                          ? (curIdx < activeDays.length - 1 ? curIdx + 1 : 0)
+                          : (curIdx > 0 ? curIdx - 1 : activeDays.length - 1);
+                        setMobileRosterDayId(activeDays[nextIdx].id);
+                      }
+                    }
+                  }}
+                  className="flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-2.5 pb-6 flex flex-col gap-2.5 touch-manipulation"
+                >
+                  {/* Admin Card - Clean Warm Porcelain Bar */}
+                  <div className="bg-[#FEF7EC] border border-[#F5D9A6] rounded-xl p-3 shadow-2xs relative overflow-hidden flex items-center justify-between gap-2 touch-manipulation">
+                    <div className="absolute top-0 left-0 w-1 h-full bg-[#B45309]"></div>
+                    <div className="flex items-center gap-2.5 min-w-0 pl-1">
+                      <div className="w-9 h-9 bg-white/80 border border-[#F5D9A6] rounded-xl text-[#B45309] flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[9px] font-black text-amber-900 uppercase tracking-wider">NÖBETÇİ İDARECİ</div>
+                        <div className="text-[10px] font-bold text-[#92400E] uppercase tracking-wider">Nöbetçi İdareci</div>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {adminSchedule[mobileRosterDayId] ? (
                             <>
-                              <span className="font-extrabold text-xs text-amber-950 truncate">
+                              <span className="font-bold text-[13px] text-[#141926] truncate">
                                 {adminSchedule[mobileRosterDayId]}
                               </span>
                               {adminRoles[adminSchedule[mobileRosterDayId]] && (
-                                <span className="bg-amber-200/70 text-amber-900 font-bold text-[9px] px-1.5 py-0.2 rounded">
-                                  {adminRoles[adminSchedule[mobileRosterDayId]]}
+                                <span className="text-[11px] font-semibold text-[#92400E]">
+                                  · {adminRoles[adminSchedule[mobileRosterDayId]]}
                                 </span>
                               )}
                             </>
                           ) : (
-                            <span className="text-rose-600 font-bold text-[11px]">İdareci Atanmadı</span>
+                            <span className="text-[#B91C1C] font-bold text-xs">İdareci Atanmadı</span>
                           )}
                         </div>
                       </div>
                     </div>
                     <button 
+                      type="button"
                       onClick={() => setIsSettingsModalOpen(true)}
-                      className="text-[10px] font-bold text-amber-800 bg-amber-200/60 hover:bg-amber-200 px-2 py-1 rounded-lg transition-colors min-h-[32px] flex items-center shrink-0 active:scale-95 touch-manipulation"
+                      className="text-xs font-bold text-[#92400E] bg-white hover:bg-[#FDE68A]/40 border border-[#F5D9A6] px-3 rounded-xl transition-colors min-h-[40px] flex items-center shrink-0 btn-tactile touch-manipulation"
                     >
                       Değiştir
                     </button>
@@ -3490,15 +3534,15 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
                     if (dutyLocations.length === 0) {
                       return (
-                        <div className="p-4 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-center text-slate-400 text-xs font-semibold">
-                          Henüz nöbet bölgesi eklenmemiş. Nöbet Ayarları menüsünden bölge ekleyin.
+                        <div className="p-5 bg-white border border-dashed border-[#D5D0C5] rounded-2xl text-center text-[#717889] text-xs font-medium">
+                          Henüz nöbet bölgesi eklenmemiş. Ayarlar menüsünden bölge ekleyin.
                         </div>
                       );
                     }
 
                     if (filteredLocations.length === 0) {
                       return (
-                        <div className="p-4 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-center text-slate-400 text-xs font-semibold">
+                        <div className="p-5 bg-white border border-dashed border-[#D5D0C5] rounded-2xl text-center text-[#717889] text-xs font-medium">
                           Filtreye uygun nöbet bölgesi bulunamadı.
                         </div>
                       );
@@ -3520,42 +3564,39 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                             return (
                               <div 
                                 key={loc}
-                                className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-2xs relative overflow-hidden flex flex-col gap-1.5 touch-manipulation hover:border-slate-300 transition-colors"
+                                className="bg-white border border-[#E6E3DC] rounded-xl p-3 shadow-2xs relative overflow-hidden flex flex-col gap-2 touch-manipulation"
                               >
-                                <div className={`absolute top-0 left-0 w-1 h-full ${assigned.length > 0 ? 'bg-indigo-500' : 'bg-amber-400'}`}></div>
+                                <div className={`absolute top-0 left-0 w-1 h-full ${assigned.length > 0 ? 'bg-[#26356B]' : 'bg-[#B45309]'}`}></div>
                                 
-                                <div className="flex justify-between items-center pl-1 touch-manipulation">
-                                  <h4 className="font-extrabold text-slate-800 text-xs flex items-center gap-1.5 min-w-0">
-                                    <MapPin className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                                    <span className="truncate">{loc}</span>
-                                  </h4>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded border ${
-                                      assigned.length > 0 
-                                        ? 'text-indigo-700 bg-indigo-50 border-indigo-100' 
-                                        : 'text-amber-700 bg-amber-50 border-amber-100'
-                                    }`}>
-                                      {assigned.length > 0 ? `${assigned.length} Kişi` : 'Boş'}
+                                <div className="flex justify-between items-center gap-2 pl-1.5">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <MapPin className={`w-4 h-4 shrink-0 ${assigned.length > 0 ? 'text-[#26356B]' : 'text-[#B45309]'}`} />
+                                    <h4 className="font-bold text-[#141926] text-[13px] truncate">{loc}</h4>
+                                    <span className={`text-[11px] font-semibold shrink-0 tabular-nums ${assigned.length > 0 ? 'text-[#717889]' : 'text-[#B45309]'}`}>
+                                      · {assigned.length > 0 ? `${assigned.length} kişi` : 'Boş'}
                                     </span>
-                                    <button
-                                      onPointerDown={(e) => { e.preventDefault(); setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx }); }}
-                                      className="p-1 hover:bg-indigo-50 text-indigo-600 rounded-md transition-colors min-h-[28px] min-w-[28px] flex items-center justify-center shrink-0 active:scale-95"
-                                      title="Öğretmen Ata / Düzenle"
-                                    >
-                                      <Plus className="w-3.5 h-3.5" />
-                                    </button>
                                   </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx })}
+                                    className="bg-[#EDF0FA] hover:bg-[#E1E6F7] text-[#26356B] rounded-xl transition-colors min-h-[38px] min-w-[38px] px-2.5 flex items-center justify-center gap-1 shrink-0 btn-tactile text-xs font-bold"
+                                    aria-label={`${loc} nöbetçi düzenle`}
+                                    title="Öğretmen Ata / Düzenle"
+                                  >
+                                    <Plus className="w-4 h-4" />
+                                  </button>
                                 </div>
                                 
                                 {assigned.length === 0 ? (
                                   <button
-                                    onPointerDown={(e) => { e.preventDefault(); setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx }); }}
-                                    className="w-full flex items-center justify-center py-2 px-2 bg-amber-50/60 hover:bg-amber-100/60 border border-dashed border-amber-200 rounded-lg text-amber-700 text-[11px] font-bold transition-all min-h-[34px] active:scale-[0.99] touch-manipulation"
+                                    type="button"
+                                    onClick={() => setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx })}
+                                    className="w-full flex items-center justify-center py-2.5 px-3 bg-[#FEF7EC] hover:bg-[#FDE68A]/50 border border-dashed border-[#F5D9A6] rounded-xl text-[#92400E] text-xs font-bold transition-all min-h-[44px] btn-tactile touch-manipulation"
                                   >
-                                    <Plus className="w-3.5 h-3.5 mr-1 text-amber-600" /> Nöbetçi Ata
+                                    <Plus className="w-4 h-4 mr-1.5 text-[#B45309]" /> Nöbetçi Öğretmen Ata
                                   </button>
                                 ) : (
-                                  <div className="flex flex-wrap gap-1 pl-1 touch-manipulation">
+                                  <div className="flex flex-col gap-1.5 pl-1.5 touch-manipulation">
                                     {assigned.map(t => {
                                       const status = teacherStatuses[`${selectedCoverDate}_${t}`] || teacherStatuses[t] || 'aktif';
                                       const isNotActive = status !== 'aktif';
@@ -3563,50 +3604,54 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                                       const isMultiple = getWeeklyDutyCount(t) > 1;
                                       const isLocked = (lockedDutyAssignments[`${loc}_${mobileRosterDayId}`] || []).includes(t);
 
-                                      let ringClass = 'bg-slate-50 text-slate-800 border-slate-200';
-                                      if (isMultiple) ringClass = 'bg-amber-50 text-amber-900 border-amber-300';
+                                      let ringClass = 'bg-[#F7F6F2] text-[#141926] border-[#E6E3DC]';
+                                      if (isMultiple) ringClass = 'bg-[#FEF7EC] text-[#92400E] border-[#F5D9A6]';
                                       if (isNotActive) {
-                                        if (status === 'görevli') ringClass = 'bg-blue-50 text-blue-800 border-blue-200';
-                                        else if (status === 'raporlu') ringClass = 'bg-amber-50 text-amber-800 border-amber-200';
-                                        else if (status === 'izinli') ringClass = 'bg-purple-50 text-purple-800 border-purple-200';
-                                        else if (status === 'mazeretsiz') ringClass = 'bg-rose-50 text-rose-800 border-rose-200';
+                                        if (status === 'görevli') ringClass = 'bg-blue-50/70 text-blue-900 border-blue-200';
+                                        else if (status === 'raporlu') ringClass = 'bg-[#FEF7EC] text-[#92400E] border-[#F5D9A6]';
+                                        else if (status === 'izinli') ringClass = 'bg-purple-50/70 text-purple-900 border-purple-200';
+                                        else if (status === 'mazeretsiz') ringClass = 'bg-[#FEF2F2] text-[#B91C1C] border-rose-200';
                                       }
 
                                       return (
                                         <div 
                                           key={t} 
-                                          className={`font-bold text-[11px] py-1 px-2 rounded-lg border flex items-center justify-between gap-1 shadow-2xs ${ringClass} ${isLocked ? 'ring-2 ring-rose-500' : ''}`}
+                                          className={`font-semibold text-xs py-1 pl-2.5 pr-1 rounded-xl border flex items-center justify-between gap-2 min-h-[42px] ${ringClass} ${isLocked ? 'ring-1 ring-[#B91C1C]/60' : ''}`}
                                         >
-                                          <div className="flex items-center gap-1 min-w-0">
-                                            <span className={`truncate ${isNotActive ? 'line-through text-slate-500' : ''}`}>{t}</span>
-                                            <span className="text-[9px] font-bold text-slate-500 bg-white/90 border border-slate-200 px-1 py-0.2 rounded shrink-0">
-                                              {lessonCount}D
+                                          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                            <span className={`truncate font-bold ${isNotActive ? 'line-through text-[#717889]' : ''}`}>{t}</span>
+                                            <span className="text-[11px] font-medium text-[#717889] tabular-nums shrink-0">
+                                              · {lessonCount}D
                                             </span>
                                             {isMultiple && (
-                                              <span className="text-[9px] font-black text-amber-700 bg-amber-100 px-1 py-0.2 rounded shrink-0" title="Haftada 2. nöbet">
-                                                2N
+                                              <span className="text-[10px] font-bold text-[#B45309] shrink-0" title="Haftada 2. nöbet">
+                                                · 2. Nöbet
                                               </span>
                                             )}
                                             {isNotActive && (
-                                              <span className="text-[8px] font-black uppercase bg-rose-100 text-rose-700 px-1 py-0.2 rounded shrink-0">
-                                                {status.slice(0, 3)}
+                                              <span className="text-[10px] font-bold uppercase text-[#B91C1C] shrink-0">
+                                                · {status}
                                               </span>
                                             )}
                                           </div>
-                                          <div className="flex items-center gap-0.5">
+                                          <div className="flex items-center gap-0.5 shrink-0">
                                             <button 
+                                              type="button"
                                               onClick={(e) => toggleAssignmentLock(loc, mobileRosterDayId, t, e)}
-                                              className={`p-0.5 rounded transition-colors flex items-center justify-center shrink-0 active:scale-95 touch-manipulation ${isLocked ? 'text-rose-600 hover:bg-rose-100' : 'text-slate-400 hover:bg-slate-200'}`}
+                                              className={`min-w-[38px] min-h-[38px] rounded-lg transition-colors flex items-center justify-center shrink-0 btn-tactile touch-manipulation ${isLocked ? 'text-[#B91C1C] bg-rose-100/70' : 'text-[#717889] hover:bg-white'}`}
+                                              aria-label={isLocked ? `${t} kilidini aç` : `${t} kilitle`}
                                               title={isLocked ? "Kilidi Aç" : "Kilitle"}
                                             >
-                                              {isLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                                              {isLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                                             </button>
                                             <button 
+                                              type="button"
                                               onClick={(e) => removeAssignment(loc, mobileRosterDayId, t, e)}
-                                              className="p-0.5 hover:bg-rose-100 hover:text-rose-700 text-slate-400 rounded transition-colors flex items-center justify-center shrink-0 active:scale-95 touch-manipulation"
+                                              className="min-w-[38px] min-h-[38px] hover:bg-rose-100/70 hover:text-[#B91C1C] text-[#717889] rounded-lg transition-colors flex items-center justify-center shrink-0 btn-tactile touch-manipulation"
+                                              aria-label={`${t} kaldır`}
                                               title="Kaldır"
                                             >
-                                              <X className="w-3 h-3" />
+                                              <X className="w-4 h-4" />
                                             </button>
                                           </div>
                                         </div>
@@ -3623,35 +3668,36 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                             return (
                               <div 
                                 key={loc}
-                                className="bg-white border border-slate-200 rounded-xl p-2 shadow-2xs relative overflow-hidden flex flex-col justify-between gap-1.5 touch-manipulation"
+                                onClick={() => setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx })}
+                                className="bg-white border border-[#E6E3DC] rounded-xl p-2.5 shadow-2xs relative overflow-hidden flex flex-col justify-between gap-2 cursor-pointer active:scale-[0.98] transition-transform touch-manipulation"
                               >
-                                <div className={`absolute top-0 left-0 w-1 h-full ${assigned.length > 0 ? 'bg-indigo-500' : 'bg-amber-400'}`}></div>
+                                <div className={`absolute top-0 left-0 w-1 h-full ${assigned.length > 0 ? 'bg-[#26356B]' : 'bg-[#B45309]'}`}></div>
                                 
-                                <div>
-                                  <div className="flex justify-between items-center pl-1 mb-1 touch-manipulation">
-                                    <h4 className="font-extrabold text-slate-800 text-[11px] truncate flex items-center gap-1">
-                                      <MapPin className="w-3 h-3 text-indigo-500 shrink-0" />
+                                <div className="pl-1">
+                                  <div className="flex justify-between items-center gap-1 mb-1.5">
+                                    <h4 className="font-bold text-[#141926] text-xs truncate flex items-center gap-1">
+                                      <MapPin className={`w-3.5 h-3.5 shrink-0 ${assigned.length > 0 ? 'text-[#26356B]' : 'text-[#B45309]'}`} />
                                       <span className="truncate">{loc}</span>
                                     </h4>
-                                    <span className={`text-[8px] font-black uppercase px-1 py-0.2 rounded ${
-                                      assigned.length > 0 ? 'text-indigo-700 bg-indigo-50' : 'text-amber-700 bg-amber-50'
+                                    <span className={`text-[10px] font-bold tabular-nums shrink-0 ${
+                                      assigned.length > 0 ? 'text-[#26356B]' : 'text-[#B45309]'
                                     }`}>
                                       {assigned.length}
                                     </span>
                                   </div>
 
                                   {assigned.length === 0 ? (
-                                    <div className="text-[10px] text-amber-600 font-semibold italic pl-1">
-                                      Boş Bölge
+                                    <div className="text-[11px] text-[#B45309] font-medium py-1">
+                                      Boş bölge
                                     </div>
                                   ) : (
-                                    <div className="flex flex-col gap-1 pl-1">
+                                    <div className="flex flex-col gap-1">
                                       {assigned.map(t => {
                                         const lessonCount = getLessonCount(t, dIdx);
                                         return (
-                                          <div key={t} className="flex items-center justify-between text-[10px] font-bold bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded-md">
-                                            <span className="truncate">{t}</span>
-                                            <span className="text-[8px] font-bold text-slate-400 ml-1 shrink-0">{lessonCount}D</span>
+                                          <div key={t} className="flex items-center justify-between text-[11px] font-semibold bg-[#F7F6F2] border border-[#E6E3DC] px-2 py-1 rounded-lg">
+                                            <span className="truncate text-[#141926]">{t}</span>
+                                            <span className="text-[10px] font-medium text-[#717889] ml-1 shrink-0 tabular-nums">{lessonCount}D</span>
                                           </div>
                                         );
                                       })}
@@ -3659,12 +3705,9 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                                   )}
                                 </div>
 
-                                <button
-                                  onPointerDown={(e) => { e.preventDefault(); setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx }); }}
-                                  className="w-full mt-1 py-1 px-1.5 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold rounded-lg transition-colors flex items-center justify-center gap-1 min-h-[28px] active:scale-95"
-                                >
-                                  <Plus className="w-3 h-3" /> {assigned.length === 0 ? 'Ata' : 'Düzenle'}
-                                </button>
+                                <div className="w-full py-1.5 px-2 bg-[#EDF0FA] text-[#26356B] text-[11px] font-bold rounded-lg flex items-center justify-center gap-1 min-h-[36px]">
+                                  <Plus className="w-3.5 h-3.5" /> {assigned.length === 0 ? 'Ata' : 'Düzenle'}
+                                </div>
                               </div>
                             );
                           }
@@ -3673,18 +3716,16 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                           return (
                             <div 
                               key={loc}
-                              className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs relative overflow-hidden flex flex-col gap-2.5 touch-manipulation"
+                              className="bg-white border border-[#E6E3DC] rounded-xl p-3.5 shadow-2xs relative overflow-hidden flex flex-col gap-2.5 touch-manipulation"
                             >
-                              <div className={`absolute top-0 left-0 w-1.5 h-full ${assigned.length > 0 ? 'bg-indigo-500' : 'bg-amber-400'}`}></div>
-                              <div className="flex justify-between items-center pl-1 touch-manipulation">
-                                <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2 touch-manipulation">
-                                  <MapPin className="w-4 h-4 text-indigo-500 shrink-0" />
-                                  <span>{loc}</span>
+                              <div className={`absolute top-0 left-0 w-1.5 h-full ${assigned.length > 0 ? 'bg-[#26356B]' : 'bg-[#B45309]'}`}></div>
+                              <div className="flex justify-between items-center pl-1.5 touch-manipulation">
+                                <h4 className="font-bold text-[#141926] text-sm flex items-center gap-2 min-w-0">
+                                  <MapPin className={`w-4 h-4 shrink-0 ${assigned.length > 0 ? 'text-[#26356B]' : 'text-[#B45309]'}`} />
+                                  <span className="truncate">{loc}</span>
                                 </h4>
-                                <span className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-lg border ${
-                                  assigned.length > 0 
-                                    ? 'text-indigo-700 bg-indigo-50 border-indigo-100' 
-                                    : 'text-amber-700 bg-amber-50 border-amber-100'
+                                <span className={`text-[11px] font-bold shrink-0 tabular-nums ${
+                                  assigned.length > 0 ? 'text-[#26356B]' : 'text-[#B45309]'
                                 }`}>
                                   {assigned.length > 0 ? `${assigned.length} Görevli` : 'Boş Bölge'}
                                 </span>
@@ -3692,13 +3733,14 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                               
                               {assigned.length === 0 ? (
                                 <button
-                                  onPointerDown={(e) => { e.preventDefault(); setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx }); }}
-                                  className="w-full flex items-center justify-center p-3 bg-slate-50 hover:bg-indigo-50/50 border border-dashed border-slate-300 hover:border-indigo-300 rounded-xl text-indigo-700 text-xs font-bold transition-all min-h-[44px] active:scale-[0.99] touch-manipulation"
+                                  type="button"
+                                  onClick={() => setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx })}
+                                  className="w-full flex items-center justify-center p-3 bg-[#F7F6F2] hover:bg-[#EDF0FA] border border-dashed border-[#D5D0C5] hover:border-[#26356B] rounded-xl text-[#26356B] text-xs font-bold transition-all min-h-[44px] btn-tactile touch-manipulation"
                                 >
-                                  <Plus className="w-4 h-4 mr-1.5 text-indigo-600" /> Nöbetçi Öğretmen Ekle
+                                  <Plus className="w-4 h-4 mr-1.5 text-[#26356B]" /> Nöbetçi Öğretmen Ekle
                                 </button>
                               ) : (
-                                <div className="flex flex-col gap-2 pl-1 touch-manipulation">
+                                <div className="flex flex-col gap-2 pl-1.5 touch-manipulation">
                                   <div className="flex flex-col gap-1.5 touch-manipulation">
                                     {assigned.map(t => {
                                       const status = teacherStatuses[`${selectedCoverDate}_${t}`] || teacherStatuses[t] || 'aktif';
@@ -3707,47 +3749,43 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                                       const isMultiple = getWeeklyDutyCount(t) > 1;
                                       const isLocked = (lockedDutyAssignments[`${loc}_${mobileRosterDayId}`] || []).includes(t);
 
-                                      let ringClass = 'bg-slate-50/80 text-slate-800 border-slate-200';
-                                      if (isMultiple) ringClass = 'bg-amber-50 text-amber-900 border-amber-300';
+                                      let ringClass = 'bg-[#F7F6F2] text-[#141926] border-[#E6E3DC]';
+                                      if (isMultiple) ringClass = 'bg-[#FEF7EC] text-[#92400E] border-[#F5D9A6]';
                                       if (isNotActive) {
-                                        if (status === 'görevli') ringClass = 'bg-blue-50 text-blue-800 border-blue-200';
-                                        else if (status === 'raporlu') ringClass = 'bg-amber-50 text-amber-800 border-amber-200';
-                                        else if (status === 'izinli') ringClass = 'bg-purple-50 text-purple-800 border-purple-200';
-                                        else if (status === 'mazeretsiz') ringClass = 'bg-rose-50 text-rose-800 border-rose-200';
+                                        if (status === 'görevli') ringClass = 'bg-blue-50/70 text-blue-900 border-blue-200';
+                                        else if (status === 'raporlu') ringClass = 'bg-[#FEF7EC] text-[#92400E] border-[#F5D9A6]';
+                                        else if (status === 'izinli') ringClass = 'bg-purple-50/70 text-purple-900 border-purple-200';
+                                        else if (status === 'mazeretsiz') ringClass = 'bg-[#FEF2F2] text-[#B91C1C] border-rose-200';
                                       }
 
                                       return (
                                         <div 
                                           key={t} 
-                                          className={`font-bold text-xs p-2 rounded-xl border flex items-center justify-between gap-2 shadow-2xs ${ringClass} ${isLocked ? 'ring-2 ring-rose-500' : ''}`}
+                                          className={`font-semibold text-xs py-1.5 pl-3 pr-1.5 rounded-xl border flex items-center justify-between gap-2 min-h-[48px] ${ringClass} ${isLocked ? 'ring-1 ring-[#B91C1C]/60' : ''}`}
                                         >
-                                          <div className="flex items-center gap-1.5 min-w-0 flex-wrap touch-manipulation">
-                                            <span className={`truncate ${isNotActive ? 'line-through text-slate-500' : ''}`}>{t}</span>
-                                            <span className="text-[10px] font-bold text-slate-500 bg-white/80 border border-slate-200 px-1.5 py-0.5 rounded-md shrink-0">
-                                              {lessonCount} Ders
-                                            </span>
-                                            {isMultiple && (
-                                              <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-md shrink-0 flex items-center gap-0.5 touch-manipulation">
-                                                <AlertTriangle className="w-3 h-3" /> 2. Nöbet
-                                              </span>
-                                            )}
-                                            {isNotActive && (
-                                              <span className="text-[9px] font-black uppercase bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded shrink-0">
-                                                {status}
-                                              </span>
-                                            )}
+                                          <div className="min-w-0 flex-1">
+                                            <div className={`font-bold text-[13px] truncate ${isNotActive ? 'line-through text-[#717889]' : ''}`}>{t}</div>
+                                            <div className="text-[11px] font-medium text-[#717889] flex items-center gap-1.5 flex-wrap tabular-nums">
+                                              <span>{lessonCount} Ders</span>
+                                              {isMultiple && <span className="text-[#B45309] font-bold">· 2. Nöbet</span>}
+                                              {isNotActive && <span className="text-[#B91C1C] font-bold uppercase">· {status}</span>}
+                                            </div>
                                           </div>
-                                          <div className="flex items-center gap-1">
+                                          <div className="flex items-center gap-1 shrink-0">
                                             <button 
+                                              type="button"
                                               onClick={(e) => toggleAssignmentLock(loc, mobileRosterDayId, t, e)}
-                                              className={`p-1.5 rounded-lg transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center shrink-0 active:scale-95 touch-manipulation ${isLocked ? 'text-rose-600 hover:bg-rose-100' : 'text-slate-400 hover:bg-slate-200'}`}
+                                              className={`rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 btn-tactile touch-manipulation ${isLocked ? 'text-[#B91C1C] bg-rose-100/80' : 'text-[#717889] hover:bg-white'}`}
+                                              aria-label={isLocked ? `${t} kilidini aç` : `${t} kilitle`}
                                               title={isLocked ? "Kilidi Aç" : "Kilitle"}
                                             >
                                               {isLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
                                             </button>
                                             <button 
+                                              type="button"
                                               onClick={(e) => removeAssignment(loc, mobileRosterDayId, t, e)}
-                                              className="p-1.5 hover:bg-rose-100 hover:text-rose-700 text-slate-400 rounded-lg transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center shrink-0 active:scale-95 touch-manipulation"
+                                              className="hover:bg-rose-100/80 hover:text-[#B91C1C] text-[#717889] rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 btn-tactile touch-manipulation"
+                                              aria-label={`${t} kaldır`}
                                               title="Kaldır"
                                             >
                                               <X className="w-4 h-4" />
@@ -3759,8 +3797,9 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                                   </div>
 
                                   <button
-                                    onPointerDown={(e) => { e.preventDefault(); setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx }); }}
-                                    className="mt-0.5 text-xs font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100/80 border border-indigo-100 py-2 px-3 rounded-xl transition-colors flex items-center justify-center gap-1.5 min-h-[38px] active:scale-[0.99] touch-manipulation"
+                                    type="button"
+                                    onClick={() => setSelectingCell({ loc, dayId: mobileRosterDayId, dIdx })}
+                                    className="mt-0.5 text-xs font-bold text-[#26356B] bg-[#EDF0FA] hover:bg-[#E1E6F7] border border-[#C7D0EE] py-2.5 px-3 rounded-xl transition-colors flex items-center justify-center gap-1.5 min-h-[44px] btn-tactile touch-manipulation"
                                   >
                                     <Plus className="w-4 h-4" /> Öğretmen Ekle / Düzenle
                                   </button>
@@ -3797,48 +3836,72 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       )}
 
       {/* Clean Institutional Header Row */}
-      <div className="flex flex-row justify-between items-center gap-2 pb-3 mb-2.5 border-b border-slate-200/80 shrink-0 touch-manipulation">
+      <div className="flex flex-row justify-between items-center gap-2 pb-2 sm:pb-3 mb-2 sm:mb-2.5 border-b border-[#E6E3DC] shrink-0 touch-manipulation">
           <div className="min-w-0 flex-1 touch-manipulation">
-              <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 truncate">
-                <span className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200/80 text-indigo-700 flex items-center justify-center shrink-0">
+              <h2 className="text-sm sm:text-base font-bold text-[#141926] tracking-tight flex items-center gap-2 truncate">
+                <span className="w-8 h-8 sm:w-7 sm:h-7 rounded-xl sm:rounded-lg bg-[#EDF0FA] border border-[#C7D0EE] text-[#26356B] flex items-center justify-center shrink-0">
                   <ClipboardCheck className="w-4 h-4" />
                 </span>
-                <span className="truncate">Nöbet Planlama ve Günlük Vekalet</span>
+                <span className="truncate sm:hidden">Nöbet &amp; Vekalet</span>
+                <span className="truncate hidden sm:inline">Nöbet Planlama ve Günlük Vekalet</span>
               </h2>
-              <p className="hidden sm:block text-slate-500 text-xs mt-0.5 truncate pl-9">
+              <p className="hidden sm:block text-[#717889] text-xs mt-0.5 truncate pl-9">
                 Haftalık nöbet bölgeleri, devamsızlık takibi, otomatik vekalet ve WhatsApp tebliğ.
               </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0 touch-manipulation">
-             <button 
-               id="duty-header-settings-btn"
-               onClick={() => setIsSettingsModalOpen(true)}
-               className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-indigo-300 px-3 rounded-lg font-semibold text-xs transition-colors flex items-center gap-1.5 h-9 touch-manipulation shrink-0 cursor-pointer"
-               title="Nöbet Bölgeleri, Muafiyetler, İdareciler ve Genel Ayarlar"
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 touch-manipulation">
+             <button
+               type="button"
+               onClick={() => setShowQuickCoverModal(true)}
+               className="md:hidden bg-[#FEF7EC] hover:bg-[#FDE68A]/50 text-[#92400E] border border-[#F5D9A6] px-2.5 rounded-xl font-bold text-xs transition-colors flex items-center gap-1 min-h-[40px] btn-tactile touch-manipulation shrink-0 cursor-pointer"
+               title="Hızlı Gelmeyen Bildir"
              >
-                <Settings className="w-3.5 h-3.5 text-slate-500 shrink-0" /> 
-                <span className="hidden sm:inline">Nöbet </span><span>Ayarları</span>
+                <Zap className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                <span>Bildir</span>
+             </button>
+
+             <button
+               type="button"
+               onClick={() => openShareModal()}
+               className="md:hidden bg-[#ECFDF5] hover:bg-emerald-100 text-[#15694B] border border-emerald-200 min-w-[40px] min-h-[40px] rounded-xl font-bold text-xs transition-colors flex items-center justify-center btn-tactile touch-manipulation shrink-0 cursor-pointer"
+               aria-label="WhatsApp Tebliğ Paylaş"
+               title="WhatsApp Tebliğ"
+             >
+                <Share2 className="w-4 h-4 shrink-0" />
              </button>
 
              <button 
+               type="button"
+               id="duty-header-settings-btn"
+               onClick={() => setIsSettingsModalOpen(true)}
+               className="bg-white hover:bg-[#F7F6F2] text-[#4B5263] border border-[#E6E3DC] hover:border-[#26356B]/40 px-2.5 sm:px-3 rounded-xl sm:rounded-lg font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] sm:min-h-0 sm:h-9 btn-tactile touch-manipulation shrink-0 cursor-pointer"
+               aria-label="Nöbet Ayarları"
+               title="Nöbet Bölgeleri, Muafiyetler, İdareciler ve Genel Ayarlar"
+             >
+                <Settings className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#717889] shrink-0" /> 
+                <span className="hidden sm:inline">Nöbet Ayarları</span>
+             </button>
+
+             <button 
+               type="button"
                id="duty-header-save-btn"
                onClick={handleSaveAll}
                disabled={isSaving}
                className={`${
                  justSaved 
-                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white' 
-                   : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-               } px-3.5 rounded-lg font-semibold text-xs transition-colors flex items-center gap-1.5 h-9 touch-manipulation shrink-0 cursor-pointer`}
+                   ? 'bg-[#15694B] hover:bg-[#10533B] text-white' 
+                   : 'bg-[#26356B] hover:bg-[#1B2652] text-white'
+               } px-3 sm:px-3.5 rounded-xl sm:rounded-lg font-semibold text-xs transition-colors flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 btn-tactile touch-manipulation shrink-0 cursor-pointer shadow-2xs`}
                title="Tüm nöbet planlamasını, ayarları ve çizelgeleri kaydet; JSON yedeğine işle"
              >
                 {justSaved ? (
                   <>
-                    <CheckCheck className="w-3.5 h-3.5 shrink-0" /> 
-                    <span>Kaydedildi</span>
+                    <CheckCheck className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" /> 
+                    <span className="hidden xs:inline">Kaydedildi</span>
                   </>
                 ) : (
                   <>
-                    <Save className={`w-3.5 h-3.5 shrink-0 ${isSaving ? 'animate-spin' : ''}`} /> 
+                    <Save className={`w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0 ${isSaving ? 'animate-spin' : ''}`} /> 
                     <span className="hidden sm:inline">Tümünü </span><span>Kaydet</span>
                   </>
                 )}
@@ -3847,55 +3910,61 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       </div>
 
       {/* Clean Segmented Tabs Navigation */}
-      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-md pb-2.5 shrink-0">
-        <div className="bg-slate-100/90 p-1 rounded-xl grid grid-cols-3 gap-1 border border-slate-200/80">
+      <div className="bg-[#F7F6F2] sm:bg-white pb-2 sm:pb-2.5 shrink-0">
+        <div className="bg-[#EFECE6] p-1 rounded-xl grid grid-cols-2 md:grid-cols-3 gap-1 border border-[#E6E3DC]">
           <button 
+            type="button"
             onClick={() => setActiveTab('summary')}
-            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[38px] sm:min-h-[38px] touch-manipulation cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[44px] md:min-h-[38px] touch-manipulation cursor-pointer ${
               activeTab === 'summary' 
-                ? 'bg-white text-indigo-800 shadow-2xs border border-slate-200/90 font-bold' 
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                ? 'bg-[#26356B] text-white shadow-2xs font-bold' 
+                : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/70'
             }`}
           >
-            <LayoutDashboard className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'summary' ? 'text-indigo-700' : 'text-slate-400'}`} />
+            <LayoutDashboard className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'summary' ? 'text-white' : 'text-[#717889]'}`} />
             <span className="truncate hidden sm:inline">Günlük Nöbet &amp; Vekalet</span>
-            <span className="sm:hidden text-xs truncate">Günlük</span>
+            <span className="sm:hidden text-xs truncate">Günlük Vekalet</span>
             {absentCountToday > 0 && (
-              <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold shrink-0">
+              <span className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                activeTab === 'summary' ? 'bg-white/20 text-white' : 'bg-[#FEF7EC] text-[#92400E]'
+              }`}>
                 {absentCountToday}
               </span>
             )}
           </button>
 
           <button 
+            type="button"
             onClick={() => setActiveTab('roster')}
-            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[38px] sm:min-h-[38px] touch-manipulation cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[44px] md:min-h-[38px] touch-manipulation cursor-pointer ${
               activeTab === 'roster' 
-                ? 'bg-white text-indigo-800 shadow-2xs border border-slate-200/90 font-bold' 
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                ? 'bg-[#26356B] text-white shadow-2xs font-bold' 
+                : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/70'
             }`}
           >
-            <Calendar className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'roster' ? 'text-indigo-700' : 'text-slate-400'}`} />
+            <Calendar className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'roster' ? 'text-white' : 'text-[#717889]'}`} />
             <span className="truncate hidden sm:inline">Haftalık Çizelge</span>
-            <span className="sm:hidden text-xs truncate">Haftalık</span>
+            <span className="sm:hidden text-xs truncate">Haftalık Çizelge</span>
             {unassignedTeachers.length > 0 && (
-              <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold shrink-0">
+              <span className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                activeTab === 'roster' ? 'bg-white/20 text-white' : 'bg-[#FEF2F2] text-[#B91C1C]'
+              }`}>
                 {unassignedTeachers.length}
               </span>
             )}
           </button>
 
           <button 
+            type="button"
             onClick={() => setActiveTab('range')}
-            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[38px] sm:min-h-[38px] touch-manipulation cursor-pointer ${
+            className={`hidden md:flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[38px] touch-manipulation cursor-pointer ${
               activeTab === 'range' 
-                ? 'bg-white text-indigo-800 shadow-2xs border border-slate-200/90 font-bold' 
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                ? 'bg-[#26356B] text-white shadow-2xs font-bold' 
+                : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/70'
             }`}
           >
-            <Printer className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'range' ? 'text-indigo-700' : 'text-slate-400'}`} />
-            <span className="truncate hidden sm:inline">Yazdırma &amp; Rapor</span>
-            <span className="sm:hidden text-xs truncate">Yazdırma</span>
+            <Printer className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'range' ? 'text-white' : 'text-[#717889]'}`} />
+            <span className="truncate">Yazdırma &amp; Rapor</span>
           </button>
         </div>
       </div>
@@ -3954,6 +4023,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
             setSelectedTeacherForCover={setSelectedTeacherForCover}
             alternateAdmins={alternateAdmins}
             rotateTeachers={rotateTeachers}
+            setRotateTeachers={setRotateTeachers}
             academicYearStartDate={academicYearStartDate}
             principalName={principalName}
             classes={classes}
@@ -4291,97 +4361,116 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       </div>
 
       {/* Select Teacher Assignment Modal */}
-      {selectingCell && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-900/40 sm:p-4 touch-manipulation" onClick={() => setSelectingCell(null)}>
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-md flex flex-col max-h-[90vh] sm:max-h-[85vh] relative touch-manipulation" onClick={e => e.stopPropagation()}>
+      {selectingCell && (() => {
+        const assignedCountForCell = (dutyAssignments[`${selectingCell.loc}_${selectingCell.dayId}`] || []).length;
+        return (
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#141926]/55 backdrop-blur-xs sm:p-4 touch-manipulation" onClick={() => { setSelectingCell(null); setSelectingTeacherSearch(''); }}>
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-[#E6E3DC] shadow-2xl w-full sm:max-w-md flex flex-col max-h-[92dvh] sm:max-h-[85vh] relative touch-manipulation animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-0 duration-150" onClick={e => e.stopPropagation()}>
              
-             <div className="w-full flex justify-center pt-3 pb-2 sm:hidden shrink-0 touch-none touch-manipulation">
-               <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
+             <div
+               className="w-full flex justify-center pt-3 pb-1.5 sm:hidden shrink-0 touch-none cursor-grab"
+               onTouchStart={(e) => { sheetDragStartYRef.current = e.touches[0].clientY; }}
+               onTouchEnd={(e) => {
+                 if (sheetDragStartYRef.current !== null && e.changedTouches[0].clientY - sheetDragStartYRef.current > 70) {
+                   setSelectingCell(null);
+                   setSelectingTeacherSearch('');
+                 }
+                 sheetDragStartYRef.current = null;
+               }}
+             >
+               <div className="w-10 h-1 bg-[#D5D0C5] rounded-full"></div>
              </div>
              
              {/* Modal Header */}
-             <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 sm:rounded-t-2xl shrink-0 sticky top-0 z-10 touch-manipulation">
-                <div>
-                   <h3 className="font-black text-slate-800 text-sm sm:text-base">{selectingCell.loc} Nöbetçisi</h3>
-                   <p className="text-xs sm:text-sm font-medium text-slate-500">{activeDays.find(d => d.id === selectingCell.dayId)?.name} Günü</p>
+             <div className="px-4 py-3 border-b border-[#E6E3DC] flex justify-between items-center bg-[#F7F6F2] sm:rounded-t-2xl shrink-0 touch-manipulation">
+                <div className="min-w-0">
+                   <h3 className="font-bold text-[#141926] text-sm sm:text-base truncate">{selectingCell.loc} Nöbetçisi</h3>
+                   <p className="text-xs font-medium text-[#717889] tabular-nums">
+                     {activeDays.find(d => d.id === selectingCell.dayId)?.name} · {assignedCountForCell} Görevli Seçili
+                   </p>
                 </div>
                 <button 
+                  type="button"
                   onClick={() => { setSelectingCell(null); setSelectingTeacherSearch(''); }} 
-                  className="p-2 hover:bg-slate-200 rounded-full text-slate-500 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center touch-manipulation"
+                  aria-label="Kapat"
+                  className="hover:bg-[#E6E3DC]/70 rounded-xl text-[#717889] hover:text-[#141926] transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center touch-manipulation shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
              </div>
              
              {/* Modal Search / List of teachers */}
-             <div className="p-3.5 sm:p-4 overflow-y-auto custom-scrollbar flex-1 pb-24 sm:pb-4 touch-manipulation">
+             <div className="p-3.5 sm:p-4 overflow-y-auto overscroll-contain custom-scrollbar flex-1 touch-manipulation">
                {/* Search Bar */}
                <div className="relative mb-3">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#717889] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input 
                     type="text" 
                     value={selectingTeacherSearch}
                     onChange={(e) => setSelectingTeacherSearch(e.target.value)}
                     placeholder="Öğretmen ara..."
-                    className="w-full pl-9 pr-8 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all min-h-[42px]"
+                    className="w-full pl-9 pr-10 py-2.5 bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl text-[16px] sm:text-sm font-medium text-[#141926] placeholder-[#717889] focus:outline-hidden focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] focus:bg-white transition-all min-h-[44px]"
                   />
                   {selectingTeacherSearch && (
                     <button 
+                      type="button"
                       onClick={() => setSelectingTeacherSearch('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1.5"
+                      aria-label="Aramayı temizle"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#717889] hover:text-[#141926] min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   )}
                </div>
 
-               {/* Filter Pills for Quick Selection on Mobile */}
+               {/* Filter Bar for Quick Selection on Mobile */}
                <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x hide-scrollbar mb-3 pb-1 touch-manipulation">
                  <button
+                   type="button"
                    onClick={() => setSelectingTeacherFilter('all')}
-                   className={`px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[42px] ${
+                   className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[40px] tabular-nums ${
                      selectingTeacherFilter === 'all'
-                       ? 'bg-indigo-600 text-white shadow-xs'
-                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                       ? 'bg-[#26356B] text-white shadow-2xs'
+                       : 'bg-[#F0EFEA] text-[#4B5263] hover:bg-[#E6E3DC]'
                    }`}
                  >
                    Tümü ({teachers.length})
                  </button>
                  <button
+                   type="button"
                    onClick={() => setSelectingTeacherFilter('recommended')}
-                   className={`px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[42px] flex items-center gap-1 ${
+                   className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[40px] flex items-center gap-1.5 ${
                      selectingTeacherFilter === 'recommended'
-                       ? 'bg-emerald-600 text-white shadow-xs'
-                       : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                       ? 'bg-[#15694B] text-white shadow-2xs'
+                       : 'bg-[#ECFDF5] text-[#15694B] border border-emerald-200/80'
                    }`}
                  >
-                   <span className="w-2 h-2 rounded-full bg-emerald-400"></span> Önerilen (3-4 D)
+                   Önerilen (3-4 D)
                  </button>
                  <button
+                   type="button"
                    onClick={() => setSelectingTeacherFilter('available')}
-                   className={`px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[42px] flex items-center gap-1 ${
+                   className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[40px] flex items-center gap-1 ${
                      selectingTeacherFilter === 'available'
-                       ? 'bg-slate-700 text-white shadow-xs'
-                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                       ? 'bg-[#141926] text-white shadow-2xs'
+                       : 'bg-[#F0EFEA] text-[#4B5263] hover:bg-[#E6E3DC]'
                    }`}
                  >
-                   Uygun (0-2 D)
+                   Az Dersli (0-2 D)
                  </button>
                  <button
+                   type="button"
                    onClick={() => setSelectingTeacherFilter('unassigned')}
-                   className={`px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[42px] flex items-center gap-1 ${
+                   className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[40px] flex items-center gap-1 tabular-nums ${
                      selectingTeacherFilter === 'unassigned'
-                       ? 'bg-rose-600 text-white shadow-xs'
-                       : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                       ? 'bg-[#B91C1C] text-white shadow-2xs'
+                       : 'bg-[#FEF2F2] text-[#B91C1C] border border-rose-200/80'
                    }`}
                  >
                    Nöbetsizler ({unassignedTeachers.length})
                  </button>
                </div>
 
-               <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2.5">
-                  Öğretmen Listesi
-               </p>
                <div className="space-y-2">
                  {teachers
                    .filter(teacher => selectingTeacherSearch.trim() === '' || teacher.toLowerCase().includes(selectingTeacherSearch.toLowerCase().trim()))
@@ -4404,10 +4493,9 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                     const isRecommended = lessonCount >= 3 && lessonCount <= 4;
                     const isHeavy = lessonCount >= 5;
                     const isAssigned = (dutyAssignments[`${selectingCell.loc}_${selectingCell.dayId}`] || []).includes(teacher);
-                    
-                    // Show warning if already assigned elsewhere this week (but not strictly blocking)
                     const dutyCount = getWeeklyDutyCount(teacher);
-                    const showWarning = dutyCount >= 1 && !isAssigned; 
+                    const showWarning = dutyCount >= 1 && !isAssigned;
+                    const status = teacherStatuses[`${selectedCoverDate}_${teacher}`] || teacherStatuses[teacher] || 'aktif';
 
                     return (
                       <div 
@@ -4429,36 +4517,35 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                              toggleAssignment(selectingCell.loc, selectingCell.dayId, teacher);
                           }
                         }}
-                        className={`flex justify-between items-center p-3 rounded-xl border cursor-pointer transition-all ${isAssigned ? 'border-indigo-500 bg-indigo-50 shadow-sm' : isAdmin ? 'border-amber-200 bg-amber-50/40 opacity-70 cursor-not-allowed' : isExempt ? 'border-red-100 bg-red-50/30 opacity-60 hover:opacity-100' : 'border-slate-200 hover:border-indigo-300 hover:bg-slate-50'}`}
+                        className={`flex justify-between items-center p-3 rounded-xl border cursor-pointer transition-all min-h-[52px] active:scale-[0.99] ${
+                          isAssigned
+                            ? 'border-[#26356B] bg-[#EDF0FA] shadow-2xs'
+                            : isAdmin
+                              ? 'border-[#F5D9A6] bg-[#FEF7EC]/60 opacity-75 cursor-not-allowed'
+                              : isExempt
+                                ? 'border-rose-200/70 bg-[#FEF2F2]/40 opacity-70 hover:opacity-100'
+                                : 'border-[#E6E3DC] bg-white hover:border-[#26356B]/40 hover:bg-[#F7F6F2]'
+                        }`}
                       >
-                         <div className="flex items-center gap-3 min-w-0 touch-manipulation">
-                            <div className={`w-5 h-5 rounded flex items-center justify-center border shrink-0 ${isAssigned ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300'}`}>
-                               {isAssigned && <CheckCircle2 className="w-3.5 h-3.5" />}
+                         <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 ${isAssigned ? 'bg-[#26356B] border-[#26356B] text-white' : 'border-[#D5D0C5] bg-white'}`}>
+                               {isAssigned && <Check className="w-3.5 h-3.5" />}
                             </div>
-                            <span className={`font-bold truncate ${isAssigned ? 'text-indigo-900' : isAdmin ? 'text-amber-800' : isExempt ? 'text-slate-400 line-through' : 'text-slate-700'}`}>
-                              {teacher}
-                            </span>
-                         </div>
-                         <div className="flex items-center gap-1.5 flex-wrap shrink-0 mt-1 sm:mt-0 touch-manipulation">
-                            {isAdmin ? <span className="text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-0.5 rounded-full">NÖBETÇİ İDARECİ</span> : isExempt && <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full">MUAF</span>}
-                            {showWarning && !isExempt && <span className="text-[10px] font-black bg-red-100 text-red-700 px-2 py-0.5 rounded-full flex items-center gap-1 touch-manipulation"><AlertTriangle className="w-3 h-3"/> Zaten Nöbeti Var</span>}
-                            {(() => {
-                               const status = teacherStatuses[teacher] || 'aktif';
-                               if (status !== 'aktif') {
-                                 const statusColors = {
-                                   görevli: 'bg-blue-100 text-blue-800 border-blue-200',
-                                   raporlu: 'bg-amber-100 text-amber-800 border-amber-200',
-                                   izinli: 'bg-purple-100 text-purple-800 border-purple-200',
-                                   mazeretsiz: 'bg-rose-100 text-rose-800 border-rose-200'
-                                 };
-                                 return <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border uppercase ${statusColors[status] || ''}`}>{status}</span>;
-                               }
-                               return null;
-                             })()}
-                            {isRecommended && !showWarning && !isExempt && (teacherStatuses[teacher] || 'aktif') === 'aktif' && <span className="text-[10px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full uppercase tracking-wide">Önerilen</span>}
-                            <span className={`text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1 ${isRecommended ? 'bg-emerald-50 text-emerald-600' : isHeavy ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-600'}`}>
-                              {lessonCount} Ders
-                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className={`font-bold text-[13.5px] truncate ${isAssigned ? 'text-[#26356B]' : isAdmin ? 'text-[#92400E]' : isExempt ? 'text-[#717889] line-through' : 'text-[#141926]'}`}>
+                                {teacher}
+                              </div>
+                              <div className="text-[11px] font-medium text-[#717889] flex items-center gap-1.5 flex-wrap tabular-nums">
+                                <span className={isRecommended ? 'text-[#15694B] font-semibold' : isHeavy ? 'text-[#B91C1C] font-semibold' : ''}>
+                                  {lessonCount} Ders
+                                </span>
+                                {isAdmin && <span className="text-[#B45309] font-semibold">· İdareci</span>}
+                                {!isAdmin && isExempt && <span className="text-[#B91C1C] font-semibold">· Muaf</span>}
+                                {showWarning && !isExempt && <span className="text-[#B91C1C] font-semibold">· Haftada {dutyCount} nöbeti var</span>}
+                                {status !== 'aktif' && <span className="text-[#B91C1C] font-bold uppercase">· {status}</span>}
+                                {isRecommended && !showWarning && !isExempt && status === 'aktif' && <span className="text-[#15694B] font-bold">· Önerilen</span>}
+                              </div>
+                            </div>
                          </div>
                       </div>
                     )
@@ -4467,88 +4554,173 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
              </div>
              
              {/* Modal Footer */}
-             <div className="p-3.5 sm:p-4 border-t border-[#E6E3DC] bg-[#F7F6F2] sm:rounded-b-2xl shrink-0 flex justify-end sticky bottom-0 z-10 w-full pb-safe touch-manipulation">
+             <div className="p-3.5 sm:p-4 border-t border-[#E6E3DC] bg-[#F7F6F2] sm:rounded-b-2xl shrink-0 flex justify-end w-full pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-4 touch-manipulation">
                 <button 
+                  type="button"
                   onClick={() => { setSelectingCell(null); setSelectingTeacherSearch(''); }} 
-                  className="w-full sm:w-auto bg-[#26356B] hover:bg-[#1B2652] text-white px-6 py-2.5 rounded-xl font-bold transition-colors shadow-xs btn-tactile text-sm min-h-[44px] flex items-center justify-center touch-manipulation"
+                  className="w-full sm:w-auto bg-[#26356B] hover:bg-[#1B2652] text-white px-6 py-2.5 rounded-xl font-bold transition-colors shadow-xs btn-tactile text-sm min-h-[46px] sm:min-h-[44px] flex items-center justify-center touch-manipulation tabular-nums"
                 >
-                   Tamamla
+                   {assignedCountForCell > 0 ? `Tamamla (${assignedCountForCell} Görevli)` : 'Tamamla'}
                 </button>
              </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
-      {/* Advanced Print & Preview Dialog */}
-      
       {/* Quick Cover Modal */}
-      {showQuickCoverModal && (
-        <div className="fixed inset-0 bg-[#141926]/55 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center sm:p-4 touch-manipulation" onClick={() => setShowQuickCoverModal(false)}>
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-[#E6E3DC] shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] pb-safe sm:pb-0 animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 touch-manipulation" onClick={e => e.stopPropagation()}>
-             <div className="w-full flex justify-center pt-3 pb-1 sm:hidden shrink-0 touch-none touch-manipulation">
+      {showQuickCoverModal && (() => {
+        const filteredQuickTeachers = teachers.filter(t =>
+          !quickCoverSearch.trim() || t.toLowerCase().includes(quickCoverSearch.toLowerCase().trim())
+        );
+        return (
+        <div className="fixed inset-0 bg-[#141926]/55 backdrop-blur-xs z-[110] flex items-end sm:items-center justify-center sm:p-4 touch-manipulation" onClick={() => { setShowQuickCoverModal(false); setQuickCoverSearch(''); }}>
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-[#E6E3DC] shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh] animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 touch-manipulation" onClick={e => e.stopPropagation()}>
+             <div
+               className="w-full flex justify-center pt-3 pb-1.5 sm:hidden shrink-0 touch-none cursor-grab"
+               onTouchStart={(e) => { sheetDragStartYRef.current = e.touches[0].clientY; }}
+               onTouchEnd={(e) => {
+                 if (sheetDragStartYRef.current !== null && e.changedTouches[0].clientY - sheetDragStartYRef.current > 70) {
+                   setShowQuickCoverModal(false);
+                   setQuickCoverSearch('');
+                 }
+                 sheetDragStartYRef.current = null;
+               }}
+             >
                <div className="w-10 h-1 bg-[#D5D0C5] rounded-full"></div>
              </div>
-             <div className="p-4 border-b border-[#E6E3DC] flex justify-between items-center bg-[#F7F6F2] touch-manipulation">
-                <h3 className="font-bold text-[#141926] flex items-center gap-2 touch-manipulation">
-                  <Sparkles className="w-5 h-5 text-[#26356B]" /> Hızlı Gelmeyen Bildirimi
-                </h3>
-                <button onClick={() => setShowQuickCoverModal(false)} className="w-9 h-9 flex items-center justify-center hover:bg-[#E6E3DC]/60 rounded-lg text-[#717889] hover:text-[#141926] transition-colors touch-manipulation">
+             <div className="px-4 py-3 border-b border-[#E6E3DC] flex justify-between items-center bg-[#F7F6F2] shrink-0 touch-manipulation">
+                <div className="min-w-0">
+                  <h3 className="font-bold text-[#141926] text-sm sm:text-base flex items-center gap-2 truncate">
+                    <Zap className="w-4 h-4 text-[#B45309] shrink-0" />
+                    <span>Hızlı Gelmeyen Bildirimi</span>
+                  </h3>
+                  <p className="text-[11px] text-[#717889] font-medium tabular-nums truncate">
+                    {getFormattedDate(selectedCoverDate)} · Kaydedilince otomatik dağıtılır
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setShowQuickCoverModal(false); setQuickCoverSearch(''); }}
+                  aria-label="Kapat"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-[#E6E3DC]/60 rounded-xl text-[#717889] hover:text-[#141926] transition-colors touch-manipulation shrink-0"
+                >
                   <X className="w-5 h-5" />
                 </button>
              </div>
              
-             <div className="p-5 flex flex-col gap-4 overflow-y-auto custom-scrollbar touch-manipulation">
+             <div className="p-4 flex flex-col gap-3.5 overflow-y-auto overscroll-contain custom-scrollbar flex-1 touch-manipulation">
+                {/* Status Tactile Grid */}
                 <div>
-                   <label className="block text-xs font-bold text-[#717889] uppercase tracking-wider mb-2">Personel Seçin</label>
-                   <div className="relative">
-                     <select 
-                       value={quickCoverTeacher} 
-                       onChange={(e) => setQuickCoverTeacher(e.target.value)}
-                       className="w-full p-3 pr-10 rounded-xl border border-[#D5D0C5] bg-white font-semibold text-[#141926] outline-none focus:border-[#26356B] focus:ring-2 focus:ring-[#26356B]/15 min-h-[44px] appearance-none"
-                     >
-                        <option value="">-- Personel Seç --</option>
-                        {teachers.map(t => (
-                          <option key={t} value={t}>{t}</option>
-                        ))}
-                     </select>
-                     <ChevronDown className="w-5 h-5 text-[#717889] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                   </div>
+                  <label className="block text-[11px] font-bold text-[#717889] uppercase tracking-wider mb-1.5">Devamsızlık Durumu</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {[
+                      { id: 'raporlu', label: 'Raporlu', active: 'bg-[#B45309] text-white border-[#B45309]' },
+                      { id: 'izinli', label: 'İzinli', active: 'bg-[#26356B] text-white border-[#26356B]' },
+                      { id: 'görevli', label: 'Görevli', active: 'bg-[#1D4ED8] text-white border-[#1D4ED8]' },
+                      { id: 'mazeretsiz', label: 'Mazeretsiz', active: 'bg-[#B91C1C] text-white border-[#B91C1C]' }
+                    ].map(opt => (
+                      <button
+                        type="button"
+                        key={opt.id}
+                        onClick={() => setQuickCoverStatus(opt.id)}
+                        className={`min-h-[42px] px-2.5 rounded-xl text-xs font-bold border transition-all btn-tactile touch-manipulation ${
+                          quickCoverStatus === opt.id
+                            ? `${opt.active} shadow-2xs`
+                            : 'bg-[#F7F6F2] text-[#4B5263] border-[#E6E3DC] hover:bg-[#EFECE6]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                
-                <div>
-                   <label className="block text-xs font-bold text-[#717889] uppercase tracking-wider mb-2">Durum</label>
-                   <div className="relative">
-                     <select 
-                       value={quickCoverStatus} 
-                       onChange={(e) => setQuickCoverStatus(e.target.value)}
-                       className="w-full p-3 pr-10 rounded-xl border border-[#D5D0C5] bg-white font-semibold text-[#141926] outline-none focus:border-[#26356B] focus:ring-2 focus:ring-[#26356B]/15 min-h-[44px] appearance-none"
-                     >
-                        <option value="raporlu">Raporlu</option>
-                        <option value="izinli">İzinli</option>
-                        <option value="görevli">Görevli</option>
-                        <option value="mazeretsiz">Mazeretsiz</option>
-                     </select>
-                     <ChevronDown className="w-5 h-5 text-[#717889] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+
+                {/* Searchable Teacher Picker */}
+                <div className="flex flex-col gap-2 min-h-0 flex-1">
+                   <div className="flex items-center justify-between gap-2">
+                     <label className="text-[11px] font-bold text-[#717889] uppercase tracking-wider">Personel Seçin</label>
+                     {quickCoverTeacher && (
+                       <span className="text-[11px] font-bold text-[#26356B] truncate max-w-[180px]">
+                         Seçili: {quickCoverTeacher}
+                       </span>
+                     )}
                    </div>
-                </div>
-                
-                <div className="hidden sm:flex bg-[#EDF0FA] p-3 rounded-xl border border-[#C7D0EE] items-start gap-2 mt-2 touch-manipulation">
-                   <CheckCircle2 className="w-5 h-5 text-[#26356B] shrink-0" />
-                   <p className="text-xs text-[#26356B] font-medium leading-relaxed">
-                     Kaydet'e bastığınızda personelin durumu güncellenecek, boş geçen <b>ilk 7 dersine</b> uygun nöbetçi öğretmenler <b>otomatik olarak atanacak</b> ve tebliğ ekranı açılacaktır.
-                   </p>
+                   <div className="relative">
+                     <Search className="w-4 h-4 text-[#717889] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                     <input
+                       type="text"
+                       value={quickCoverSearch}
+                       onChange={(e) => setQuickCoverSearch(e.target.value)}
+                       placeholder="İsimle hızlı ara..."
+                       className="w-full pl-9 pr-10 py-2 bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl text-[16px] sm:text-sm font-medium text-[#141926] placeholder-[#717889] outline-none focus:border-[#26356B] focus:bg-white min-h-[44px]"
+                     />
+                     {quickCoverSearch && (
+                       <button
+                         type="button"
+                         onClick={() => setQuickCoverSearch('')}
+                         aria-label="Aramayı temizle"
+                         className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#717889] hover:text-[#141926] min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg"
+                       >
+                         <X className="w-4 h-4" />
+                       </button>
+                     )}
+                   </div>
+
+                   <div className="max-h-[220px] sm:max-h-[240px] overflow-y-auto overscroll-contain custom-scrollbar flex flex-col gap-1.5 pr-0.5">
+                     {filteredQuickTeachers.length === 0 ? (
+                       <div className="p-4 text-center text-xs text-[#717889] border border-dashed border-[#E6E3DC] rounded-xl">
+                         Eşleşen öğretmen bulunamadı.
+                       </div>
+                     ) : (
+                       filteredQuickTeachers.map(t => {
+                         const isSelected = quickCoverTeacher === t;
+                         const dayLessons = selectedCoverDIdx >= 0 ? getLessonCount(t, selectedCoverDIdx) : 0;
+                         return (
+                           <button
+                             type="button"
+                             key={t}
+                             onClick={() => setQuickCoverTeacher(t)}
+                             className={`w-full text-left px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2 min-h-[44px] transition-all btn-tactile ${
+                               isSelected
+                                 ? 'bg-[#EDF0FA] border-[#26356B] text-[#26356B] font-bold shadow-2xs'
+                                 : 'bg-white border-[#E6E3DC] text-[#141926] hover:bg-[#F7F6F2] font-semibold'
+                             }`}
+                           >
+                             <span className="text-[13px] truncate">{t}</span>
+                             <span className={`text-[11px] tabular-nums shrink-0 ${isSelected ? 'text-[#26356B] font-bold' : 'text-[#717889]'}`}>
+                               {dayLessons > 0 ? `${dayLessons} Ders` : 'Dersi Yok'}
+                             </span>
+                           </button>
+                         );
+                       })
+                     )}
+                   </div>
                 </div>
              </div>
              
-             <div className="p-4 border-t border-[#E6E3DC] sm:bg-[#F7F6F2] flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 shrink-0 touch-manipulation">
-                <button onClick={() => setShowQuickCoverModal(false)} className="w-full sm:w-auto px-4 py-2.5 font-semibold text-[#4B5263] hover:text-[#141926] transition-colors min-h-[44px] flex items-center justify-center touch-manipulation">İptal</button>
-                <button onClick={handleQuickCoverSubmit} className="w-full sm:w-auto bg-[#26356B] hover:bg-[#1B2652] text-white px-6 py-2.5 rounded-xl font-bold transition-colors shadow-xs btn-tactile min-h-[44px] flex items-center justify-center touch-manipulation">
-                   Kaydet ve Dağıt
+             <div className="p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:p-4 border-t border-[#E6E3DC] bg-[#F7F6F2] grid grid-cols-2 sm:flex sm:justify-end gap-2 shrink-0 touch-manipulation">
+                <button
+                  type="button"
+                  onClick={() => { setShowQuickCoverModal(false); setQuickCoverSearch(''); }}
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-[#E6E3DC] bg-white font-bold text-xs sm:text-sm text-[#4B5263] hover:text-[#141926] transition-colors min-h-[46px] sm:min-h-[44px] flex items-center justify-center touch-manipulation"
+                >
+                  İptal
+                </button>
+                <button
+                  type="button"
+                  disabled={!quickCoverTeacher}
+                  onClick={() => { setQuickCoverSearch(''); handleQuickCoverSubmit(); }}
+                  className="w-full sm:w-auto bg-[#26356B] hover:bg-[#1B2652] disabled:opacity-45 text-white px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors shadow-xs btn-tactile min-h-[46px] sm:min-h-[44px] flex items-center justify-center gap-1.5 touch-manipulation"
+                >
+                   <Wand2 className="w-4 h-4 shrink-0" />
+                   <span>Kaydet ve Dağıt</span>
                 </button>
              </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Share Announcement Modal */}
       {showShareModal && (() => {
@@ -4707,7 +4879,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                     <textarea
                       value={activeShareText}
                       onChange={e => setCustomShareText(e.target.value)}
-                      className="w-full flex-1 min-h-[240px] sm:min-h-[310px] p-3.5 sm:p-4 rounded-xl border border-slate-200 bg-slate-50 font-medium text-sm text-slate-700 outline-none resize-none focus:border-emerald-500 focus:bg-white transition-colors"
+                      className="w-full flex-1 min-h-[240px] sm:min-h-[310px] p-3.5 sm:p-4 rounded-xl border border-[#E6E3DC] bg-[#F7F6F2] font-medium text-[16px] sm:text-sm text-[#141926] outline-none resize-none focus:border-[#15694B] focus:bg-white transition-colors"
                     ></textarea>
                   )}
                </div>
@@ -5158,26 +5330,6 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         />
       )}
 
-      {/* Mobile Sticky Action Bar above Bottom Nav */}
-      <div className="md:hidden fixed bottom-[58px] left-0 right-0 p-2.5 bg-white/95 backdrop-blur-md border-t border-[#E6E3DC] z-40 shadow-[0_-4px_16px_rgba(20,25,38,0.06)]">
-        <div className="flex gap-2 touch-manipulation max-w-lg mx-auto">
-          <button 
-            onClick={() => setShowQuickCoverModal(true)}
-            className="flex-1 bg-[#26356B] hover:bg-[#1B2652] text-white font-bold text-xs py-2.5 px-3.5 rounded-xl shadow-xs flex items-center justify-center gap-1.5 min-h-[44px] btn-tactile transition-colors touch-manipulation"
-          >
-            <Zap className="w-4 h-4 text-[#C7D0EE]" />
-            <span>Hızlı Bildir</span>
-          </button>
-          
-          <button 
-            onClick={() => setShowShareModal(true)}
-            className="bg-[#15694B] hover:bg-[#10533B] text-white font-bold text-xs py-2.5 px-4.5 rounded-xl shadow-xs flex items-center justify-center gap-1.5 min-h-[44px] btn-tactile transition-colors shrink-0 touch-manipulation"
-          >
-            <Share2 className="w-4 h-4 text-emerald-200" />
-            <span>Tebliğ</span>
-          </button>
-        </div>
-      </div>
       {dutyConfirmDialog && (
         <div
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[260] flex items-center justify-center p-4"

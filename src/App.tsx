@@ -6219,6 +6219,51 @@ function App() {
     showToast(`${cardData.subject} havuza gönderildi.`, 'info');
   };
 
+  const handleMobileStartPlacePoolCard = (card: any) => {
+    if (!card) return;
+    let targetType: 'teacher' | 'class' | 'room' = 'teacher';
+    let targetEntity = '';
+    if (Array.isArray(card.teachers) && card.teachers.length > 0 && teachers.includes(card.teachers[0])) {
+      targetType = 'teacher';
+      targetEntity = card.teachers[0];
+    } else if (Array.isArray(card.classes) && card.classes.length > 0 && classes.includes(card.classes[0])) {
+      targetType = 'class';
+      targetEntity = card.classes[0];
+    } else if (Array.isArray(card.rooms) && card.rooms.length > 0 && rooms.includes(card.rooms[0])) {
+      targetType = 'room';
+      targetEntity = card.rooms[0];
+    } else if (teachers.length > 0) {
+      targetType = 'teacher';
+      targetEntity = teachers[0];
+    }
+    if (!targetEntity) {
+      showToast('Yerleştirme yapılacak öğretmen veya sınıf bulunamadı.', 'error');
+      return;
+    }
+    setPreviewType(targetType);
+    setMobileSelectedEntity(targetEntity);
+    setMobileMovingCard({
+      source: 'pool',
+      entityType: targetType,
+      entityName: targetEntity,
+      dayIdx: 0,
+      dayName: '',
+      periodIdx: 0,
+      periodNumber: 1,
+      cardStr: '',
+      cardData: { ...card, hours: card.hours || 1, span: card.hours || 1 },
+      isLocked: false,
+    });
+    showToast(`${card.subject} (${card.hours || 1}s) için yeşil boş saate dokunun.`, 'info');
+  };
+
+  const handleMobileJumpToEntity = (entityType: 'teacher' | 'class' | 'room', entityName: string) => {
+    if (!entityName) return;
+    setMobileMovingCard(null);
+    setPreviewType(entityType);
+    setMobileSelectedEntity(entityName);
+  };
+
   const handleExecuteMobileMoveToSlot = (targetDayIdx: number, targetPeriodIdx: number) => {
     if (!mobileMovingCard) return;
 
@@ -6229,6 +6274,61 @@ function App() {
         : source.entityType === 'room'
           ? roomSchedules[source.entityName]
           : schedules[source.entityName];
+
+    const existingVal = ownerGrid?.[targetDayIdx]?.[targetPeriodIdx] || '';
+    const maxTargetPeriods = schoolSettings.weekDays?.[targetDayIdx]?.periods || 15;
+    let targetStartP = targetPeriodIdx;
+    let targetBlockSize = 1;
+    if (existingVal) {
+      while (targetStartP > 0 && ownerGrid?.[targetDayIdx]?.[targetStartP - 1] === existingVal) targetStartP--;
+      let count = 1;
+      while (targetStartP + count < maxTargetPeriods && ownerGrid?.[targetDayIdx]?.[targetStartP + count] === existingVal) count++;
+      targetBlockSize = count;
+    }
+
+    if (source.source === 'pool') {
+      const poolCard = source.cardData;
+      const poolBlockSize = poolCard?.hours || 1;
+      const evalObj = {
+        source: 'pool' as const,
+        cardData: poolCard,
+        blockSize: poolBlockSize,
+      };
+      const evaluation = evaluateDropTarget(
+        evalObj,
+        source.entityName,
+        targetDayIdx,
+        targetStartP,
+        existingVal,
+        source.entityType
+      );
+      if (evaluation.status === 'invalid') {
+        showToast(evaluation.reason || 'Hedef saat bu ders için uygun değil.', 'error');
+        return;
+      }
+      const dropPayload = {
+        source: 'pool' as const,
+        card: poolCard,
+      };
+      const syntheticEvent = {
+        preventDefault: () => {},
+        dataTransfer: { getData: () => JSON.stringify(dropPayload) },
+        currentTarget: { classList: { remove: () => {} } },
+      };
+      handleDropToTimetable(
+        syntheticEvent,
+        source.entityName,
+        targetDayIdx,
+        targetStartP,
+        targetBlockSize,
+        existingVal,
+        source.entityType,
+        dropPayload
+      );
+      setMobileMovingCard(null);
+      return;
+    }
+
     const maxSourcePeriods = schoolSettings.weekDays?.[source.dayIdx]?.periods || 15;
     let sourceStartP = source.periodIdx;
     let sourceBlockSize = source.cardData.hours || 1;
@@ -6242,17 +6342,6 @@ function App() {
     if (source.dayIdx === targetDayIdx && targetPeriodIdx >= sourceStartP && targetPeriodIdx < sourceStartP + sourceBlockSize) {
       setMobileMovingCard(null);
       return;
-    }
-
-    const existingVal = ownerGrid?.[targetDayIdx]?.[targetPeriodIdx] || '';
-    const maxTargetPeriods = schoolSettings.weekDays?.[targetDayIdx]?.periods || 15;
-    let targetStartP = targetPeriodIdx;
-    let targetBlockSize = 1;
-    if (existingVal) {
-      while (targetStartP > 0 && ownerGrid?.[targetDayIdx]?.[targetStartP - 1] === existingVal) targetStartP--;
-      let count = 1;
-      while (targetStartP + count < maxTargetPeriods && ownerGrid?.[targetDayIdx]?.[targetStartP + count] === existingVal) count++;
-      targetBlockSize = count;
     }
 
     const payload = {
@@ -8547,6 +8636,10 @@ const handleModalCreatePoolCard = () => {
                   unplacedCourses={unplacedCourses}
                   isDistributing={distributeState.isRunning}
                   onAutoDistribute={() => autoDistributePro()}
+                  onRedistributeUnlocked={() => autoDistributePro({ redistributeUnlockedOnly: true })}
+                  canUndo={manualHistory.length > 0}
+                  onUndo={undoLastManualChange}
+                  onStartPlacePoolCard={handleMobileStartPlacePoolCard}
                   constraints={constraints as any}
                   evaluateDropTarget={evaluateDropTarget}
                   onToggleLock={handleMobileToggleLock}
@@ -10316,7 +10409,7 @@ const handleModalCreatePoolCard = () => {
              />
           </div>
         ) : mainTab === 'duty' ? (
-          <div key={workspaceKey} className="h-full bg-white rounded-none sm:rounded-xl border-0 sm:border border-slate-200/90 p-2 sm:p-3.5 md:p-4 flex flex-col overflow-hidden min-h-0">
+          <div key={workspaceKey} className="h-full bg-[#F7F6F2] sm:bg-white rounded-none sm:rounded-xl border-0 sm:border border-[#E6E3DC] p-2 sm:p-3.5 md:p-4 flex flex-col overflow-hidden min-h-0">
              <DutyManager teachers={teachers} schedules={schedules} classes={classes} classSchedules={classSchedules} schoolSettings={schoolSettings} schoolInfo={schoolInfo} />
           </div>
         ) : (
@@ -10343,6 +10436,7 @@ const handleModalCreatePoolCard = () => {
             name: target.entityName 
           });
         }}
+        onJumpToEntity={handleMobileJumpToEntity}
       />
 
       {/* PWA Offline Indicator */}

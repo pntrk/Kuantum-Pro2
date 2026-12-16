@@ -472,75 +472,69 @@ export default function DutySettingsModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center p-0 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-200 touch-manipulation">
+    <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center p-0 sm:p-4 bg-[#141926]/60 backdrop-blur-xs animate-in fade-in duration-150 touch-manipulation">
       <div 
-        className="bg-white w-full max-w-5xl h-[100dvh] sm:h-[88vh] rounded-none sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-0 sm:border border-slate-200/80 touch-manipulation"
+        className="bg-white w-full max-w-5xl h-[100dvh] sm:h-[88vh] rounded-none sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-0 sm:border border-[#E6E3DC] touch-manipulation"
         id="duty-settings-modal-dialog"
       >
         {/* Modal Top Header */}
-        <div className="px-3 py-2.5 sm:px-5 sm:py-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between gap-2 shrink-0 border-b border-indigo-900/50 touch-manipulation">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 touch-manipulation">
-            <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-2xl bg-indigo-600/30 border border-indigo-400/30 flex items-center justify-center text-indigo-300 shadow-inner shrink-0 touch-manipulation">
-              <Sliders className="w-4 h-4 sm:w-6 sm:h-6" />
+        <div className="px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-5 sm:py-4 bg-[#26356B] text-white flex items-center justify-between gap-2 shrink-0 border-b border-[#1B2652] touch-manipulation">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 touch-manipulation">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white shrink-0">
+              <Sliders className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="font-black text-xs sm:text-lg tracking-tight text-white flex items-center gap-1.5 sm:gap-2 truncate touch-manipulation">
-                <span className="truncate">Nöbet Ayarları Merkezi</span>
+              <h3 className="font-bold text-sm sm:text-base tracking-tight text-white truncate">
+                Nöbet Ayarları Merkezi
               </h3>
-              <p className="text-[10px] sm:text-xs text-indigo-200/80 font-medium truncate">
+              <p className="text-[11px] sm:text-xs text-[#C7D0EE] font-medium truncate">
                 Bölgeler, personel ve kurallar
               </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 touch-manipulation">
             <button 
+              type="button"
               onClick={handleSaveModal}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-lg sm:rounded-xl transition-all flex items-center gap-1 sm:gap-1.5 shadow-sm active:scale-95 min-h-[38px] sm:min-h-[44px] touch-manipulation shrink-0"
+              className="bg-white hover:bg-[#F7F6F2] text-[#26356B] font-bold text-xs sm:text-sm px-3 sm:px-4 rounded-xl transition-all flex items-center gap-1.5 shadow-xs btn-tactile min-h-[44px] touch-manipulation shrink-0"
               title="Değişiklikleri Kaydet ve Kapat"
             >
-              <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <Save className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Tümünü Kaydet</span>
-              <span className="sm:hidden text-[11px]">Kaydet</span>
+              <span className="sm:hidden">Kaydet</span>
             </button>
             <button 
+              type="button"
               onClick={onClose}
-              className="p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-colors active:scale-95 min-h-[38px] min-w-[38px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center touch-manipulation shrink-0"
+              aria-label="Kapat"
+              className="rounded-xl bg-white/15 hover:bg-white/25 text-white transition-colors btn-tactile min-h-[44px] min-w-[44px] flex items-center justify-center touch-manipulation shrink-0"
               title="Kapat"
             >
-              <X className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+              <X className="w-5 h-5 shrink-0" />
             </button>
           </div>
         </div>
 
-        {/* Quick Summary Badge Bar */}
-        <div className="bg-slate-100/90 border-b border-slate-200 px-4 py-2 flex items-center justify-between overflow-x-auto touch-pan-x hide-scrollbar touch-pan-x gap-3 text-xs shrink-0 touch-manipulation">
-          <div className="flex items-center gap-3 text-slate-600 font-semibold whitespace-nowrap touch-manipulation">
-            <span className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200/80 shadow-2xs touch-manipulation">
-              <MapPin className="w-3.5 h-3.5 text-indigo-600" />
-              <strong className="text-slate-800">{dutyLocations.length}</strong> Bölge
-            </span>
-            <span className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200/80 shadow-2xs touch-manipulation">
-              <Users className="w-3.5 h-3.5 text-blue-600" />
-              <strong className="text-slate-800">{teachers.length}</strong> Öğretmen
-            </span>
-            <span className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200/80 shadow-2xs touch-manipulation">
-              <ShieldCheck className="w-3.5 h-3.5 text-rose-600" />
-              <strong className="text-slate-800">{exemptTeachers.length}</strong> Muaf
-            </span>
-            <span className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200/80 shadow-2xs touch-manipulation">
-              <UserCheck className="w-3.5 h-3.5 text-amber-600" />
-              <strong className="text-slate-800">{dutyAdmins.length}</strong> İdareci
-            </span>
+        {/* Quick Summary Strip */}
+        <div className="bg-[#F7F6F2] border-b border-[#E6E3DC] px-3.5 sm:px-5 py-2 flex items-center justify-between overflow-x-auto touch-pan-x hide-scrollbar gap-3 text-xs shrink-0 touch-manipulation tabular-nums">
+          <div className="flex items-center gap-2 text-[#4B5263] font-medium whitespace-nowrap">
+            <span><strong className="text-[#141926] font-bold">{dutyLocations.length}</strong> Bölge</span>
+            <span aria-hidden="true" className="text-[#D5D0C5]">·</span>
+            <span><strong className="text-[#141926] font-bold">{teachers.length}</strong> Öğretmen</span>
+            <span aria-hidden="true" className="text-[#D5D0C5]">·</span>
+            <span><strong className="text-[#B91C1C] font-bold">{exemptTeachers.length}</strong> Muaf</span>
+            <span aria-hidden="true" className="text-[#D5D0C5]">·</span>
+            <span><strong className="text-[#B45309] font-bold">{dutyAdmins.length}</strong> İdareci</span>
           </div>
 
-          <div className="hidden md:flex items-center gap-2 text-[11px] text-slate-500 font-medium touch-manipulation">
+          <div className="hidden md:flex items-center gap-2 text-[11px] text-[#717889] font-medium">
             <span>İmza Yetkilisi:</span>
             {principalName ? (
-              <span className="font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200">
+              <span className="font-bold text-[#141926]">
                 {principalName} ({principalTitle || 'Okul Müdürü'})
               </span>
             ) : (
-              <span className="font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+              <span className="font-semibold text-[#B45309]">
                 Henüz Seçilmedi
               </span>
             )}
@@ -548,76 +542,87 @@ export default function DutySettingsModal({
         </div>
 
         {/* Modal Unified Tab Navigation */}
-        <div className="p-2 sm:p-2.5 bg-slate-50 border-b border-slate-200 shrink-0 touch-manipulation">
-          <div className="flex overflow-x-auto touch-pan-x whitespace-nowrap gap-1 sm:gap-1.5 p-1 bg-slate-200/70 rounded-2xl border border-slate-200 shadow-2xs hide-scrollbar touch-pan-x touch-manipulation">
+        <div className="p-2 sm:p-2.5 bg-white border-b border-[#E6E3DC] shrink-0 touch-manipulation">
+          <div className="flex overflow-x-auto touch-pan-x whitespace-nowrap gap-1 p-1 bg-[#EFECE6] rounded-xl border border-[#E6E3DC] hide-scrollbar touch-manipulation">
             <button
+              type="button"
               onClick={() => setModalTab('locations')}
-              className={`flex-1 min-w-[110px] sm:min-w-0 flex items-center justify-center gap-1 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-150 min-h-[44px] active:scale-[0.98] shrink-0 touch-manipulation ${
+              className={`flex-1 min-w-[116px] sm:min-w-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg font-bold text-xs sm:text-sm transition-all min-h-[44px] btn-tactile shrink-0 touch-manipulation tabular-nums ${
                 modalTab === 'locations'
-                  ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200 font-extrabold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  ? 'bg-[#26356B] text-white shadow-2xs'
+                  : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/60'
               }`}
             >
-              <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 shrink-0" />
-              <span className="truncate">Nöbet Bölgeleri</span>
-              <span className="text-[10px] bg-indigo-50 text-indigo-700 font-black px-1.5 py-0.2 sm:py-0.5 rounded-full border border-indigo-200/60 shrink-0">
+              <MapPin className="w-4 h-4 shrink-0" />
+              <span className="truncate">Bölgeler</span>
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                modalTab === 'locations' ? 'bg-white/20 text-white' : 'bg-white text-[#4B5263]'
+              }`}>
                 {dutyLocations.length}
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => setModalTab('staff')}
-              className={`flex-1 min-w-[125px] sm:min-w-0 flex items-center justify-center gap-1 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-150 min-h-[44px] active:scale-[0.98] shrink-0 touch-manipulation ${
+              className={`flex-1 min-w-[120px] sm:min-w-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg font-bold text-xs sm:text-sm transition-all min-h-[44px] btn-tactile shrink-0 touch-manipulation tabular-nums ${
                 modalTab === 'staff'
-                  ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200 font-extrabold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  ? 'bg-[#26356B] text-white shadow-2xs'
+                  : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/60'
               }`}
             >
-              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
-              <span className="truncate">Personel<span className="hidden sm:inline"> & Kadro</span></span>
+              <Users className="w-4 h-4 shrink-0" />
+              <span className="truncate">Personel</span>
               {exemptTeachers.length > 0 && (
-                <span className="text-[10px] bg-rose-100 text-rose-700 font-black px-1.5 py-0.2 sm:py-0.5 rounded-full border border-rose-200 shrink-0">
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                  modalTab === 'staff' ? 'bg-white/20 text-white' : 'bg-[#FEF2F2] text-[#B91C1C]'
+                }`}>
                   {exemptTeachers.length}
                 </span>
               )}
             </button>
 
             <button
+              type="button"
               onClick={() => setModalTab('adminSchedule')}
-              className={`flex-1 min-w-[120px] sm:min-w-0 flex items-center justify-center gap-1 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-150 min-h-[44px] active:scale-[0.98] shrink-0 touch-manipulation ${
+              className={`flex-1 min-w-[126px] sm:min-w-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg font-bold text-xs sm:text-sm transition-all min-h-[44px] btn-tactile shrink-0 touch-manipulation tabular-nums ${
                 modalTab === 'adminSchedule'
-                  ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200 font-extrabold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  ? 'bg-[#26356B] text-white shadow-2xs'
+                  : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/60'
               }`}
             >
-              <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
+              <Calendar className="w-4 h-4 shrink-0" />
               <span className="truncate">İdareci Nöbeti</span>
-              <span className="text-[10px] bg-amber-100 text-amber-800 font-black px-1.5 py-0.2 sm:py-0.5 rounded-full border border-amber-200 shrink-0">
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                modalTab === 'adminSchedule' ? 'bg-white/20 text-white' : 'bg-[#FEF7EC] text-[#92400E]'
+              }`}>
                 {Object.keys(adminSchedule).length}/{activeDays.length}
               </span>
             </button>
 
             <button
+              type="button"
               onClick={() => setModalTab('rules')}
-              className={`flex-1 min-w-[110px] sm:min-w-0 flex items-center justify-center gap-1 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-150 min-h-[44px] active:scale-[0.98] shrink-0 touch-manipulation ${
+              className={`flex-1 min-w-[116px] sm:min-w-0 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg font-bold text-xs sm:text-sm transition-all min-h-[44px] btn-tactile shrink-0 touch-manipulation ${
                 modalTab === 'rules'
-                  ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200 font-extrabold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  ? 'bg-[#26356B] text-white shadow-2xs'
+                  : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/60'
               }`}
             >
-              <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 shrink-0" />
-              <span className="truncate">Kurallar & İmza</span>
+              <FileText className="w-4 h-4 shrink-0" />
+              <span className="truncate">Kurallar</span>
             </button>
             <button
+              type="button"
               onClick={() => setModalTab('preview')}
-              className={`flex-1 min-w-[125px] sm:min-w-0 flex items-center justify-center gap-1 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-150 min-h-[44px] active:scale-[0.98] shrink-0 touch-manipulation ${
+              className={`hidden sm:flex flex-1 min-w-[125px] sm:min-w-0 items-center justify-center gap-1.5 px-3 py-2 rounded-lg font-bold text-xs sm:text-sm transition-all min-h-[44px] btn-tactile shrink-0 touch-manipulation ${
                 modalTab === 'preview'
-                  ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200 font-extrabold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  ? 'bg-[#26356B] text-white shadow-2xs'
+                  : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/60'
               }`}
             >
-              <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 shrink-0" />
-              <span className="truncate">Çizelge Önizleme</span>
+              <Search className="w-4 h-4 shrink-0" />
+              <span className="truncate">Önizleme</span>
             </button>
           </div>
         </div>
@@ -688,13 +693,14 @@ export default function DutySettingsModal({
                       value={newLoc}
                       onChange={(e) => setNewLoc(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') addLocation(); }}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium touch-manipulation h-11 sm:h-10"
+                      className="w-full bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl px-3.5 py-2.5 text-[16px] sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] focus:bg-white font-medium touch-manipulation min-h-[44px] sm:h-10"
                     />
                   </div>
                   <button 
+                    type="button"
                     onClick={addLocation}
                     disabled={!newLoc.trim()}
-                    className="h-11 sm:h-10 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-40 text-white font-bold px-4 rounded-xl text-sm transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 shrink-0 touch-manipulation"
+                    className="min-h-[44px] sm:h-10 bg-[#26356B] hover:bg-[#1B2652] disabled:opacity-40 text-white font-bold px-4 rounded-xl text-sm transition-all flex items-center justify-center gap-1.5 shadow-xs btn-tactile shrink-0 touch-manipulation"
                   >
                     <Plus className="w-4 h-4" /> <span>Bölge Ekle</span>
                   </button>
@@ -754,32 +760,39 @@ export default function DutySettingsModal({
 
                             <div className="flex items-center gap-1 shrink-0 touch-manipulation">
                               <button
+                                type="button"
                                 onClick={() => moveLocationUp(idx)}
                                 disabled={idx === 0}
-                                className="text-slate-400 hover:text-indigo-600 disabled:opacity-25 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 active:bg-slate-200 transition-colors touch-manipulation active:scale-95"
+                                className="text-[#717889] hover:text-[#26356B] disabled:opacity-25 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg hover:bg-[#F7F6F2] transition-colors touch-manipulation btn-tactile"
+                                aria-label="Yukarı Taşı"
                                 title="Yukarı Taşı"
                               >
                                 <ArrowUp className="w-4 h-4" />
                               </button>
                               <button
+                                type="button"
                                 onClick={() => moveLocationDown(idx)}
                                 disabled={idx === dutyLocations.length - 1}
-                                className="text-slate-400 hover:text-indigo-600 disabled:opacity-25 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 active:bg-slate-200 transition-colors touch-manipulation active:scale-95"
+                                className="text-[#717889] hover:text-[#26356B] disabled:opacity-25 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg hover:bg-[#F7F6F2] transition-colors touch-manipulation btn-tactile"
+                                aria-label="Aşağı Taşı"
                                 title="Aşağı Taşı"
                               >
                                 <ArrowDown className="w-4 h-4" />
                               </button>
                               <button 
+                                type="button"
                                 onClick={() => {
                                   setEditingLoc(loc);
                                   setEditLocName(loc);
                                 }} 
-                                className="text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 active:bg-indigo-200 w-8 h-8 flex items-center justify-center rounded-lg transition-colors ml-0.5 touch-manipulation active:scale-95"
+                                className="text-[#26356B] bg-[#EDF0FA] hover:bg-[#E1E6F7] min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg transition-colors ml-0.5 touch-manipulation btn-tactile"
+                                aria-label="İsmi Düzenle"
                                 title="İsmi Düzenle"
                               >
                                 <Edit className="w-4 h-4"/>
                               </button>
                               <button 
+                                type="button"
                                 onClick={() => {
                                   setModalConfirm({
                                     title: 'Nöbet Bölgesini Sil',
@@ -788,7 +801,8 @@ export default function DutySettingsModal({
                                     onConfirm: () => removeLocation(loc)
                                   });
                                 }} 
-                                className="text-rose-500 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 active:bg-rose-200 w-8 h-8 flex items-center justify-center rounded-lg transition-colors touch-manipulation active:scale-95"
+                                className="text-[#B91C1C] bg-[#FEF2F2] hover:bg-rose-100 min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg transition-colors touch-manipulation btn-tactile"
+                                aria-label="Bölgeyi Sil"
                                 title="Bölgeyi Sil"
                               >
                                 <Trash2 className="w-4 h-4"/>
@@ -848,12 +862,12 @@ export default function DutySettingsModal({
                       value={newExternalAdmin}
                       onChange={(e) => setNewExternalAdmin(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') addExternalAdmin(); }}
-                      className="bg-white border border-amber-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 flex-1 sm:w-44 touch-manipulation font-semibold text-slate-800"
+                      className="bg-white border border-amber-300 rounded-xl px-3 py-2 text-[16px] sm:text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 flex-1 sm:w-44 min-h-[44px] sm:min-h-0 touch-manipulation font-semibold text-[#141926]"
                     />
                     <select
                       value={newExternalRole}
                       onChange={(e) => setNewExternalRole(e.target.value)}
-                      className="bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500 touch-manipulation cursor-pointer"
+                      className="bg-white border border-amber-300 rounded-xl px-2.5 py-2 text-xs font-bold text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500 min-h-[44px] sm:min-h-0 touch-manipulation cursor-pointer"
                     >
                       <option value="Müdür Yardımcısı">Müdür Yardımcısı</option>
                       <option value="Müdür Başyardımcısı">Müdür Başyardımcısı</option>
@@ -861,11 +875,12 @@ export default function DutySettingsModal({
                       <option value="Nöbetçi İdareci">Nöbetçi İdareci</option>
                     </select>
                     <button 
+                      type="button"
                       onClick={addExternalAdmin}
                       disabled={!newExternalAdmin.trim()}
-                      className="bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs px-4 py-2 sm:py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1 shrink-0 min-h-[38px] sm:min-h-0 touch-manipulation shadow-2xs active:scale-95"
+                      className="w-full sm:w-auto bg-[#B45309] hover:bg-[#92400E] disabled:opacity-50 text-white font-bold text-xs px-4 py-2 sm:py-1.5 rounded-xl transition-colors flex items-center justify-center gap-1 shrink-0 min-h-[44px] sm:min-h-0 touch-manipulation shadow-2xs btn-tactile"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Ekle & Kaydet
+                      <Plus className="w-3.5 h-3.5" /> Ekle &amp; Kaydet
                     </button>
                   </div>
                 </div>
@@ -874,20 +889,22 @@ export default function DutySettingsModal({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 touch-manipulation">
                   {/* Search input */}
                   <div className="relative flex-1 touch-manipulation">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 touch-manipulation" />
+                    <Search className="w-4 h-4 text-[#717889] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input 
                       type="text" 
                       placeholder="Personel adı ile ara..." 
                       value={staffSearch}
                       onChange={(e) => setStaffSearch(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      className="w-full bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl pl-9 pr-10 py-2 text-[16px] sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] focus:bg-white min-h-[44px] sm:min-h-0"
                     />
                     {staffSearch && (
                       <button 
+                        type="button"
                         onClick={() => setStaffSearch('')} 
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 touch-manipulation"
+                        aria-label="Aramayı temizle"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#717889] hover:text-[#141926] min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg touch-manipulation"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-4 h-4" />
                       </button>
                     )}
                   </div>
@@ -1024,14 +1041,14 @@ export default function DutySettingsModal({
                           </div>
 
                           {/* Quick Actions (Dual controls: Exemption & Admin Role) */}
-                          <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto touch-manipulation">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-end touch-manipulation">
                             {/* Role selector if admin */}
                             {isAdmin ? (
-                              <div className="flex items-center gap-1.5 touch-manipulation">
+                              <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-end touch-manipulation">
                                 <select
                                   value={currentRole}
                                   onChange={e => updateAdminRole(person, e.target.value)}
-                                  className={`text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 shadow-2xs transition-all ${
+                                  className={`flex-1 sm:flex-none text-xs font-bold rounded-xl px-2.5 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 focus:outline-none focus:ring-2 shadow-2xs transition-all ${
                                     isPrincipal
                                       ? 'bg-emerald-50 text-emerald-900 border border-emerald-300 focus:ring-emerald-500 font-extrabold'
                                       : 'bg-white text-slate-800 border border-amber-300 focus:ring-amber-500'
@@ -1045,41 +1062,45 @@ export default function DutySettingsModal({
                                 </select>
                                 {!isPrincipal && (
                                   <button
+                                    type="button"
                                     onClick={() => updateAdminRole(person, 'Okul Müdürü')}
-                                    className="text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-1.5 rounded-lg transition-all flex items-center gap-1 active:scale-95 touch-manipulation"
+                                    className="text-xs font-bold bg-[#EDF0FA] hover:bg-[#E1E6F7] text-[#26356B] border border-[#C7D0EE] px-2.5 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl transition-all flex items-center gap-1 btn-tactile touch-manipulation"
                                     title="Bu idareciyi Okul Müdürü ve İmza Yetkilisi yap"
                                   >
-                                    <Award className="w-3.5 h-3.5 text-indigo-600" />
+                                    <Award className="w-3.5 h-3.5" />
                                     <span className="hidden sm:inline">Müdür Yap</span>
                                   </button>
                                 )}
                                 <button
+                                  type="button"
                                   onClick={() => toggleAdmin(person)}
-                                  className="text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 px-2.5 py-1.5 rounded-lg transition-colors touch-manipulation"
+                                  className="text-xs font-bold bg-[#FEF2F2] text-[#B91C1C] hover:bg-rose-100 border border-rose-200 px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl transition-colors touch-manipulation"
                                   title="İdarecilikten Çıkar"
                                 >
-                                  İdareciliği Kaldır
+                                  Kaldır
                                 </button>
                               </div>
                             ) : (
                               <>
                                 {/* Make Admin Button */}
                                 <button
+                                  type="button"
                                   onClick={() => toggleAdmin(person)}
-                                  className="text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1 active:scale-95 touch-manipulation"
+                                  className="flex-1 sm:flex-none justify-center text-xs font-bold bg-[#FEF7EC] hover:bg-[#FDE68A]/50 text-[#92400E] border border-[#F5D9A6] px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl transition-all flex items-center gap-1.5 btn-tactile touch-manipulation"
                                   title="İdareci Kadrosuna Ekle"
                                 >
-                                  <UserCheck className="w-3.5 h-3.5 text-amber-600" />
+                                  <UserCheck className="w-3.5 h-3.5 text-[#B45309]" />
                                   <span>İdareci Yap</span>
                                 </button>
 
                                 {/* Exemption Toggle Button */}
                                 <button
+                                  type="button"
                                   onClick={() => toggleExemption(person)}
-                                  className={`text-xs font-bold px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-lg transition-all flex items-center gap-1.5 active:scale-95 touch-manipulation ${isExempt ? 'bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300' : 'bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 border border-slate-200'}`}
+                                  className={`flex-1 sm:flex-none justify-center text-xs font-bold px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl transition-all flex items-center gap-1.5 btn-tactile touch-manipulation ${isExempt ? 'bg-rose-100 hover:bg-rose-200 text-[#B91C1C] border border-rose-300' : 'bg-[#F7F6F2] hover:bg-[#ECFDF5] hover:text-[#15694B] text-[#4B5263] border border-[#E6E3DC]'}`}
                                   title={isExempt ? "Muafiyeti Kaldır (Nöbet Tutabilir)" : "Nöbetten Muaf Tut"}
                                 >
-                                  <ShieldCheck className={`w-3.5 h-3.5 ${isExempt ? 'text-rose-600' : 'text-slate-400'}`} />
+                                  <ShieldCheck className={`w-3.5 h-3.5 ${isExempt ? 'text-[#B91C1C]' : 'text-[#717889]'}`} />
                                   <span>{isExempt ? 'Muafiyeti Kaldır' : 'Muaf Tut'}</span>
                                 </button>
                               </>
@@ -1310,32 +1331,33 @@ export default function DutySettingsModal({
                     rows={8}
                     value={generalRules}
                     onChange={(e) => setGeneralRules(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 leading-relaxed font-sans touch-manipulation"
+                    className="w-full bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl p-3 text-[16px] sm:text-xs focus:outline-none focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] focus:bg-white leading-relaxed font-sans touch-manipulation"
                   />
                 </div>
 
                 {/* Attention points */}
-                <div className={`${rulesMobileTab === 'attention' ? 'block' : 'hidden sm:block'} bg-white p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200 flex flex-col`}>
+                <div className={`${rulesMobileTab === 'attention' ? 'block' : 'hidden sm:block'} bg-white p-4 sm:p-5 rounded-2xl shadow-xs border border-[#E6E3DC] flex flex-col`}>
                   <div className="flex items-center justify-between gap-2 mb-2 touch-manipulation">
                     <div className="flex items-center gap-2 touch-manipulation">
-                      <AlertCircle className="w-4 h-4 text-amber-600" />
-                      <h4 className="font-bold text-slate-800 text-sm">Dikkat Edilecek Hususlar</h4>
+                      <AlertCircle className="w-4 h-4 text-[#B45309]" />
+                      <h4 className="font-bold text-[#141926] text-sm">Dikkat Edilecek Hususlar</h4>
                     </div>
                     <button
+                      type="button"
                       onClick={resetDefaultAttentionRules}
-                      className="text-[11px] font-bold text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg border border-amber-200/70 transition-all flex items-center gap-1 touch-manipulation"
+                      className="text-[11px] font-bold text-[#92400E] hover:bg-[#FDE68A]/50 bg-[#FEF7EC] px-2.5 py-1.5 rounded-lg border border-[#F5D9A6] transition-all flex items-center gap-1 min-h-[36px] touch-manipulation"
                     >
                       <RotateCcw className="w-3 h-3" /> Varsayılana Sıfırla
                     </button>
                   </div>
-                  <p className="text-xs text-slate-500 mb-2">
+                  <p className="text-xs text-[#717889] mb-2">
                     Nöbet esnasında öğretmenlerin uyması gereken özel kurallar:
                   </p>
                   <textarea
                     rows={8}
                     value={attentionRules}
                     onChange={(e) => setAttentionRules(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 leading-relaxed font-sans touch-manipulation"
+                    className="w-full bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl p-3 text-[16px] sm:text-xs focus:outline-none focus:ring-2 focus:ring-[#B45309]/20 focus:border-[#B45309] focus:bg-white leading-relaxed font-sans touch-manipulation"
                   />
                 </div>
 
@@ -1425,11 +1447,11 @@ export default function DutySettingsModal({
                         }
                       }}
                       placeholder="Örn: Okul Müdürü Adı Soyadı"
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      className="w-full bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl px-3.5 py-2.5 text-[16px] sm:text-sm font-bold text-[#141926] focus:outline-none focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] focus:bg-white min-h-[44px]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">
+                    <label className="text-xs font-bold text-[#4B5263] block mb-1">
                       Unvanı:
                     </label>
                     <input
@@ -1437,20 +1459,20 @@ export default function DutySettingsModal({
                       value={principalTitle}
                       onChange={(e) => setPrincipalTitle(e.target.value)}
                       placeholder="Örn: Okul Müdürü"
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      className="w-full bg-[#F7F6F2] border border-[#E6E3DC] rounded-xl px-3.5 py-2.5 text-[16px] sm:text-sm font-bold text-[#141926] focus:outline-none focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] focus:bg-white min-h-[44px]"
                     />
                   </div>
                 </div>
 
                 {/* Live signature block preview */}
-                <div className="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-300 flex flex-col items-center justify-center text-center touch-manipulation">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
+                <div className="p-4 bg-[#F7F6F2] rounded-xl border border-dashed border-[#D5D0C5] flex flex-col items-center justify-center text-center touch-manipulation">
+                  <span className="text-[10px] font-bold text-[#717889] uppercase tracking-widest mb-1">
                     ÇİZELGE İMZA ALANI ÖNİZLEMESİ
                   </span>
-                  <div className="mt-1 font-bold text-xs text-slate-600">... UYGUNDUR ...</div>
-                  <div className="text-[11px] text-slate-500">... / ... / 2026</div>
-                  <div className="mt-3 font-extrabold text-sm text-slate-900 tracking-wide">{principalName || 'Ad Soyad'}</div>
-                  <div className="text-xs text-slate-600 font-medium">{principalTitle || 'Okul Müdürü'}</div>
+                  <div className="mt-1 font-bold text-xs text-[#4B5263]">... UYGUNDUR ...</div>
+                  <div className="text-[11px] text-[#717889]">... / ... / 2026</div>
+                  <div className="mt-3 font-extrabold text-sm text-[#141926] tracking-wide">{principalName || 'Ad Soyad'}</div>
+                  <div className="text-xs text-[#4B5263] font-medium">{principalTitle || 'Okul Müdürü'}</div>
                 </div>
 
               </div>
@@ -1461,22 +1483,24 @@ export default function DutySettingsModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-2.5 sm:p-4 bg-slate-100/90 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 shrink-0 touch-manipulation">
-          <div className="hidden sm:flex text-xs text-slate-500 items-center gap-1.5 touch-manipulation">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="px-3.5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:p-4 bg-[#F7F6F2] border-t border-[#E6E3DC] flex flex-col sm:flex-row items-center justify-between gap-2 shrink-0 touch-manipulation">
+          <div className="hidden sm:flex text-xs text-[#717889] items-center gap-1.5 touch-manipulation">
+            <CheckCircle2 className="w-4 h-4 text-[#15694B] shrink-0" />
             <span>Tüm değişiklikler tarayıcıda anlık güncellenir. "Tümünü Kaydet" ile kaydetmeyi unutmayın.</span>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto touch-manipulation">
             <button
+              type="button"
               onClick={onClose}
-              className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-200/80 bg-slate-200/50 transition-colors min-h-[42px] flex items-center justify-center active:scale-95 touch-manipulation"
+              className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-[#4B5263] hover:text-[#141926] bg-white border border-[#E6E3DC] hover:bg-[#EFECE6] transition-colors min-h-[46px] sm:min-h-[44px] flex items-center justify-center btn-tactile touch-manipulation"
             >
               Kapat
             </button>
             <button
+              type="button"
               onClick={handleSaveModal}
-              className="flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow-xs hover:shadow-md transition-all flex items-center justify-center gap-1.5 active:scale-95 min-h-[42px] touch-manipulation"
+              className="flex-1 sm:flex-none bg-[#26356B] hover:bg-[#1B2652] text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 btn-tactile min-h-[46px] sm:min-h-[44px] touch-manipulation"
             >
               <Save className="w-4 h-4 shrink-0" />
               <span className="truncate">Tümünü Kaydet</span>

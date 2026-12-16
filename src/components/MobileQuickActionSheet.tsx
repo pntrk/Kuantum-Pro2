@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowLeftRight,
+  ArrowUpRight,
   Lock,
   Unlock,
   Trash2,
@@ -14,6 +15,7 @@ import {
 import { getSubjectColorSpec } from '../utils/subjectColors';
 
 export interface MobileQuickActionTarget {
+  source?: 'timetable' | 'pool';
   entityType: 'teacher' | 'class' | 'room';
   entityName: string;
   dayIdx: number;
@@ -43,6 +45,7 @@ interface MobileQuickActionSheetProps {
   onToggleLock: (entityName: string, dayIdx: number, periodIdx: number, blockSize?: number, cardData?: any) => void;
   onSendToPool: (target: MobileQuickActionTarget) => void;
   onInspect: (target: MobileQuickActionTarget) => void;
+  onJumpToEntity?: (entityType: 'teacher' | 'class' | 'room', entityName: string) => void;
 }
 
 export const MobileQuickActionSheet: React.FC<MobileQuickActionSheetProps> = ({
@@ -52,8 +55,24 @@ export const MobileQuickActionSheet: React.FC<MobileQuickActionSheetProps> = ({
   onToggleLock,
   onSendToPool,
   onInspect,
+  onJumpToEntity,
 }) => {
+  const touchStartY = useRef<number | null>(null);
   const pastel = getSubjectColorSpec(target?.cardData?.subject, target?.cardData?.isElective);
+  const blockHours = target?.cardData?.hours || 1;
+  const periodLabel =
+    target && blockHours > 1
+      ? `${target.periodNumber}–${target.periodNumber + blockHours - 1}. Ders`
+      : target
+        ? `${target.periodNumber}. Ders`
+        : '';
+
+  const firstTeacher = target?.cardData?.teachers?.[0];
+  const firstClass = target?.cardData?.classes?.[0];
+  const firstRoom = target?.cardData?.rooms?.[0];
+  const canJumpTeacher = Boolean(onJumpToEntity && firstTeacher && !(target?.entityType === 'teacher' && target?.entityName === firstTeacher));
+  const canJumpClass = Boolean(onJumpToEntity && firstClass && !(target?.entityType === 'class' && target?.entityName === firstClass));
+  const canJumpRoom = Boolean(onJumpToEntity && firstRoom && !(target?.entityType === 'room' && target?.entityName === firstRoom));
 
   return (
     <AnimatePresence>
@@ -68,21 +87,41 @@ export const MobileQuickActionSheet: React.FC<MobileQuickActionSheetProps> = ({
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="relative w-full max-w-lg bg-white rounded-t-3xl shadow-2xl border-t border-[#E6E3DC] overflow-hidden flex flex-col max-h-[88vh] z-10"
           >
-            {/* Drag Handle */}
+            {/* Swipe-Down Drag Handle */}
             <div
-              className="w-full flex justify-center pt-2.5 pb-1 shrink-0 bg-white cursor-pointer touch-none"
+              className="w-full flex justify-center pt-3 pb-1.5 shrink-0 bg-white cursor-pointer touch-none"
               onClick={onClose}
+              onTouchStart={(e) => {
+                touchStartY.current = e.touches[0]?.clientY ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (touchStartY.current === null) return;
+                const dy = (e.changedTouches[0]?.clientY ?? 0) - touchStartY.current;
+                touchStartY.current = null;
+                if (dy > 55) onClose();
+              }}
             >
               <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
             </div>
 
             {/* Header & Pastel Lesson Summary */}
-            <div className="px-4 py-3.5 bg-white border-b border-[#ECE9E2] shrink-0">
+            <div
+              className="px-4 pb-3.5 pt-1 bg-white border-b border-[#ECE9E2] shrink-0"
+              onTouchStart={(e) => {
+                touchStartY.current = e.touches[0]?.clientY ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (touchStartY.current === null) return;
+                const dy = (e.changedTouches[0]?.clientY ?? 0) - touchStartY.current;
+                touchStartY.current = null;
+                if (dy > 65) onClose();
+              }}
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap text-xs text-[#26356B] font-semibold tabular-nums">
                     <span>
-                      {target.dayName} · {target.periodNumber}. Ders
+                      {target.dayName} · {periodLabel}
                       {target.periodTime ? ` (${target.periodTime})` : ''}
                     </span>
                     {target.isLocked && (
@@ -96,9 +135,9 @@ export const MobileQuickActionSheet: React.FC<MobileQuickActionSheetProps> = ({
                     <h3 className="text-base font-bold text-[#141926] truncate">
                       {target.cardData.subject || 'Ders'}
                     </h3>
-                    {target.cardData.hours && target.cardData.hours > 1 && (
+                    {blockHours > 1 && (
                       <span className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded-md tabular-nums shrink-0 ${pastel.metaChipClass}`}>
-                        {target.cardData.hours}s
+                        {blockHours}s
                       </span>
                     )}
                   </div>
@@ -107,37 +146,94 @@ export const MobileQuickActionSheet: React.FC<MobileQuickActionSheetProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-[#F7F6F2] hover:bg-[#F0EFEA] flex items-center justify-center text-[#5A6275] transition-colors shrink-0 cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F7F6F2] hover:bg-[#F0EFEA] flex items-center justify-center text-[#5A6275] transition-colors shrink-0 cursor-pointer touch-manipulation"
                   aria-label="Kapat"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
+              {/* Interactive Entity Context Chips (1-tap jump to Class / Teacher / Room schedule) */}
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-[#353C4D]">
                 {target.cardData.teachers && target.cardData.teachers.length > 0 && (
-                  <div className="bg-[#F7F6F2] px-2.5 py-2 rounded-xl border border-[#EAE7DF] flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-[#717889] shrink-0" />
-                    <span className="truncate font-semibold">{target.cardData.teachers.join(', ')}</span>
-                  </div>
+                  canJumpTeacher ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onJumpToEntity?.('teacher', firstTeacher!);
+                        onClose();
+                      }}
+                      className="btn-tactile min-h-[44px] bg-[#F7F6F2] hover:bg-[#EDF0FA] px-2.5 py-2 rounded-xl border border-[#EAE7DF] hover:border-[#C7D0EE] flex items-center justify-between gap-1.5 text-left cursor-pointer touch-manipulation"
+                      title={`${firstTeacher} programına git`}
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <User className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+                        <span className="truncate font-semibold text-[#141926]">{target.cardData.teachers.join(', ')}</span>
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+                    </button>
+                  ) : (
+                    <div className="min-h-[44px] bg-[#F7F6F2] px-2.5 py-2 rounded-xl border border-[#EAE7DF] flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-[#717889] shrink-0" />
+                      <span className="truncate font-semibold">{target.cardData.teachers.join(', ')}</span>
+                    </div>
+                  )
                 )}
+
                 {target.cardData.classes && target.cardData.classes.length > 0 && (
-                  <div className="bg-[#F7F6F2] px-2.5 py-2 rounded-xl border border-[#EAE7DF] flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-[#717889] shrink-0" />
-                    <span className="truncate font-semibold">{target.cardData.classes.join(', ')}</span>
-                  </div>
+                  canJumpClass ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onJumpToEntity?.('class', firstClass!);
+                        onClose();
+                      }}
+                      className="btn-tactile min-h-[44px] bg-[#F7F6F2] hover:bg-[#EDF0FA] px-2.5 py-2 rounded-xl border border-[#EAE7DF] hover:border-[#C7D0EE] flex items-center justify-between gap-1.5 text-left cursor-pointer touch-manipulation"
+                      title={`${firstClass} programına git`}
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <Layers className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+                        <span className="truncate font-semibold text-[#141926]">{target.cardData.classes.join(', ')}</span>
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+                    </button>
+                  ) : (
+                    <div className="min-h-[44px] bg-[#F7F6F2] px-2.5 py-2 rounded-xl border border-[#EAE7DF] flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-[#717889] shrink-0" />
+                      <span className="truncate font-semibold">{target.cardData.classes.join(', ')}</span>
+                    </div>
+                  )
                 )}
+
                 {target.cardData.rooms && target.cardData.rooms.length > 0 && (
-                  <div className="bg-[#F7F6F2] px-2.5 py-2 rounded-xl border border-[#EAE7DF] flex items-center gap-1.5 col-span-2">
-                    <MapPin className="w-3.5 h-3.5 text-[#717889] shrink-0" />
-                    <span className="truncate font-semibold">Derslik: {target.cardData.rooms.join(', ')}</span>
-                  </div>
+                  canJumpRoom ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onJumpToEntity?.('room', firstRoom!);
+                        onClose();
+                      }}
+                      className="btn-tactile min-h-[44px] bg-[#F7F6F2] hover:bg-[#EDF0FA] px-2.5 py-2 rounded-xl border border-[#EAE7DF] hover:border-[#C7D0EE] flex items-center justify-between gap-1.5 col-span-2 text-left cursor-pointer touch-manipulation"
+                      title={`${firstRoom} derslik programına git`}
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+                        <span className="truncate font-semibold text-[#141926]">Derslik: {target.cardData.rooms.join(', ')}</span>
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+                    </button>
+                  ) : (
+                    <div className="min-h-[44px] bg-[#F7F6F2] px-2.5 py-2 rounded-xl border border-[#EAE7DF] flex items-center gap-1.5 col-span-2">
+                      <MapPin className="w-3.5 h-3.5 text-[#717889] shrink-0" />
+                      <span className="truncate font-semibold">Derslik: {target.cardData.rooms.join(', ')}</span>
+                    </div>
+                  )
                 )}
               </div>
             </div>
 
             {/* Scroll-Safe Thumb-Friendly Actions */}
-            <div className="p-4 space-y-2.5 overflow-y-auto">
+            <div className="p-4 space-y-2.5 overflow-y-auto scroll-contain">
               {/* 1. Move / Swap */}
               <button
                 type="button"
@@ -171,7 +267,7 @@ export const MobileQuickActionSheet: React.FC<MobileQuickActionSheetProps> = ({
                     target.entityName,
                     target.dayIdx,
                     target.periodIdx,
-                    target.cardData?.hours || 1,
+                    blockHours,
                     target.cardData
                   );
                   onClose();
@@ -255,7 +351,7 @@ export const MobileQuickActionSheet: React.FC<MobileQuickActionSheetProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-tactile w-full min-h-[44px] rounded-xl bg-white hover:bg-[#F0EFEA] border border-[#E6E3DC] font-semibold text-[#353C4D] text-xs cursor-pointer"
+                className="btn-tactile w-full min-h-[44px] rounded-xl bg-white hover:bg-[#F0EFEA] border border-[#E6E3DC] font-semibold text-[#353C4D] text-xs cursor-pointer touch-manipulation"
               >
                 Kapat
               </button>
