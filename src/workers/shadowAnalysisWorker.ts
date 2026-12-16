@@ -260,9 +260,13 @@ function runShadowAnalysis(
   const gridContentionMap: Record<string, { totalContenders: number; contendingCardIds: string[]; loadPressure: number }> = {};
   const schoolSlotLoads: Record<string, import('../types/shadowAnalysisTypes').SlotLoadInfo> = {};
 
+  const isSlotLocked = (entity: string, dIdx: number, pIdx: number): boolean =>
+    Boolean(lockedCells[`${entity}-${dIdx}-${pIdx}`] || lockedCells[`${entity}_${dIdx}_${pIdx}`]);
+
   // Initialize grid contention map & school slot loads
-  weekDays.forEach((day, dIdx) => {
+  weekDays.forEach((day, idx) => {
     if (!day.active) return;
+    const dIdx = day.id ? day.id - 1 : idx;
     const periods = day.periods || 8;
     for (let pIdx = 0; pIdx < periods; pIdx++) {
       const slotKey = `${dIdx}-${pIdx}`;
@@ -320,13 +324,14 @@ function runShadowAnalysis(
       // Find open slots for each teacher
       const teacherSlotsSets = card.teachers.map(t => {
         const set = new Set<string>();
-        weekDays.forEach((day, dIdx) => {
+        weekDays.forEach((day, idx) => {
           if (!day.active) return;
+          const dIdx = day.id ? day.id - 1 : idx;
           const dayPeriods = day.periods || 8;
           for (let pIdx = 0; pIdx < dayPeriods; pIdx++) {
             const key = `${dIdx}-${pIdx}`;
             const isClosed = constraints.teachers?.[t]?.includes(key);
-            const isLocked = lockedCells[`${t}-${key}`];
+            const isLocked = isSlotLocked(t, dIdx, pIdx);
             const isBusy = schedules[t]?.[dIdx]?.[pIdx] && schedules[t]?.[dIdx]?.[pIdx] !== '';
             if (!isClosed && !isLocked && !isBusy) {
               set.add(key);
@@ -347,8 +352,9 @@ function runShadowAnalysis(
       }
     }
 
-    weekDays.forEach((day, dIdx) => {
+    weekDays.forEach((day, idx) => {
       if (!day.active) return;
+      const dIdx = day.id ? day.id - 1 : idx;
       const dayPeriods = day.periods || 8;
 
       for (let pIdx = 0; pIdx <= dayPeriods - hours; pIdx++) {
@@ -358,10 +364,10 @@ function runShadowAnalysis(
           const curP = pIdx + h;
           const keyTime = `${dIdx}-${curP}`;
 
-          // Check locked cells
-          if (card.teachers?.some(t => lockedCells[`${t}-${keyTime}`])) { isSlotValid = false; break; }
-          if (card.classes?.some(c => lockedCells[`${c}-${keyTime}`])) { isSlotValid = false; break; }
-          if (card.rooms?.some(r => lockedCells[`${r}-${keyTime}`])) { isSlotValid = false; break; }
+          // Check locked cells (atomic & legacy key compatible)
+          if (card.teachers?.some(t => isSlotLocked(t, dIdx, curP))) { isSlotValid = false; break; }
+          if (card.classes?.some(c => isSlotLocked(c, dIdx, curP))) { isSlotValid = false; break; }
+          if (card.rooms?.some(r => isSlotLocked(r, dIdx, curP))) { isSlotValid = false; break; }
 
           // Check constraints (closed hours)
           if (card.teachers?.some(t => constraints.teachers?.[t]?.includes(keyTime))) { isSlotValid = false; break; }
@@ -668,34 +674,51 @@ function runShadowAnalysis(
   // Sort bottlenecks by risk
   bottlenecks.sort((a, b) => b.riskScore - a.riskScore);
 
-  // 5. Shadow Simulation (Monte Carlo Multi-Pass)
+  // 5. Shadow Simulation (Monte Carlo Multi-Pass with locks, rooms & subject constraints)
   const simPasses = isDeep ? 80 : 35;
   let successfulSims = 0;
   let totalSimPlaced = 0;
+  const activeDayObjs = weekDays
+    .map((day, idx) => ({ day, dIdx: day.id ? day.id - 1 : idx, periods: day.periods || 8 }))
+    .filter((entry) => entry.day.active);
 
   for (let s = 0; s < simPasses; s++) {
     if (activeJobId !== jobId) return null;
     
     const occT: Record<string, Set<string>> = {};
     const occC: Record<string, Set<string>> = {};
+    const occR: Record<string, Set<string>> = {};
     
     teachers.forEach(t => {
       occT[t] = new Set<string>();
       (constraints.teachers?.[t] || []).forEach(k => occT[t].add(k));
-      schedules[t]?.forEach((day, d) => {
-        day?.forEach((val, p) => {
-          if (val && val !== '') occT[t].add(`${d}-${p}`);
-        });
+      activeDayObjs.forEach(({ dIdx, periods }) => {
+        for (let p = 0; p < periods; p++) {
+          const val = schedules[t]?.[dIdx]?.[p];
+          if ((val && val !== '') || isSlotLocked(t, dIdx, p)) occT[t].add(`${dIdx}-${p}`);
+        }
       });
     });
 
     classes.forEach(c => {
       occC[c] = new Set<string>();
       (constraints.classes?.[c] || []).forEach(k => occC[c].add(k));
-      classSchedules[c]?.forEach((day, d) => {
-        day?.forEach((val, p) => {
-          if (val && val !== '') occC[c].add(`${d}-${p}`);
-        });
+      activeDayObjs.forEach(({ dIdx, periods }) => {
+        for (let p = 0; p < periods; p++) {
+          const val = classSchedules[c]?.[dIdx]?.[p];
+          if ((val && val !== '') || isSlotLocked(c, dIdx, p)) occC[c].add(`${dIdx}-${p}`);
+        }
+      });
+    });
+
+    rooms.forEach(r => {
+      occR[r] = new Set<string>();
+      (constraints.rooms?.[r] || []).forEach(k => occR[r].add(k));
+      activeDayObjs.forEach(({ dIdx, periods }) => {
+        for (let p = 0; p < periods; p++) {
+          const val = roomSchedules[r]?.[dIdx]?.[p];
+          if ((val && val !== '') || isSlotLocked(r, dIdx, p)) occR[r].add(`${dIdx}-${p}`);
+        }
       });
     });
 
@@ -712,19 +735,22 @@ function runShadowAnalysis(
       const hours = card.hours || 1;
       let placed = false;
 
-      const dayOrder = [...Array(weekDays.length).keys()].sort(() => Math.random() - 0.5);
+      const dayOrder = [...activeDayObjs].sort(() => Math.random() - 0.5);
+      const subjClosed = card.subject ? constraints.subjects?.[card.subject] : undefined;
       
-      for (const dIdx of dayOrder) {
-        if (!weekDays[dIdx]?.active) continue;
-        const dayP = weekDays[dIdx].periods || 8;
-        const pOrder = [...Array(Math.max(1, dayP - hours + 1)).keys()].sort(() => Math.random() - 0.5);
+      for (const { dIdx, periods: dayP } of dayOrder) {
+        if (dayP < hours) continue;
+        const validStartCount = dayP - hours + 1;
+        const pOrder = [...Array(validStartCount).keys()].sort(() => Math.random() - 0.5);
 
         for (const pIdx of pOrder) {
           let fit = true;
           for (let h = 0; h < hours; h++) {
             const key = `${dIdx}-${pIdx + h}`;
+            if (subjClosed && subjClosed.includes(key)) { fit = false; break; }
             if (card.teachers?.some(t => occT[t]?.has(key))) { fit = false; break; }
             if (card.classes?.some(c => occC[c]?.has(key))) { fit = false; break; }
+            if (card.rooms?.some(r => occR[r]?.has(key))) { fit = false; break; }
           }
 
           if (fit) {
@@ -732,6 +758,7 @@ function runShadowAnalysis(
               const key = `${dIdx}-${pIdx + h}`;
               card.teachers?.forEach(t => occT[t]?.add(key));
               card.classes?.forEach(c => occC[c]?.add(key));
+              card.rooms?.forEach(r => occR[r]?.add(key));
             }
             placed = true;
             placedInSim++;

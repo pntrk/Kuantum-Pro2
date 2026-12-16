@@ -65,7 +65,17 @@ export interface DistributionParams {
     maxIterations?: number;
     temperature?: number;
     seedBonus?: number;
+    redistributeUnlockedOnly?: boolean;
+    qualityGraceWindowMs?: number;
+    progressThrottleMs?: number;
   };
+}
+
+export interface SolverQualityMetrics {
+  teacherGaps: number;
+  classGaps: number;
+  sameDayViolations: number;
+  lockedPreserved: number;
 }
 
 export interface DistributionResult {
@@ -77,6 +87,9 @@ export interface DistributionResult {
   durationMs?: number;
   workerIndex?: number;
   score?: number;
+  softPenalty?: number;
+  strategyName?: string;
+  qualityMetrics?: SolverQualityMetrics;
 }
 
 export type WorkerCoreStatus = 'idle' | 'running' | 'recovering' | 'stalled' | 'failed' | 'completed';
@@ -139,6 +152,7 @@ export interface StartDistributionMessage {
       temperature?: number;
       progressThrottleMs?: number;
       seedBonus?: number;
+      redistributeUnlockedOnly?: boolean;
     };
   };
 }

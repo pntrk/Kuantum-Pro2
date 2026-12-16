@@ -7,6 +7,7 @@ import {
   Layers,
   MapPin,
   Lock,
+  Unlock,
   ArrowLeftRight,
   ChevronDown,
   Search,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { MobileQuickActionTarget } from './MobileQuickActionSheet';
 import { getSubjectColorSpec } from '../utils/subjectColors';
+import { isCardBlockLocked } from '../utils/cardLockUtils';
 
 interface MobileTimelineViewProps {
   previewType: 'teacher' | 'class' | 'room';
@@ -52,7 +54,7 @@ interface MobileTimelineViewProps {
     existingValue?: any,
     overrideEntityType?: 'teacher' | 'class' | 'room' | 'subject'
   ) => { status: 'valid' | 'swap' | 'invalid'; isSwap: boolean; reason?: string; isPerfectSwap?: boolean };
-  onToggleLock: (entity: string, dIdx: number, pIdx: number) => void;
+  onToggleLock: (entity: string, dIdx: number, pIdx: number, blockSize?: number, cardData?: any) => void;
   onOpenQuickAction: (target: MobileQuickActionTarget) => void;
   movingCard: MobileQuickActionTarget | null;
   onCancelMove: () => void;
@@ -77,6 +79,7 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
   onAutoDistribute,
   constraints = {},
   evaluateDropTarget,
+  onToggleLock,
   onOpenQuickAction,
   movingCard,
   onCancelMove,
@@ -394,24 +397,6 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
           const cardData = parseCell(cellStr);
           const isClosed = entityClosedKeys.has(`${absDayIdx}-${pIdx}`);
 
-          const isLocked = Boolean(
-            lockedCells[`${selectedEntity}-${absDayIdx}-${pIdx}`] ||
-              lockedCells[`${selectedEntity}_${absDayIdx}_${pIdx}`] ||
-              cardData?.teachers?.some((t: string) => lockedCells[`${t}-${absDayIdx}-${pIdx}`]) ||
-              cardData?.classes?.some((c: string) => lockedCells[`${c}-${absDayIdx}-${pIdx}`]) ||
-              cardData?.rooms?.some((r: string) => lockedCells[`${r}-${absDayIdx}-${pIdx}`])
-          );
-
-          const isCurrentlyMovingThis = Boolean(
-            movingCard &&
-              movingCard.entityName === selectedEntity &&
-              movingCard.dayIdx === absDayIdx &&
-              pIdx >= movingCard.periodIdx &&
-              pIdx < movingCard.periodIdx + (movingCard.cardData?.hours || 1)
-          );
-
-          const moveEval = movingCard && !isCurrentlyMovingThis ? getMoveEvaluation(pIdx, cellStr) : null;
-
           let blockStartP = pIdx;
           let blockSize = cardData?.hours || 1;
           if (cellStr && currentSchedule?.[absDayIdx]) {
@@ -424,6 +409,23 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
             }
             blockSize = count;
           }
+
+          const isLocked = cardData
+            ? isCardBlockLocked(lockedCells, cardData, absDayIdx, blockStartP, blockSize, selectedEntity)
+            : Boolean(
+                lockedCells[`${selectedEntity}-${absDayIdx}-${pIdx}`] ||
+                  lockedCells[`${selectedEntity}_${absDayIdx}_${pIdx}`]
+              );
+
+          const isCurrentlyMovingThis = Boolean(
+            movingCard &&
+              movingCard.entityName === selectedEntity &&
+              movingCard.dayIdx === absDayIdx &&
+              pIdx >= movingCard.periodIdx &&
+              pIdx < movingCard.periodIdx + (movingCard.cardData?.hours || 1)
+          );
+
+          const moveEval = movingCard && !isCurrentlyMovingThis ? getMoveEvaluation(pIdx, cellStr) : null;
 
           if (cardData) {
             const isInvalidTarget = Boolean(moveEval && moveEval.status === 'invalid');
@@ -501,28 +503,50 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
                         Taşınıyor
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenQuickAction({
-                            entityType: previewType,
-                            entityName: selectedEntity,
-                            dayIdx: absDayIdx,
-                            dayName: selectedDayObj?.name || '',
-                            periodIdx: blockStartP,
-                            periodNumber: blockStartP + 1,
-                            periodTime: timeSlot,
-                            cardStr: cellStr,
-                            cardData: { ...cardData, hours: blockSize, span: blockSize },
-                            isLocked,
-                          });
-                        }}
-                        className="min-w-[36px] min-h-[36px] -mr-1.5 rounded-xl hover:bg-black/[0.05] flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
-                        aria-label="Hızlı işlemler"
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 -mr-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleLock(selectedEntity, absDayIdx, blockStartP, blockSize, {
+                              ...cardData,
+                              hours: blockSize,
+                              span: blockSize,
+                            });
+                          }}
+                          className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors touch-manipulation cursor-pointer ${
+                            isLocked
+                              ? 'bg-[#FEF7EC] border border-[#E7C697] text-[#B45309] hover:bg-[#FDEFD9]'
+                              : 'bg-white/65 border border-black/[0.06] text-[#5A6275] hover:text-[#B45309] hover:bg-[#FEF7EC]'
+                          }`}
+                          aria-label={isLocked ? 'Ders bloğu kilidini aç' : 'Ders bloğunu kilitle'}
+                          title={isLocked ? 'Kilidi Aç' : 'Kartı Kilitle'}
+                        >
+                          {isLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4 opacity-75" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenQuickAction({
+                              entityType: previewType,
+                              entityName: selectedEntity,
+                              dayIdx: absDayIdx,
+                              dayName: selectedDayObj?.name || '',
+                              periodIdx: blockStartP,
+                              periodNumber: blockStartP + 1,
+                              periodTime: timeSlot,
+                              cardStr: cellStr,
+                              cardData: { ...cardData, hours: blockSize, span: blockSize },
+                              isLocked,
+                            });
+                          }}
+                          className="min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/[0.05] flex items-center justify-center opacity-75 hover:opacity-100 transition-opacity touch-manipulation cursor-pointer"
+                          aria-label="Hızlı işlemler"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>

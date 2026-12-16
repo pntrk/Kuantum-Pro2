@@ -65,6 +65,10 @@ export class QuantumWorkerBridge {
   // Results & aggregation
   private bestResult: DistributionResult | null = null;
   private bestUnplacedCount = Infinity;
+  private bestSoftPenalty = Infinity;
+  private qualityGraceWindowMs = 650;
+  private qualityGraceTimerId: any = null;
+  private stopFallbackTimerId: any = null;
   private totalCores = 1;
   private activeResolvers: {
     resolve?: (res: DistributionResult) => void;
@@ -91,9 +95,11 @@ export class QuantumWorkerBridge {
     this.isCancelled = false;
     this.bestResult = null;
     this.bestUnplacedCount = Infinity;
+    this.bestSoftPenalty = Infinity;
     this.currentParams = params;
     this.maxRetriesPerWorker = params.options?.maxRetriesPerWorker ?? 3;
     this.watchdogTimeoutMs = params.options?.watchdogTimeoutMs ?? 12000;
+    this.qualityGraceWindowMs = params.options?.qualityGraceWindowMs ?? 650;
 
     const coreCount = Math.max(1, params.coreCount || (typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 4) || 4);
     this.totalCores = coreCount;
@@ -342,6 +348,7 @@ export class QuantumWorkerBridge {
     if (!this.isRunning) return;
     this.isCancelled = true;
     this.stopWatchdog();
+    this.clearQualityGraceTimer();
     
     this.latestGlobalState = {
       ...this.latestGlobalState,
@@ -350,14 +357,27 @@ export class QuantumWorkerBridge {
     this.scheduleRafFlush();
 
     this.slots.forEach(slot => {
+      if (slot.status === 'recovering') {
+        slot.status = 'failed';
+      }
       if (slot.instance) {
         try {
           slot.instance.postMessage({ type: WorkerInboundType.STOP });
         } catch (err) {
-          // Ignored
+          slot.status = 'failed';
         }
       }
     });
+
+    // Guarantee graceful completion even if a worker does not respond promptly
+    this.clearStopFallbackTimer();
+    this.stopFallbackTimerId = setTimeout(() => {
+      if (this.isRunning) {
+        this.finish();
+      }
+    }, 1500);
+
+    this.checkGlobalCompletion();
   }
 
   /**
@@ -365,6 +385,8 @@ export class QuantumWorkerBridge {
    */
   public terminate() {
     this.stopWatchdog();
+    this.clearQualityGraceTimer();
+    this.clearStopFallbackTimer();
     this.cancelRaf();
     
     this.slots.forEach(slot => {
@@ -379,6 +401,20 @@ export class QuantumWorkerBridge {
     });
     this.slots = [];
     this.isRunning = false;
+  }
+
+  private clearQualityGraceTimer() {
+    if (this.qualityGraceTimerId) {
+      clearTimeout(this.qualityGraceTimerId);
+      this.qualityGraceTimerId = null;
+    }
+  }
+
+  private clearStopFallbackTimer() {
+    if (this.stopFallbackTimerId) {
+      clearTimeout(this.stopFallbackTimerId);
+      this.stopFallbackTimerId = null;
+    }
   }
 
   /**
@@ -444,6 +480,7 @@ export class QuantumWorkerBridge {
     else if (messageType === WorkerOutboundType.DONE || messageType === 'done') {
       const result: DistributionResult = data.payload;
       const unplacedCount = result.unplacedCourses ? result.unplacedCourses.length : Infinity;
+      const softPenalty = typeof result.softPenalty === 'number' ? result.softPenalty : Infinity;
 
       if (slot) {
         slot.status = 'completed';
@@ -451,20 +488,44 @@ export class QuantumWorkerBridge {
       if (this.coreStates[workerIndex]) {
         this.coreStates[workerIndex].status = 'completed';
         this.coreStates[workerIndex].progress = 100;
-        this.coreStates[workerIndex].phase = 'Tamamlandı';
+        this.coreStates[workerIndex].unplaced = unplacedCount;
+        this.coreStates[workerIndex].phase = result.strategyName
+          ? `${result.strategyName} · Tamamlandı`
+          : 'Tamamlandı';
       }
 
-      // Perfect solution found (0 unplaced) -> Fast-exit immediately!
-      if (unplacedCount === 0) {
+      // Lexicographic best selection: fewer unplaced wins; ties broken by lower softPenalty!
+      const isBetter =
+        unplacedCount < this.bestUnplacedCount ||
+        (unplacedCount === this.bestUnplacedCount && softPenalty < this.bestSoftPenalty);
+
+      if (isBetter) {
+        this.bestUnplacedCount = unplacedCount;
+        this.bestSoftPenalty = softPenalty;
         this.bestResult = result;
+      }
+
+      // Perfect 0-unplaced + 0-penalty -> instant exit!
+      if (unplacedCount === 0 && softPenalty === 0) {
         this.finish();
         return;
       }
 
-      // Track best partial result
-      if (unplacedCount < this.bestUnplacedCount) {
-        this.bestUnplacedCount = unplacedCount;
-        this.bestResult = result;
+      // First 0-unplaced solution -> start brief quality race window so faster-finishing sibling cores
+      // with even fewer teacher gaps can beat it before terminating the pool.
+      if (unplacedCount === 0 && !this.qualityGraceTimerId && !this.isCancelled) {
+        const hasOtherRunning = this.slots.some(
+          (s) => s.index !== workerIndex && (s.status === 'running' || s.status === 'recovering')
+        );
+        if (!hasOtherRunning || this.qualityGraceWindowMs <= 0) {
+          this.finish();
+          return;
+        }
+        this.qualityGraceTimerId = setTimeout(() => {
+          if (this.isRunning) {
+            this.finish();
+          }
+        }, this.qualityGraceWindowMs);
       }
 
       this.checkGlobalCompletion();

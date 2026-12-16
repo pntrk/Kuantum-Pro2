@@ -26,6 +26,7 @@ import {
   ArrowDown,
 } from 'lucide-react';
 import EditableText from './EditableText';
+import { isCardBlockLocked } from '../utils/cardLockUtils';
 
 export interface EntityScheduleModalProps {
   modal: { type: string; name: string } | null;
@@ -86,7 +87,8 @@ export interface EntityScheduleModalProps {
     entity: string,
     dIdx: number,
     pIdx: number,
-    blockSize?: number
+    blockSize?: number,
+    explicitCardData?: any
   ) => void;
   onEjectCell: (
     typeKey: string,
@@ -472,21 +474,7 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
 
   const isBlockLocked = (cData: any, absDIdx: number, pIdx: number, blockSize: number) => {
     if (!cData) return false;
-    const lockEntity =
-      normalizedType === 'teacher'
-        ? cData.teachers?.[0] || name
-        : normalizedType === 'class'
-        ? cData.classes?.[0] || name
-        : normalizedType === 'room'
-        ? cData.rooms?.[0] || name
-        : cData.teachers?.[0] || name;
-
-    for (let i = 0; i < blockSize; i++) {
-      if (lockedCells[`${lockEntity}-${absDIdx}-${pIdx + i}`]) return true;
-      if (cData.teachers?.some((t: string) => lockedCells[`${t}-${absDIdx}-${pIdx + i}`]))
-        return true;
-    }
-    return false;
+    return isCardBlockLocked(lockedCells, cData, absDIdx, pIdx, blockSize, name);
   };
 
   // Keep latest modal drag dependencies synced for window pointer listeners
@@ -1548,21 +1536,33 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                                   }`}
                                 >
                                   {/* Top Row: Grip + Duration/Lock/Conflict */}
-                                  <div className="flex items-center justify-between gap-1 text-[10px] leading-none pointer-events-none">
+                                  <div className="flex items-center justify-between gap-1 text-[10px] leading-none">
                                     <div className="flex items-center gap-1 text-slate-500">
                                       {!locked ? (
-                                        <GripVertical className="w-3 h-3 opacity-50 group-hover/card:opacity-100" />
+                                        <GripVertical className="w-3 h-3 opacity-50 group-hover/card:opacity-100 pointer-events-none" />
                                       ) : (
-                                        <Lock className="w-3 h-3 text-amber-700" />
+                                        <button
+                                          type="button"
+                                          onPointerDown={(e) => e.stopPropagation()}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            onToggleLock(e, lockEntity, absDIdx, pIdx, blockSize, cData);
+                                          }}
+                                          className="p-0.5 -m-0.5 rounded bg-amber-100/90 hover:bg-amber-200 text-amber-800 transition-colors cursor-pointer"
+                                          title="Kilitli ders bloğu — kilidi açmak için tıklayın"
+                                          aria-label="Ders bloğu kilidini aç"
+                                        >
+                                          <Lock className="w-3 h-3" />
+                                        </button>
                                       )}
                                       {blockSize > 1 && (
-                                        <span className="font-semibold tabular-nums text-slate-700">
+                                        <span className="font-semibold tabular-nums text-slate-700 pointer-events-none">
                                           {blockSize}s
                                         </span>
                                       )}
                                     </div>
                                     {conflictInfo.hasConflict && (
-                                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 pointer-events-none" />
                                     )}
                                   </div>
 
@@ -1582,9 +1582,10 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                                   </div>
 
                                   {/* Hover Quick Actions */}
-                                  <div className={`absolute top-1 right-1 transition-opacity flex items-center gap-0.5 bg-white/95 border border-slate-200 rounded-md p-0.5 shadow-sm z-20 ${activeDrag ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover/card:opacity-100'}`}>
+                                  <div className={`absolute top-1 right-1 transition-opacity flex items-center gap-0.5 bg-white/95 border border-slate-200 rounded-md p-0.5 shadow-sm z-20 ${activeDrag ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover/card:opacity-100 focus-within:opacity-100'}`}>
                                     <button
                                       type="button"
+                                      onPointerDown={(e) => e.stopPropagation()}
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         onToggleLock(
@@ -1592,7 +1593,8 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                                           lockEntity,
                                           absDIdx,
                                           pIdx,
-                                          blockSize
+                                          blockSize,
+                                          cData
                                         );
                                       }}
                                       className={`p-1 rounded hover:bg-slate-100 cursor-pointer ${
@@ -1611,6 +1613,7 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                                     {onOpenSwapSimulator && (
                                       <button
                                         type="button"
+                                        onPointerDown={(e) => e.stopPropagation()}
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           onOpenSwapSimulator(
@@ -1632,6 +1635,7 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                                     <button
                                       type="button"
                                       disabled={locked}
+                                      onPointerDown={(e) => e.stopPropagation()}
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         if (locked) {

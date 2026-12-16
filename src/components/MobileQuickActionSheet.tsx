@@ -40,7 +40,7 @@ interface MobileQuickActionSheetProps {
   target: MobileQuickActionTarget | null;
   onClose: () => void;
   onStartMove: (target: MobileQuickActionTarget) => void;
-  onToggleLock: (entityName: string, dayIdx: number, periodIdx: number) => void;
+  onToggleLock: (entityName: string, dayIdx: number, periodIdx: number, blockSize?: number, cardData?: any) => void;
   onSendToPool: (target: MobileQuickActionTarget) => void;
   onInspect: (target: MobileQuickActionTarget) => void;
 }
@@ -167,7 +167,13 @@ export const MobileQuickActionSheet: React.FC<MobileQuickActionSheetProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onToggleLock(target.entityName, target.dayIdx, target.periodIdx);
+                  onToggleLock(
+                    target.entityName,
+                    target.dayIdx,
+                    target.periodIdx,
+                    target.cardData?.hours || 1,
+                    target.cardData
+                  );
                   onClose();
                 }}
                 className={`btn-tactile w-full min-h-[58px] p-3 rounded-2xl border flex items-center justify-between gap-2 touch-manipulation cursor-pointer ${
@@ -190,8 +196,8 @@ export const MobileQuickActionSheet: React.FC<MobileQuickActionSheetProps> = ({
                     </div>
                     <div className="text-xs text-[#5A6275] font-normal truncate">
                       {target.isLocked
-                        ? 'Otomatik dağıtım ve manuel taşıma tekrar açılır'
-                        : 'Otomatik dağıtımda bu dersin yeri korunur'}
+                        ? 'Öğretmen, sınıf ve derslik kilidi birlikte açılır'
+                        : 'Öğretmen, sınıf ve derslik bloğu birlikte sabitlenir'}
                     </div>
                   </div>
                 </div>

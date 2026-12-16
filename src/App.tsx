@@ -21,7 +21,7 @@ import { Play,
   Search, Save, Wand2, Lock, Unlock, FileText, FolderOpen, FilePlus,
   Book, Settings2, Settings, Clock, AlertCircle, LayoutGrid, Eraser, Presentation, Upload, CheckCircle2, 
   Plus, Trash2, Edit2, X, ArrowRightLeft, ArrowLeftRight, LayoutList, Ban, ChevronDown, ListFilter, Activity, Info, Download, Layers, MapPin, ImageIcon, ZoomIn, ZoomOut,
-  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive, RefreshCw, Undo2, RotateCcw,
+  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive, RefreshCw, Undo2, Redo2, RotateCcw,
   Award, Building2, Crown, GitCompare, Smartphone, LayoutDashboard } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { GoogleDriveSyncModal } from './components/GoogleDriveSyncModal';
@@ -34,6 +34,12 @@ import { SwapSimulationModal } from './components/SwapSimulationModal';
 import { EntityScheduleModal } from './components/EntityScheduleModal';
 import { processUploadedLogoFile, resolveSchoolLogoUrl, SchoolInfoData } from './utils/schoolLogoUtils';
 import { getSubjectCardClasses, getSubjectColorSpec } from './utils/subjectColors';
+import {
+  isCardBlockLocked,
+  setCardBlockLock,
+  resolveContiguousBlockBounds,
+  countLockedLessonBlocks,
+} from './utils/cardLockUtils';
 import {
   CoverAcknowledgement,
   LicensePlan,
@@ -981,6 +987,15 @@ function App() {
     classSchedules: Record<string, string[][]>;
     roomSchedules: Record<string, string[][]>;
     unplacedCourses: any[];
+    lockedCells: Record<string, boolean>;
+    label: string;
+  }>>([]);
+  const [redoHistory, setRedoHistory] = useState<Array<{
+    schedules: Record<string, string[][]>;
+    classSchedules: Record<string, string[][]>;
+    roomSchedules: Record<string, string[][]>;
+    unplacedCourses: any[];
+    lockedCells: Record<string, boolean>;
     label: string;
   }>>([]);
   const [tableZoom, setTableZoom] = useState(100);
@@ -4097,25 +4112,35 @@ function App() {
     showToast("Dağıtım durduruluyor, bulunan en iyi sonuç getiriliyor...", "info");
   };
 
-  const autoDistributePro = async () => {
+  const autoDistributePro = async (runOpts?: { redistributeUnlockedOnly?: boolean } | any) => {
+    const redistributeUnlockedOnly = Boolean(runOpts && typeof runOpts === 'object' && runOpts.redistributeUnlockedOnly === true);
     const coreCount = selectedCoreCount;
-    if (unplacedCourses.length === 0) return showToast("Dağıtılacak kart havuzda yok.", "warning");
-    
+
+    // Count unlocked cards currently placed on the board so we can optimize/redistribute even when pool is empty
+    const hasBoardLessons = Object.values(schedules || {}).some((grid) =>
+      Array.isArray(grid) && grid.some((day) => Array.isArray(day) && day.some((cell) => Boolean(cell && cell.trim())))
+    );
+    if (unplacedCourses.length === 0 && !hasBoardLessons) {
+      return showToast("Dağıtılacak kart havuzda veya tabloda yok.", "warning");
+    }
+
     setInitialDistributeUnplacedCount(unplacedCourses.length);
     const activeHeatmap = difficultyHeatmap || shadowAnalysis?.heatmap || null;
 
     setDistributeState({ 
       isRunning: true, 
       progress: 0, 
-      phase: activeHeatmap 
-        ? `Kuantum AI: Öngörülü Zorluk Haritası ile Hızlandırılıyor (${coreCount} Çekirdek)...` 
-        : `Kuantum AI Motoru (${coreCount} Çekirdek) Başlatılıyor...`,
+      phase: redistributeUnlockedOnly
+        ? `Kilitliler Korunuyor · Açık Dersler Yeniden Dağıtılıyor (${coreCount} Çekirdek)...`
+        : activeHeatmap 
+          ? `Kuantum AI: Öngörülü Zorluk Haritası ile Hızlandırılıyor (${coreCount} Çekirdek)...` 
+          : `Kuantum AI Motoru (${coreCount} Çekirdek) Başlatılıyor...`,
       activeCoresCount: coreCount,
       recoveryCount: 0 
     });
     setCoreStates(Array.from({ length: coreCount }, (_, i) => ({ 
       progress: 0, 
-      phase: activeHeatmap ? 'Zorluk Haritası Yükleniyor...' : 'Hazırlanıyor...',
+      phase: redistributeUnlockedOnly ? 'Açık bloklar hazırlanıyor...' : activeHeatmap ? 'Zorluk Haritası Yükleniyor...' : 'Hazırlanıyor...',
       workerIndex: i,
       timestamp: performance.now(),
       status: 'idle',
@@ -4156,7 +4181,9 @@ function App() {
       // Dispatch via Background Task Queue to prevent race conditions and lock against concurrent mutations
       const { promise } = backgroundTaskManager.enqueue(
         TaskType.CUSTOM,
-        `Kuantum Dağıtım (${coreCount} Çekirdek)`,
+        redistributeUnlockedOnly
+          ? `Kilitlileri Koru & Yeniden Dağıt (${coreCount} Çekirdek)`
+          : `Kuantum Dağıtım (${coreCount} Çekirdek)`,
         {
           fn: async () => {
             return await workerBridgeRef.current!.start({
@@ -4171,7 +4198,9 @@ function App() {
               heuristicHeatmap: activeHeatmap,
               options: {
                 maxRetriesPerWorker: 3,
-                watchdogTimeoutMs: 12000
+                watchdogTimeoutMs: 12000,
+                redistributeUnlockedOnly,
+                qualityGraceWindowMs: 650,
               }
             });
           }
@@ -4186,17 +4215,31 @@ function App() {
       const bestResult = await promise;
 
       if (bestResult) {
+        // Save full undo snapshot right before applying solver result!
+        pushManualHistory(redistributeUnlockedOnly ? 'Kilitlileri koruyarak yeniden dağıtım' : 'Otomatik dağıtım');
+
         setSchedules(bestResult.schedules);
         setClassSchedules(bestResult.classSchedules);
         setRoomSchedules(bestResult.roomSchedules);
         setUnplacedCourses(bestResult.unplacedCourses);
         
         setDistributeState({ isRunning: false, progress: 100, phase: 'Tamamlandı' });
-        
+
+        const qm = bestResult.qualityMetrics;
+        const strategyTag = bestResult.strategyName ? ` [${bestResult.strategyName}]` : '';
+        const lockSummary = qm && qm.lockedPreserved > 0 ? ` · ${qm.lockedPreserved} kilitli blok korundu` : '';
+        const gapSummary = qm ? ` · Öğretmen pencere: ${qm.teacherGaps}` : '';
+
         if (bestResult.unplacedCourses.length > 0) {
-          showToast(`Sistem ${bestResult.iter} ihtimali taradı. Matematiksel kısıtlar sebebiyle ${bestResult.unplacedCourses.length} ders yerleşemedi.`, "warning");
+          showToast(
+            `Motor${strategyTag} ${bestResult.iter} adımı taradı. ${bestResult.unplacedCourses.length} ders yerleşemedi${lockSummary}.`,
+            "warning"
+          );
         } else {
-          showToast(`Kusursuz! Yapay Zeka modeli milyarlarca olasılığı tarayıp ${bestResult.iter} iterasyonda 0 çatışma ile optimum programı oluşturdu.`, "success");
+          showToast(
+            `Kusursuz!${strategyTag} 0 çakışma ile dağıtım tamamlandı${gapSummary}${lockSummary}.`,
+            "success"
+          );
         }
       }
     } catch (err: any) {
@@ -4338,40 +4381,79 @@ function App() {
       classSchedules: JSON.parse(JSON.stringify(classSchedules)),
       roomSchedules: JSON.parse(JSON.stringify(roomSchedules)),
       unplacedCourses: JSON.parse(JSON.stringify(unplacedCourses)),
+      lockedCells: { ...lockedCells },
       label,
     };
     setManualHistory((prev) => [...prev.slice(-24), snapshot]);
+    setRedoHistory([]);
   };
 
   const undoLastManualChange = () => {
-    setManualHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setSchedules(last.schedules);
-      setClassSchedules(last.classSchedules);
-      setRoomSchedules(last.roomSchedules);
-      setUnplacedCourses(last.unplacedCourses);
-      showToast(`Geri alındı: ${last.label}`, "info");
-      return prev.slice(0, -1);
-    });
+    if (manualHistory.length === 0) return;
+    const last = manualHistory[manualHistory.length - 1];
+    const currentSnapshot = {
+      schedules: JSON.parse(JSON.stringify(schedules)),
+      classSchedules: JSON.parse(JSON.stringify(classSchedules)),
+      roomSchedules: JSON.parse(JSON.stringify(roomSchedules)),
+      unplacedCourses: JSON.parse(JSON.stringify(unplacedCourses)),
+      lockedCells: { ...lockedCells },
+      label: last.label,
+    };
+    setManualHistory((prev) => prev.slice(0, -1));
+    setRedoHistory((prev) => [...prev.slice(-24), currentSnapshot]);
+    setSchedules(last.schedules);
+    setClassSchedules(last.classSchedules);
+    setRoomSchedules(last.roomSchedules);
+    setUnplacedCourses(last.unplacedCourses);
+    if (last.lockedCells) setLockedCells(last.lockedCells);
+    showToast(`Geri alındı: ${last.label}`, "info");
+  };
+
+  const redoLastManualChange = () => {
+    if (redoHistory.length === 0) return;
+    const next = redoHistory[redoHistory.length - 1];
+    const currentSnapshot = {
+      schedules: JSON.parse(JSON.stringify(schedules)),
+      classSchedules: JSON.parse(JSON.stringify(classSchedules)),
+      roomSchedules: JSON.parse(JSON.stringify(roomSchedules)),
+      unplacedCourses: JSON.parse(JSON.stringify(unplacedCourses)),
+      lockedCells: { ...lockedCells },
+      label: next.label,
+    };
+    setRedoHistory((prev) => prev.slice(0, -1));
+    setManualHistory((prev) => [...prev.slice(-24), currentSnapshot]);
+    setSchedules(next.schedules);
+    setClassSchedules(next.classSchedules);
+    setRoomSchedules(next.roomSchedules);
+    setUnplacedCourses(next.unplacedCourses);
+    if (next.lockedCells) setLockedCells(next.lockedCells);
+    showToast(`Yinelendi: ${next.label}`, "info");
   };
 
   useEffect(() => {
-    const handleUndoShortcut = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || (e.target as HTMLElement)?.isContentEditable) {
-          return;
-        }
+    const handleUndoRedoShortcut = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || (e.target as HTMLElement)?.isContentEditable) {
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
         if (manualHistory.length > 0) {
           e.preventDefault();
           undoLastManualChange();
         }
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        if (redoHistory.length > 0) {
+          e.preventDefault();
+          redoLastManualChange();
+        }
       }
     };
-    window.addEventListener('keydown', handleUndoShortcut);
-    return () => window.removeEventListener('keydown', handleUndoShortcut);
-  }, [manualHistory]);
+    window.addEventListener('keydown', handleUndoRedoShortcut);
+    return () => window.removeEventListener('keydown', handleUndoRedoShortcut);
+  }, [manualHistory, redoHistory, schedules, classSchedules, roomSchedules, unplacedCourses, lockedCells]);
 
   const collectDisplacedBlocks = (
     cardData: any,
@@ -4603,37 +4685,27 @@ function App() {
       currentDrag
     );
 
-    // 5. Locked cell check: target span AND every hour of every displaced colliding block
-    for (let i = 0; i < hours; i++) {
-      const curP = targetPIdx + i;
-      if (lockedCells[`${targetRowKey}-${targetDIdx}-${curP}`]) {
-        return { status: 'invalid', isSwap: false, reason: 'Hedef hücre kilitli' };
-      }
-      if (cardTeachers.some((t: string) => lockedCells[`${t}-${targetDIdx}-${curP}`])) {
-        return { status: 'invalid', isSwap: false, reason: 'Öğretmen bu saatte kilitli' };
-      }
-      if (cardClasses.some((c: string) => lockedCells[`${c}-${targetDIdx}-${curP}`])) {
-        return { status: 'invalid', isSwap: false, reason: 'Sınıf bu saatte kilitli' };
-      }
-      if (cardRooms.some((r: string) => lockedCells[`${r}-${targetDIdx}-${curP}`])) {
-        return { status: 'invalid', isSwap: false, reason: 'Derslik bu saatte kilitli' };
-      }
+    // 5. Locked cell check: target span AND every hour of every displaced colliding block (atomic)
+    if (
+      isCardBlockLocked(
+        lockedCells,
+        { teachers: cardTeachers, classes: cardClasses, rooms: cardRooms },
+        targetDIdx,
+        targetPIdx,
+        hours,
+        targetRowKey
+      )
+    ) {
+      return { status: 'invalid', isSwap: false, reason: 'Hedef saatte kilitli ders bulunuyor' };
     }
 
     for (const disp of displacedBlocks) {
-      for (let i = 0; i < disp.hours; i++) {
-        const p = disp.pStart + i;
-        if (
-          disp.cardData.teachers?.some((t: string) => lockedCells[`${t}-${targetDIdx}-${p}`]) ||
-          disp.cardData.classes?.some((c: string) => lockedCells[`${c}-${targetDIdx}-${p}`]) ||
-          disp.cardData.rooms?.some((r: string) => lockedCells[`${r}-${targetDIdx}-${p}`])
-        ) {
-          return {
-            status: 'invalid',
-            isSwap: false,
-            reason: `Hedefte kilitli ders var (${disp.cardData.subject || 'Kilitli'})`,
-          };
-        }
+      if (isCardBlockLocked(lockedCells, disp.cardData, targetDIdx, disp.pStart, disp.hours, targetRowKey)) {
+        return {
+          status: 'invalid',
+          isSwap: false,
+          reason: `Hedefte kilitli ders var (${disp.cardData.subject || 'Kilitli'})`,
+        };
       }
     }
 
@@ -5024,27 +5096,14 @@ function App() {
           return;
         }
 
-        // Verify timetable card isn't locked before activating drag
+        // Verify timetable card isn't locked before activating drag (atomic block lock check)
         if (session.dragObj.source === 'timetable') {
           const cData = session.dragObj.cardData;
           const bSize = session.dragObj.blockSize || 1;
           const dIdx = session.dragObj.dIdx;
           const pIdx = session.dragObj.pIdx;
           const sEntity = session.dragObj.sourceEntity;
-          let isLocked = false;
-          for (let i = 0; i < bSize; i++) {
-            const curP = pIdx + i;
-            if (
-              deps.lockedCells?.[`${sEntity}-${dIdx}-${curP}`] ||
-              cData?.teachers?.some((t: string) => deps.lockedCells?.[`${t}-${dIdx}-${curP}`]) ||
-              cData?.classes?.some((c: string) => deps.lockedCells?.[`${c}-${dIdx}-${curP}`]) ||
-              cData?.rooms?.some((r: string) => deps.lockedCells?.[`${r}-${dIdx}-${curP}`])
-            ) {
-              isLocked = true;
-              break;
-            }
-          }
-          if (isLocked) {
+          if (isCardBlockLocked(deps.lockedCells || {}, cData, dIdx, pIdx, bSize, sEntity)) {
             matrixPointerDragRef.current = null;
             deps.showToast?.('Kilitli kartlar sürüklenemez. Önce kilidi açın.', 'warning');
             return;
@@ -5235,19 +5294,8 @@ function App() {
      const cardData = parseCellData(targetValue);
      if (!cardData) return;
 
-     // Prevent dragging locked cards
-     let isLocked = false;
-     cardData.teachers?.forEach((t: string) => {
-       for (let i = 0; i < (blockSize || 1); i++) {
-         if (lockedCells[`${t}-${dIdx}-${pIdx + i}`]) isLocked = true;
-       }
-     });
-     cardData.classes?.forEach((c: string) => {
-       for (let i = 0; i < (blockSize || 1); i++) {
-         if (lockedCells[`${c}-${dIdx}-${pIdx + i}`]) isLocked = true;
-       }
-     });
-     if (isLocked) {
+     // Prevent dragging locked cards across teachers, classes, rooms, or current row
+     if (isCardBlockLocked(lockedCells, cardData, dIdx, pIdx, blockSize || 1, sourceEntity)) {
        e.preventDefault();
        showToast("Kilitli kartlar sürüklenemez. Önce kilidi açın.", "warning");
        return;
@@ -5656,21 +5704,8 @@ function App() {
           return;
         }
 
-        // Check if source card is locked across teachers, classes, or rooms
-        let isSourceLocked = false;
-        for (let i = 0; i < sourceHours; i++) {
-          const sp = sourcePIdx + i;
-          if (
-            lockedCells[`${destEntity}-${sourceDIdx}-${sp}`] ||
-            sourceCardData.teachers?.some((t: string) => lockedCells[`${t}-${sourceDIdx}-${sp}`]) ||
-            sourceCardData.classes?.some((c: string) => lockedCells[`${c}-${sourceDIdx}-${sp}`]) ||
-            sourceCardData.rooms?.some((r: string) => lockedCells[`${r}-${sourceDIdx}-${sp}`])
-          ) {
-            isSourceLocked = true;
-            break;
-          }
-        }
-        if (isSourceLocked) {
+        // Check if source card is locked across teachers, classes, or rooms (atomic)
+        if (isCardBlockLocked(lockedCells, sourceCardData, sourceDIdx, sourcePIdx, sourceHours, destEntity)) {
           showToast("Kilitli dersin yerini değiştiremezsiniz! Önce kilidi açın.", "error");
           return;
         }
@@ -5919,15 +5954,9 @@ function App() {
        const cData = parseCellData(payload.targetValue);
        if (!cData) return;
 
-       // Prevent removing locked cards to pool
-       let isCardLocked = false;
+       // Prevent removing locked cards to pool across ALL entities (teachers, classes, rooms)
        const blockSize = payload.blockSize || 1;
-       cData.teachers?.forEach((t: string) => {
-         for (let i = 0; i < blockSize; i++) {
-           if (lockedCells[`${t}-${payload.dIdx}-${payload.pIdx + i}`]) isCardLocked = true;
-         }
-       });
-       if (isCardLocked) {
+       if (isCardBlockLocked(lockedCells, cData, payload.dIdx, payload.pIdx, blockSize, payload.sourceEntity)) {
          showToast("Kilitli kart havuza taşınamaz. Önce kilidi açın.", "error");
          return;
        }
@@ -6022,7 +6051,7 @@ function App() {
     if (!data) return;
 
     const activeDays = schoolSettings.weekDays.filter((d) => d.active);
-    const cellsToLock: string[] = [];
+    const blocks: Array<{ cData: any; dIdx: number; startP: number; blockSize: number }> = [];
     let allLocked = true;
 
     activeDays.forEach((day) => {
@@ -6037,20 +6066,9 @@ function App() {
           }
           const cData = parseCellData(val);
           if (cData) {
-            const lockEntity =
-              previewType === 'teacher'
-                ? cData.teachers[0]
-                : previewType === 'class'
-                  ? cData.classes[0]
-                  : previewType === 'room'
-                    ? cData.rooms[0]
-                    : cData.teachers[0];
-            if (lockEntity) {
-              for (let i = 0; i < blockSize; i++) {
-                const lockKey = `${lockEntity}-${absDIdx}-${p + i}`;
-                cellsToLock.push(lockKey);
-                if (!lockedCells[lockKey]) allLocked = false;
-              }
+            blocks.push({ cData, dIdx: absDIdx, startP: p, blockSize });
+            if (!isCardBlockLocked(lockedCells, cData, absDIdx, p, blockSize, entity)) {
+              allLocked = false;
             }
           }
           p += blockSize;
@@ -6060,64 +6078,95 @@ function App() {
       }
     });
 
-    if (cellsToLock.length === 0) return showToast('Kilitlenecek/Açılacak ders bulunamadı.', 'warning');
-    const newLocks = { ...lockedCells };
-    cellsToLock.forEach((key) => {
-      if (allLocked) delete newLocks[key];
-      else newLocks[key] = true;
+    if (blocks.length === 0) return showToast('Kilitlenecek/Açılacak ders bulunamadı.', 'warning');
+
+    pushManualHistory(allLocked ? `${entity} satır kilitlerini açma` : `${entity} satırını kilitleme`);
+    let nextLocks = { ...lockedCells };
+    blocks.forEach((b) => {
+      nextLocks = setCardBlockLock(nextLocks, b.cData, b.dIdx, b.startP, b.blockSize, entity, !allLocked).nextLockedCells;
     });
-    setLockedCells(newLocks);
-    showToast(allLocked ? `${entity} kilitleri açıldı.` : `${entity} tüm dersleri kilitlendi.`);
+    setLockedCells(nextLocks);
+    showToast(allLocked ? `${entity} satırındaki ${blocks.length} ders bloğunun kilidi açıldı.` : `${entity} satırındaki ${blocks.length} ders bloğu kilitlendi.`);
   };
 
-  const toggleLock = (e: any, entity: string, dIdx: number, pIdx: number, blockSize = 1) => {
-    e.stopPropagation();
-    setLockedCells((prev) => {
-      const newLocks = { ...prev };
-      const baseLockKey = `${entity}-${dIdx}-${pIdx}`;
-      const currentlyLocked = newLocks[baseLockKey] === true;
-      for (let i = 0; i < blockSize; i++) {
-        const lockKey = `${entity}-${dIdx}-${pIdx + i}`;
-        if (currentlyLocked) delete newLocks[lockKey];
-        else newLocks[lockKey] = true;
-      }
-      return newLocks;
-    });
-  };
+  /**
+   * Atomik ders bloğu kilit aç/kapa (öğretmen, sınıf ve derslik saatleri birlikte kilitlenir/açılır).
+   */
+  const toggleLock = (e: any, entity: string, dIdx: number, pIdx: number, blockSize = 1, explicitCardData?: any) => {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 
-  const handleMobileToggleLock = (entity: string, dIdx: number, pIdx: number, blockSize = 1) => {
     const activeGrid =
-      previewType === 'class' ? classSchedules[entity] : previewType === 'room' ? roomSchedules[entity] : schedules[entity];
-    const cellVal = activeGrid?.[dIdx]?.[pIdx];
-    const maxPeriods = schoolSettings.weekDays?.[dIdx]?.periods || 15;
-    let startP = pIdx;
-    let resolvedSize = Math.max(1, blockSize);
-    if (cellVal) {
-      while (startP > 0 && activeGrid?.[dIdx]?.[startP - 1] === cellVal) {
-        startP--;
-      }
-      let spanCount = 1;
-      while (startP + spanCount < maxPeriods && activeGrid?.[dIdx]?.[startP + spanCount] === cellVal) {
-        spanCount++;
-      }
-      resolvedSize = spanCount;
-    }
+      schedules[entity] ||
+      classSchedules[entity] ||
+      roomSchedules[entity] ||
+      (previewType === 'class' ? classSchedules[entity] : previewType === 'room' ? roomSchedules[entity] : schedules[entity]);
 
-    setLockedCells((prev) => {
-      const newLocks = { ...prev };
-      const baseKey = `${entity}-${dIdx}-${startP}`;
-      const legacyKey = `${entity}_${dIdx}_${startP}`;
-      const currentlyLocked = newLocks[baseKey] === true || newLocks[legacyKey] === true;
-      for (let i = 0; i < resolvedSize; i++) {
-        const key = `${entity}-${dIdx}-${startP + i}`;
-        const oldKey = `${entity}_${dIdx}_${startP + i}`;
-        delete newLocks[oldKey];
-        if (currentlyLocked) delete newLocks[key];
-        else newLocks[key] = true;
-      }
-      showToast(currentlyLocked ? `${entity} ders kilidi açıldı.` : `${entity} dersi kilitlendi.`);
-      return newLocks;
-    });
+    const maxPeriods = schoolSettings.weekDays?.[dIdx]?.periods || 15;
+    const { startP, blockSize: resolvedSize, cellStr } = resolveContiguousBlockBounds(
+      activeGrid,
+      dIdx,
+      pIdx,
+      maxPeriods,
+      blockSize
+    );
+    const cardData = explicitCardData || (cellStr ? parseCellData(cellStr) : null);
+
+    const { nextLockedCells, nowLocked } = setCardBlockLock(
+      lockedCells,
+      cardData,
+      dIdx,
+      startP,
+      resolvedSize,
+      entity
+    );
+
+    const cardLabel = cardData?.subject ? `"${cardData.subject}"` : entity;
+    pushManualHistory(nowLocked ? `${cardLabel} kilitleme` : `${cardLabel} kilidini açma`);
+    setLockedCells(nextLockedCells);
+    showToast(
+      nowLocked
+        ? `${cardLabel} ders bloğu kilitlendi (öğretmen, sınıf ve derslik sabitlendi).`
+        : `${cardLabel} ders bloğunun kilidi açıldı.`,
+      'info'
+    );
+  };
+
+  const handleMobileToggleLock = (entity: string, dIdx: number, pIdx: number, blockSize = 1, explicitCardData?: any) => {
+    const activeGrid =
+      previewType === 'class'
+        ? classSchedules[entity]
+        : previewType === 'room'
+          ? roomSchedules[entity]
+          : schedules[entity] || classSchedules[entity] || roomSchedules[entity];
+
+    const maxPeriods = schoolSettings.weekDays?.[dIdx]?.periods || 15;
+    const { startP, blockSize: resolvedSize, cellStr } = resolveContiguousBlockBounds(
+      activeGrid,
+      dIdx,
+      pIdx,
+      maxPeriods,
+      blockSize
+    );
+    const cardData = explicitCardData || (cellStr ? parseCellData(cellStr) : null);
+
+    const { nextLockedCells, nowLocked } = setCardBlockLock(
+      lockedCells,
+      cardData,
+      dIdx,
+      startP,
+      resolvedSize,
+      entity
+    );
+
+    const cardLabel = cardData?.subject ? `"${cardData.subject}"` : entity;
+    pushManualHistory(nowLocked ? `${cardLabel} kilitleme` : `${cardLabel} kilidini açma`);
+    setLockedCells(nextLockedCells);
+    showToast(
+      nowLocked
+        ? `${cardLabel} ders bloğu kilitlendi.`
+        : `${cardLabel} ders kilidi açıldı.`,
+      'info'
+    );
   };
 
   const handleMobileSendToPool = (target: MobileQuickActionTarget) => {
@@ -6134,17 +6183,10 @@ function App() {
       blockSize = count;
     }
 
-    // Block sending locked cards to pool
-    for (let i = 0; i < blockSize; i++) {
-      const p = startP + i;
-      const isLocked =
-        (cardData.teachers || []).some((t: string) => lockedCells[`${t}-${dayIdx}-${p}`] || lockedCells[`${t}_${dayIdx}_${p}`]) ||
-        (cardData.classes || []).some((c: string) => lockedCells[`${c}-${dayIdx}-${p}`] || lockedCells[`${c}_${dayIdx}_${p}`]) ||
-        (cardData.rooms || []).some((r: string) => lockedCells[`${r}-${dayIdx}-${p}`] || lockedCells[`${r}_${dayIdx}_${p}`]);
-      if (isLocked) {
-        showToast('Kilitli ders havuza gönderilemez. Önce kilidi açın.', 'error');
-        return;
-      }
+    // Block sending locked cards to pool (atomic entity-wide check)
+    if (isCardBlockLocked(lockedCells, cardData, dayIdx, startP, blockSize, entityName)) {
+      showToast('Kilitli ders havuza gönderilemez. Önce kilidi açın.', 'error');
+      return;
     }
 
     pushManualHistory(`"${cardData.subject}" havuza alma`);
@@ -6257,19 +6299,42 @@ function App() {
   };
 
   const handleLockAll = () => {
-    const newLocks = { ...lockedCells };
-    Object.keys(schedules).forEach((t) => {
-      schedules[t].forEach((day, dIdx) => {
-        day.forEach((val, pIdx) => {
-          if (val && val !== '') newLocks[`${t}-${dIdx}-${pIdx}`] = true;
+    let nextLocks = { ...lockedCells };
+    const lockFromMap = (map: Record<string, string[][]>) => {
+      Object.keys(map || {}).forEach((ent) => {
+        const grid = map[ent];
+        if (!Array.isArray(grid)) return;
+        grid.forEach((day, dIdx) => {
+          if (!Array.isArray(day)) return;
+          let p = 0;
+          while (p < day.length) {
+            const val = day[p];
+            if (val && val !== '') {
+              let span = 1;
+              while (p + span < day.length && day[p + span] === val) span++;
+              const parsed = parseCellData(val);
+              nextLocks = setCardBlockLock(nextLocks, parsed, dIdx, p, span, ent, true).nextLockedCells;
+              p += span;
+            } else {
+              p++;
+            }
+          }
         });
       });
-    });
-    setLockedCells(newLocks);
-    showToast('Matristeki yerleşmiş TÜM DERSLER kilitlendi.');
+    };
+    lockFromMap(schedules);
+    lockFromMap(classSchedules);
+    lockFromMap(roomSchedules);
+    pushManualHistory('Tüm dersleri kilitleme');
+    setLockedCells(nextLocks);
+    showToast('Matristeki yerleşmiş TÜM DERSLER (öğretmen, sınıf ve derslik olarak) kilitlendi.');
   };
 
   const handleUnlockAll = () => {
+    if (Object.keys(lockedCells).length === 0) {
+      return showToast('Açılacak kilitli ders bulunmuyor.', 'info');
+    }
+    pushManualHistory('Tüm kilitleri açma');
     setLockedCells({});
     showToast('Tüm derslerin kilitleri kaldırıldı.');
   };
@@ -6290,23 +6355,12 @@ function App() {
         if (val && val !== '') {
           let blockSize = 1;
           while (p + blockSize < day.periods && dataMaster[entity]?.[absDIdx]?.[p + blockSize] === val) {
-            const cData1 = parseCellData(val);
-            const cData2 = parseCellData(dataMaster[entity]?.[absDIdx]?.[p + blockSize]);
-            if (!cData1 || !cData2) break;
-            const lockE1 = previewType === 'teacher' ? cData1.teachers[0] : previewType === 'class' ? cData1.classes[0] : previewType === 'room' ? cData1.rooms[0] : cData1.teachers[0];
-            const lockE2 = previewType === 'teacher' ? cData2.teachers[0] : previewType === 'class' ? cData2.classes[0] : previewType === 'room' ? cData2.rooms[0] : cData2.teachers[0];
-            if (lockedCells[`${lockE1}-${absDIdx}-${p}`] !== lockedCells[`${lockE2}-${absDIdx}-${p + blockSize}`]) break;
             blockSize++;
           }
 
           const cData = parseCellData(val);
           if (cData) {
-            let isLocked = false;
-            for (let i = 0; i < blockSize; i++) {
-              cData.teachers.forEach((t: string) => { if (lockedCells[`${t}-${absDIdx}-${p + i}`]) isLocked = true; });
-              cData.classes.forEach((c: string) => { if (lockedCells[`${c}-${absDIdx}-${p + i}`]) isLocked = true; });
-              cData.rooms?.forEach((r: string) => { if (lockedCells[`${r}-${absDIdx}-${p + i}`]) isLocked = true; });
-            }
+            const isLocked = isCardBlockLocked(lockedCells, cData, absDIdx, p, blockSize, entity);
 
             if (!isLocked) {
               removed.push({ id: cData.id || generateId(), teachers: cData.teachers, classes: cData.classes, rooms: cData.rooms, subject: cData.subject, hours: blockSize, failCount: 0 });
@@ -6344,46 +6398,52 @@ function App() {
     const activeDays = schoolSettings.weekDays.filter((d) => d.active);
     const removed: any[] = [];
 
-    Object.keys(tSched).forEach((t) => {
-      activeDays.forEach((day) => {
-        const absD = day.id - 1;
-        let p = 0;
-        while (p < day.periods) {
-          const val = tSched[t]?.[absD]?.[p];
-          if (val && val !== '') {
-            let blockSize = 1;
-            while (p + blockSize < day.periods && tSched[t]?.[absD]?.[p + blockSize] === val) {
-              const lock1 = lockedCells[`${t}-${absD}-${p}`];
-              const lock2 = lockedCells[`${t}-${absD}-${p + blockSize}`];
-              if (lock1 !== lock2) break;
-              blockSize++;
-            }
-
-            const cData = parseCellData(val);
-            if (cData) {
-              let isLocked = false;
-              for (let i = 0; i < blockSize; i++) {
-                cData.teachers.forEach((tx: string) => { if (lockedCells[`${tx}-${absD}-${p + i}`]) isLocked = true; });
-                cData.classes.forEach((cx: string) => { if (lockedCells[`${cx}-${absD}-${p + i}`]) isLocked = true; });
-                cData.rooms?.forEach((rx: string) => { if (lockedCells[`${rx}-${absD}-${p + i}`]) isLocked = true; });
+    const scanClearMap = (sourceMap: Record<string, string[][]>) => {
+      Object.keys(sourceMap || {}).forEach((ent) => {
+        activeDays.forEach((day) => {
+          const absD = day.id - 1;
+          let p = 0;
+          while (p < day.periods) {
+            const val = sourceMap[ent]?.[absD]?.[p];
+            if (val && val !== '') {
+              let blockSize = 1;
+              while (p + blockSize < day.periods && sourceMap[ent]?.[absD]?.[p + blockSize] === val) {
+                blockSize++;
               }
 
-              if (!isLocked) {
-                removed.push({ id: cData.id || generateId(), teachers: cData.teachers, classes: cData.classes, rooms: cData.rooms, subject: cData.subject, hours: blockSize, failCount: 0 });
-                for (let i = 0; i < blockSize; i++) {
-                  cData.teachers.forEach((tx: string) => { if (tSched[tx]?.[absD]) tSched[tx][absD][p + i] = ''; });
-                  cData.classes.forEach((cx: string) => { if (cSched[cx]?.[absD]) cSched[cx][absD][p + i] = ''; });
-                  cData.rooms?.forEach((rx: string) => { if (rSched[rx]?.[absD]) rSched[rx][absD][p + i] = ''; });
+              const cData = parseCellData(val);
+              if (cData) {
+                const isLocked = isCardBlockLocked(lockedCells, cData, absD, p, blockSize, ent);
+                if (!isLocked) {
+                  removed.push({
+                    id: cData.id || generateId(),
+                    teachers: cData.teachers || [],
+                    classes: cData.classes || [],
+                    rooms: cData.rooms || [],
+                    subject: cData.subject || '',
+                    hours: blockSize,
+                    failCount: 0,
+                  });
+                  for (let i = 0; i < blockSize; i++) {
+                    cData.teachers?.forEach((tx: string) => { if (tSched[tx]?.[absD]) tSched[tx][absD][p + i] = ''; });
+                    cData.classes?.forEach((cx: string) => { if (cSched[cx]?.[absD]) cSched[cx][absD][p + i] = ''; });
+                    cData.rooms?.forEach((rx: string) => { if (rSched[rx]?.[absD]) rSched[rx][absD][p + i] = ''; });
+                    if (sourceMap[ent]?.[absD]) sourceMap[ent][absD][p + i] = '';
+                  }
                 }
               }
+              p += blockSize;
+            } else {
+              p++;
             }
-            p += blockSize;
-          } else {
-            p++;
           }
-        }
+        });
       });
-    });
+    };
+
+    scanClearMap(tSched);
+    scanClearMap(cSched);
+    scanClearMap(rSched);
 
     if (removed.length === 0) {
       showToast('Havuza gönderilecek kilitli olmayan ders bulunamadı.', 'warning');
@@ -8486,7 +8546,7 @@ const handleModalCreatePoolCard = () => {
                   lockedCells={lockedCells}
                   unplacedCourses={unplacedCourses}
                   isDistributing={distributeState.isRunning}
-                  onAutoDistribute={autoDistributePro}
+                  onAutoDistribute={() => autoDistributePro()}
                   constraints={constraints as any}
                   evaluateDropTarget={evaluateDropTarget}
                   onToggleLock={handleMobileToggleLock}
@@ -8646,13 +8706,14 @@ const handleModalCreatePoolCard = () => {
                     </div>
 
                     <button 
-                      onClick={autoDistributePro} 
-                      disabled={distributeState.isRunning || unplacedCourses.length === 0} 
+                      type="button"
+                      onClick={() => autoDistributePro(unplacedCourses.length === 0 ? { redistributeUnlockedOnly: true } : undefined)} 
+                      disabled={distributeState.isRunning} 
                       className="btn-tactile flex-1 h-8 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-                      title="Çok Çekirdekli Otomatik Dağıtım Motorunu Başlat"
+                      title={unplacedCourses.length > 0 ? 'Çok Çekirdekli Otomatik Dağıtım Motorunu Başlat' : 'Kilitli dersleri koruyarak açık derslerin kalitesini optimize et'}
                     >
                       <Wand2 className={`w-3.5 h-3.5 shrink-0 ${distributeState.isRunning ? 'animate-spin' : ''}`} />
-                      <span className="truncate">{distributeState.isRunning ? 'Dağıtılıyor...' : 'Otomatik Dağıt'}</span>
+                      <span className="truncate">{distributeState.isRunning ? 'Dağıtılıyor...' : unplacedCourses.length > 0 ? 'Otomatik Dağıt' : 'Kalite İyileştir'}</span>
                     </button>
                   </div>
 
@@ -9203,13 +9264,13 @@ const handleModalCreatePoolCard = () => {
                         {isTimetableExpanded && (
                             <button
                                 type="button"
-                                onClick={autoDistributePro}
-                                disabled={distributeState.isRunning || unplacedCourses.length === 0}
+                                onClick={() => autoDistributePro()}
+                                disabled={distributeState.isRunning}
                                 className="btn-tactile h-[34px] px-3 rounded-lg bg-[#26356B] hover:bg-[#1B2652] disabled:opacity-45 text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                 title="Otomatik Dağıtımı Başlat"
                             >
                                 <Wand2 className={`w-3.5 h-3.5 shrink-0 ${distributeState.isRunning ? 'animate-spin' : ''}`} />
-                                <span>{distributeState.isRunning ? 'Dağıtılıyor...' : 'Otomatik Dağıt'}</span>
+                                <span>{distributeState.isRunning ? 'Dağıtılıyor...' : unplacedCourses.length > 0 ? 'Otomatik Dağıt' : 'Kalite İyileştir'}</span>
                             </button>
                         )}
                         {manualHistory.length > 0 && (
@@ -9223,6 +9284,18 @@ const handleModalCreatePoolCard = () => {
                                 <Undo2 className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
                                 <span>Geri Al</span>
                                 <span className="text-[10.5px] font-mono text-[#717889] tabular-nums">({manualHistory.length})</span>
+                            </button>
+                        )}
+                        {redoHistory.length > 0 && (
+                            <button
+                                id="btn-timetable-redo"
+                                type="button"
+                                onClick={redoLastManualChange}
+                                className="btn-tactile bg-white hover:bg-[#F7F6F2] border border-[#E6E3DC] hover:border-[#C7D0EE] text-[#353C4D] px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 h-[34px] cursor-pointer whitespace-nowrap"
+                                title={`Yinele: ${redoHistory[redoHistory.length - 1]?.label || ''} (Ctrl+Shift+Z)`}
+                            >
+                                <Redo2 className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+                                <span className="hidden xl:inline">Yinele</span>
                             </button>
                         )}
                         <button
@@ -9372,33 +9445,57 @@ const handleModalCreatePoolCard = () => {
                             </button>
 
                             {actionsMenuOpen && (
-                                <div className="absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200 z-[100] overflow-hidden py-1.5 divide-y divide-slate-100">
+                                <div className="absolute right-0 top-full mt-1.5 w-72 bg-white rounded-xl shadow-2xl ring-1 ring-[#141926]/10 border border-[#E6E3DC] z-[100] overflow-hidden py-1.5 divide-y divide-[#ECE9E2]">
+                                    <div className="px-3.5 py-2 flex items-center justify-between text-[11px] text-[#717889]">
+                                        <span className="font-semibold text-[#141926]">Kilit &amp; Dağıtım Yönetimi</span>
+                                        <span className="font-mono tabular-nums text-[#B45309] font-semibold">
+                                            {countLockedLessonBlocks(schedules, classSchedules, roomSchedules, lockedCells, parseCellData)} kilitli blok
+                                        </span>
+                                    </div>
                                     <div className="py-1">
+                                        <button
+                                            type="button"
+                                            disabled={distributeState.isRunning}
+                                            onClick={() => {
+                                              setActionsMenuOpen(false);
+                                              autoDistributePro({ redistributeUnlockedOnly: true });
+                                            }}
+                                            className="w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-[#EDF0FA] text-[#26356B] flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-50"
+                                        >
+                                            <div className="w-7 h-7 rounded-lg bg-[#EDF0FA] border border-[#C7D0EE] text-[#26356B] flex items-center justify-center shrink-0">
+                                                <Wand2 className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <div className="font-bold text-[#141926]">Kilitlileri Koru &amp; Yeniden Dağıt</div>
+                                                <div className="text-[10px] text-[#717889] font-normal">Sabit derslere dokunmadan açıkları optimize et</div>
+                                            </div>
+                                        </button>
+
                                         <button 
                                             type="button"
                                             onClick={() => { handleLockAll(); setActionsMenuOpen(false); }} 
-                                            className="w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-amber-50 text-slate-700 hover:text-amber-800 flex items-center gap-2.5 transition-colors cursor-pointer"
+                                            className="w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-[#FEF7EC] text-[#353C4D] hover:text-[#B45309] flex items-center gap-2.5 transition-colors cursor-pointer"
                                         >
-                                            <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                                            <div className="w-7 h-7 rounded-lg bg-[#FEF7EC] border border-[#E7C697] text-[#B45309] flex items-center justify-center shrink-0">
                                                 <Lock className="w-4 h-4" />
                                             </div>
                                             <div>
-                                                <div className="font-bold text-slate-800">Tümünü Kilitle</div>
-                                                <div className="text-[10px] text-slate-500 font-normal">Yerleşmiş tüm dersleri sabitle</div>
+                                                <div className="font-bold text-[#141926]">Tümünü Kilitle</div>
+                                                <div className="text-[10px] text-[#717889] font-normal">Yerleşmiş tüm ders bloklarını sabitle</div>
                                             </div>
                                         </button>
 
                                         <button 
                                             type="button"
                                             onClick={() => { handleUnlockAll(); setActionsMenuOpen(false); }} 
-                                            className="w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-rose-50 text-slate-700 hover:text-rose-800 flex items-center gap-2.5 transition-colors cursor-pointer"
+                                            className="w-full text-left px-3.5 py-2 text-xs font-bold hover:bg-[#FEF2F2] text-[#353C4D] hover:text-[#B91C1C] flex items-center gap-2.5 transition-colors cursor-pointer"
                                         >
-                                            <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                                            <div className="w-7 h-7 rounded-lg bg-[#FEF2F2] border border-[#F0D3D7] text-[#B91C1C] flex items-center justify-center shrink-0">
                                                 <Unlock className="w-4 h-4" />
                                             </div>
                                             <div>
-                                                <div className="font-bold text-slate-800">Tüm Kilitleri Aç</div>
-                                                <div className="text-[10px] text-slate-500 font-normal">Tablodaki kilitleri kaldır</div>
+                                                <div className="font-bold text-[#141926]">Tüm Kilitleri Aç</div>
+                                                <div className="text-[10px] text-[#717889] font-normal">Tablodaki tüm kart kilitlerini kaldır</div>
                                             </div>
                                         </button>
                                     </div>
@@ -9819,9 +9916,8 @@ const handleModalCreatePoolCard = () => {
                                                }
                                                const cClass = getColorForSubject(cData.subject);
                                                
-                                               let isLocked = false;
-                                               const lockEntity = previewType === "teacher" ? cData.teachers[0] : previewType === "class" ? cData.classes[0] : previewType === "room" ? cData.rooms[0] : cData.teachers[0];
-                                               for(let i=0; i<blockSize; i++) if (lockedCells[`${lockEntity}-${absDIdx}-${pIdx+i}`]) isLocked = true;
+                                               const lockEntity = previewType === "teacher" ? (cData.teachers[0] || rowKey) : previewType === "class" ? (cData.classes[0] || rowKey) : previewType === "room" ? (cData.rooms[0] || rowKey) : (cData.teachers[0] || rowKey);
+                                               const isLocked = isCardBlockLocked(lockedCells, cData, absDIdx, pIdx, blockSize, rowKey);
 
                                                const conflictInfo = checkCellConflict(cData, absDIdx, pIdx, blockSize);
                                                const hasConflict = conflictInfo.hasConflict;
@@ -9886,22 +9982,32 @@ const handleModalCreatePoolCard = () => {
                                                             title={conflictTooltip || (isLocked ? 'Kilitli ders' : 'Taşımak için sürükleyin')}
                                                             className={`h-full w-full ${densityConfig.cellMinH} ${densityConfig.cellPadding} flex flex-col justify-between items-center relative group/cell transition-all duration-150 select-none outline-none border rounded-lg ${cellSpec.cardClass} ${hasConflict ? "ring-1 ring-[#B91C1C]/80 border-[#DC2626]/75 bg-[#FEF2F2]" : ""} ${isLocked ? "ring-1 ring-[#B45309]/45 ring-inset cursor-not-allowed" : "cursor-grab active:cursor-grabbing"} ${isSelectedForSwap ? 'ring-2 ring-[#26356B] bg-[#EDF0FA]' : ''} hover:brightness-[0.975]`}>
                                                           
-                                                          {/* Top Quiet Indicators */}
-                                                           <div className="w-full flex items-center justify-between gap-1 leading-none px-0.5 pointer-events-none">
-                                                              {hasConflict ? (
-                                                                 <span className="bg-[#B91C1C] text-white rounded-md p-0.5 flex items-center justify-center shrink-0" title={conflictTooltip}>
-                                                                    <AlertTriangle className="w-2.5 h-2.5" />
-                                                                 </span>
-                                                              ) : isLocked ? (
-                                                                 <span className="text-[#92400E] flex items-center gap-0.5 shrink-0" title="Kilitli Kart">
-                                                                    <Lock className="w-2.5 h-2.5" />
-                                                                 </span>
-                                                              ) : (
-                                                                 <GripVertical className="w-2.5 h-2.5 opacity-0 group-hover/cell:opacity-45 transition-opacity shrink-0" />
-                                                              )}
+                                                          {/* Top Quiet Indicators + Direct 1-Click Unlock on Locked Cards */}
+                                                           <div className="w-full flex items-center justify-between gap-1 leading-none px-0.5">
+                                                              <div className="flex items-center gap-0.5 shrink-0">
+                                                                 {hasConflict && (
+                                                                    <span className="bg-[#B91C1C] text-white rounded-md p-0.5 flex items-center justify-center shrink-0 pointer-events-none" title={conflictTooltip}>
+                                                                       <AlertTriangle className="w-2.5 h-2.5" />
+                                                                    </span>
+                                                                 )}
+                                                                 {isLocked ? (
+                                                                    <button
+                                                                       type="button"
+                                                                       onPointerDown={(e) => e.stopPropagation()}
+                                                                       onClick={(e) => toggleLock(e, lockEntity, absDIdx, pIdx, blockSize, cData)}
+                                                                       title="Kilitli Kart — Kilidi açmak için tıklayın"
+                                                                       aria-label="Ders kilidini aç"
+                                                                       className="w-4 h-4 rounded bg-[#FEF7EC] hover:bg-[#FDE6C4] border border-[#E7C697] text-[#92400E] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                                                                    >
+                                                                       <Lock className="w-2.5 h-2.5" />
+                                                                    </button>
+                                                                 ) : !hasConflict ? (
+                                                                    <GripVertical className="w-2.5 h-2.5 opacity-0 group-hover/cell:opacity-45 transition-opacity shrink-0 pointer-events-none" />
+                                                                 ) : null}
+                                                              </div>
 
                                                               {blockSize >= 2 && (
-                                                                 <span className={`font-mono font-bold rounded tracking-tight tabular-nums shrink-0 ${densityConfig.badgeSize} ${cellSpec.metaChipClass}`}>
+                                                                 <span className={`font-mono font-bold rounded tracking-tight tabular-nums shrink-0 pointer-events-none ${densityConfig.badgeSize} ${cellSpec.metaChipClass}`}>
                                                                     {blockSize}s
                                                                  </span>
                                                               )}
@@ -9926,11 +10032,11 @@ const handleModalCreatePoolCard = () => {
                                                               </div>
                                                            )}
                                                            
-                                                           {/* Compact Top-Right Corner Quick Actions */}
-                                                           <div className={`absolute top-0.5 right-0.5 flex items-center gap-0.5 bg-white/95 border border-[#E6E3DC] rounded-md p-0.5 shadow-xs z-20 transition-opacity ${activeDragging ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover/cell:opacity-100'}`}>
-                                                               <button type="button" className="p-0.5 rounded text-[#5A6275] hover:text-[#26356B] hover:bg-[#EDF0FA] transition-colors cursor-pointer" title="Kartı Düzenle" onClick={(e) => { e.stopPropagation(); editPoolCard({...cData, hours: blockSize}); setPoolMenuOpen(true); }}><Edit2 className="w-2.5 h-2.5"/></button>
-                                                               <button type="button" className="p-0.5 rounded text-[#5A6275] hover:text-[#26356B] hover:bg-[#EDF0FA] transition-colors cursor-pointer" title="Takas Analizi" onClick={(e) => { e.stopPropagation(); setSwapSimulationModal({ isOpen: true, cardA: {...cData, hours: blockSize}, slotA: { entity: rowKey, dIdx: absDIdx, pIdx, hours: blockSize }, cardB: null, slotB: null as any, entityType: previewType as any }); }}><ArrowLeftRight className="w-2.5 h-2.5"/></button>
-                                                               <button type="button" className={`p-0.5 rounded ${isLocked ? "text-[#B45309] hover:text-[#141926]" : "text-[#5A6275] hover:text-[#B45309]"} hover:bg-[#FEF7EC] transition-colors cursor-pointer`} title={isLocked ? "Kilidi Aç" : "Kilitle"} onClick={(e) => { e.stopPropagation(); toggleLock(e, lockEntity, absDIdx, pIdx, blockSize); }}>
+                                                           {/* Compact Top-Right Corner Quick Actions (Pointer-isolated so clicks NEVER hijack drag) */}
+                                                           <div className={`absolute top-0.5 right-0.5 flex items-center gap-0.5 bg-white/95 border border-[#E6E3DC] rounded-md p-0.5 shadow-xs z-20 transition-opacity ${activeDragging ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100'}`}>
+                                                               <button type="button" onPointerDown={(e) => e.stopPropagation()} className="p-0.5 rounded text-[#5A6275] hover:text-[#26356B] hover:bg-[#EDF0FA] transition-colors cursor-pointer" title="Kartı Düzenle" onClick={(e) => { e.stopPropagation(); editPoolCard({...cData, hours: blockSize}); setPoolMenuOpen(true); }}><Edit2 className="w-2.5 h-2.5"/></button>
+                                                               <button type="button" onPointerDown={(e) => e.stopPropagation()} className="p-0.5 rounded text-[#5A6275] hover:text-[#26356B] hover:bg-[#EDF0FA] transition-colors cursor-pointer" title="Takas Analizi" onClick={(e) => { e.stopPropagation(); setSwapSimulationModal({ isOpen: true, cardA: {...cData, hours: blockSize}, slotA: { entity: rowKey, dIdx: absDIdx, pIdx, hours: blockSize }, cardB: null, slotB: null as any, entityType: previewType as any }); }}><ArrowLeftRight className="w-2.5 h-2.5"/></button>
+                                                               <button type="button" onPointerDown={(e) => e.stopPropagation()} className={`p-0.5 rounded ${isLocked ? "text-[#B45309] bg-[#FEF7EC] hover:text-[#141926]" : "text-[#5A6275] hover:text-[#B45309]"} hover:bg-[#FEF7EC] transition-colors cursor-pointer`} title={isLocked ? "Kilidi Aç" : "Kartı Kilitle"} onClick={(e) => { e.stopPropagation(); toggleLock(e, lockEntity, absDIdx, pIdx, blockSize, cData); }}>
                                                                   {isLocked ? <Unlock className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5"/>}
                                                                </button>
                                                            </div>
@@ -10126,7 +10232,8 @@ const handleModalCreatePoolCard = () => {
                                                            }
 
                                                            const isSelectedForSwap = mobileSelectedForSwap && mobileSelectedForSwap.sourceEntity === rowKey && mobileSelectedForSwap.sourceDIdx === absDIdx && mobileSelectedForSwap.sourcePIdx === pIdx;
-                                                           const pastelSpec = getSubjectColorSpec(cData.subject);
+                                                           const isMobLocked = isCardBlockLocked(lockedCells, cData, absDIdx, pIdx, blockSize, rowKey);
+                                                           const pastelSpec = getSubjectColorSpec(cData.subject, cData.isElectiveGroup);
                                                            cells.push(
                                                                <div key={pIdx} className={`flex min-h-[64px] cursor-pointer transition-colors active:bg-[#F7F6F2] touch-manipulation ${isSelectedForSwap ? 'bg-[#EDF0FA]/70' : ''}`} onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, cellVal, blockSize, isClosed)}>
                                                                    <div className="w-14 shrink-0 bg-[#F7F6F2] flex flex-col items-center justify-center text-[11px] font-bold text-[#717889] border-r border-[#EFECE6] py-2 gap-0.5 tabular-nums">
@@ -10134,11 +10241,29 @@ const handleModalCreatePoolCard = () => {
                                                                        {blockSize > 1 && <span className="text-[9px] text-[#717889]">-{pIdx+blockSize}</span>}
                                                                        <span className="text-[9px] font-normal mt-0.5 text-[#717889]">{schoolSettings.lessonTimes?.[pIdx]?.start || ""}</span>
                                                                    </div>
-                                                                   <div className="flex-1 p-2 flex">
-                                                                       <div className={`w-full rounded-xl p-2.5 flex flex-col justify-center border transition-all ${pastelSpec.cardClass} ${isClosed ? 'ring-1 ring-[#B91C1C]' : ''} ${isSelectedForSwap ? 'ring-2 ring-[#26356B] shadow-md' : ''}`}>
-                                                                           <div className="font-bold text-xs leading-tight mb-0.5">{topText}</div>
-                                                                           <div className={`text-[11px] font-semibold truncate ${pastelSpec.subTextClass}`}>{bottomText}</div>
-                                                                           {subText && <div className="text-[10px] opacity-75 mt-1 truncate">{subText}</div>}
+                                                                   <div className="flex-1 p-2 flex items-center gap-1.5">
+                                                                       <div className={`flex-1 min-w-0 rounded-xl p-2.5 flex items-center justify-between gap-2 border transition-all ${pastelSpec.cardClass} ${isClosed ? 'ring-1 ring-[#B91C1C]' : ''} ${isMobLocked ? 'ring-1 ring-[#B45309]/50' : ''} ${isSelectedForSwap ? 'ring-2 ring-[#26356B] shadow-md' : ''}`}>
+                                                                           <div className="min-w-0 flex-1">
+                                                                               <div className="font-bold text-xs leading-tight mb-0.5 truncate">{topText}</div>
+                                                                               <div className={`text-[11px] font-semibold truncate ${pastelSpec.subTextClass}`}>{bottomText}</div>
+                                                                               {subText && <div className="text-[10px] opacity-75 mt-0.5 truncate">{subText}</div>}
+                                                                           </div>
+                                                                           <button
+                                                                               type="button"
+                                                                               onClick={(e) => {
+                                                                                   e.stopPropagation();
+                                                                                   toggleLock(e, rowKey, absDIdx, pIdx, blockSize, cData);
+                                                                               }}
+                                                                               className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center shrink-0 transition-colors touch-manipulation cursor-pointer ${
+                                                                                   isMobLocked
+                                                                                     ? 'bg-[#FEF7EC] border border-[#E7C697] text-[#B45309]'
+                                                                                     : 'bg-white/70 border border-black/[0.06] text-[#5A6275] hover:text-[#B45309]'
+                                                                               }`}
+                                                                               aria-label={isMobLocked ? 'Kilidi Aç' : 'Kartı Kilitle'}
+                                                                               title={isMobLocked ? 'Kilidi Aç' : 'Kartı Kilitle'}
+                                                                           >
+                                                                               {isMobLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4 opacity-70" />}
+                                                                           </button>
                                                                        </div>
                                                                    </div>
                                                                </div>
@@ -10208,7 +10333,7 @@ const handleModalCreatePoolCard = () => {
           setMobileMovingCard(target);
           showToast(`${target.cardData.subject} için hedef saate dokunun.`);
         }}
-        onToggleLock={(entity, dIdx, pIdx) => handleMobileToggleLock(entity, dIdx, pIdx)}
+        onToggleLock={(entity, dIdx, pIdx, blockSize, cardData) => handleMobileToggleLock(entity, dIdx, pIdx, blockSize, cardData)}
         onSendToPool={(target) => handleMobileSendToPool(target)}
         onInspect={(target) => {
           setConstraintTargets([]);

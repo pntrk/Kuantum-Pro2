@@ -13,9 +13,11 @@ import {
   Calendar,
   Sliders,
   Maximize2,
-  Info
+  Info,
+  Lock
 } from 'lucide-react';
 import { SchoolSettings, SchedulesMap, ConstraintsMap } from '../types/workerMessages';
+import { isCardBlockLocked } from '../utils/cardLockUtils';
 
 const parseCellData = (valStr: string) => {
   if (!valStr || typeof valStr !== 'string') return null;
@@ -94,8 +96,9 @@ export const SplitCompareModal: React.FC<SplitCompareModalProps> = ({
 
   const [viewMode, setViewMode] = useState<'unified' | 'side_by_side'>('unified');
 
-  // Active days & max periods
+  // Active days & dynamic max periods
   const activeDays = (schoolSettings.weekDays || []).filter(d => d.active);
+  const maxComparePeriods = Math.max(...activeDays.map(d => d.periods || 8), 8);
 
   // Helper to fetch cell value
   const getCellValue = (entity: EntitySelection, dIdx: number, pIdx: number): string => {
@@ -485,7 +488,7 @@ export const SplitCompareModal: React.FC<SplitCompareModalProps> = ({
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold transition-colors hover:bg-slate-50/80">
                           <th className="p-1.5 text-left">Gün</th>
-                          {Array.from({ length: 9 }).map((_, p) => (
+                          {Array.from({ length: maxComparePeriods }).map((_, p) => (
                             <th key={p} className="p-1 text-center font-bold text-[10px]">{p + 1}</th>
                           ))}
                         </tr>
@@ -496,11 +499,14 @@ export const SplitCompareModal: React.FC<SplitCompareModalProps> = ({
                           return (
                             <tr key={day.id} className="border-b border-slate-100 transition-colors hover:bg-slate-50/80">
                               <td className="p-1.5 font-bold text-slate-700 text-[11px]">{day.name.slice(0, 3)}</td>
-                              {Array.from({ length: 9 }).map((_, p) => {
+                              {Array.from({ length: maxComparePeriods }).map((_, p) => {
                                 if (p >= day.periods) return <td key={p} className="bg-slate-100/50"></td>;
                                 const val = getCellValue(side.entity, dIdx, p);
                                 const isClosed = isCellClosed(side.entity, dIdx, p);
                                 const data = parseCellData(val);
+                                const isLocked = val
+                                  ? isCardBlockLocked(lockedCells, data, dIdx, p, 1, side.entity.name)
+                                  : false;
 
                                 return (
                                   <td
@@ -509,12 +515,17 @@ export const SplitCompareModal: React.FC<SplitCompareModalProps> = ({
                                       isClosed
                                         ? 'bg-red-100 text-red-700 font-bold'
                                         : val
-                                        ? 'bg-indigo-50 text-indigo-900 font-extrabold'
+                                        ? isLocked
+                                          ? 'bg-amber-50 text-amber-900 font-extrabold ring-1 ring-inset ring-amber-300/70'
+                                          : 'bg-indigo-50 text-indigo-900 font-extrabold'
                                         : 'bg-emerald-50/40 text-emerald-600'
                                     }`}
-                                    title={val ? `${data?.subject} - ${data?.teachers?.join(',')} - ${data?.classes?.join(',')}` : isClosed ? 'Kapalı' : 'Boş'}
+                                    title={val ? `${data?.subject} - ${data?.teachers?.join(',')} - ${data?.classes?.join(',')}${isLocked ? ' [Kilitli]' : ''}` : isClosed ? 'Kapalı' : 'Boş'}
                                   >
-                                    {isClosed ? 'K' : val ? (data?.subject?.slice(0, 4) || 'Ders') : '—'}
+                                    <span className="inline-flex items-center justify-center gap-0.5">
+                                      {isLocked && <Lock className="w-2.5 h-2.5 text-amber-700 shrink-0" />}
+                                      {isClosed ? 'K' : val ? (data?.subject?.slice(0, 4) || 'Ders') : '—'}
+                                    </span>
                                   </td>
                                 );
                               })}

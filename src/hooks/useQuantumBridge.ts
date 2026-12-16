@@ -1,13 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { 
-  QuantumWorkerBridge, 
-  DistributionParams 
-} from '../services/quantumWorkerBridge';
-import { 
-  DistributionState, 
-  CoreProgressState, 
+import { QuantumWorkerBridge, DistributionParams } from '../services/quantumWorkerBridge';
+import {
+  DistributionState,
+  CoreProgressState,
   DistributionResult,
-  WorkerRecoveryInfo
+  WorkerRecoveryInfo,
 } from '../types/workerMessages';
 
 export interface UseQuantumBridgeOptions {
@@ -22,12 +19,17 @@ export function useQuantumBridge(options?: UseQuantumBridgeOptions) {
     phase: '',
     totalCores: 4,
     activeCoresCount: 4,
-    recoveryCount: 0
+    recoveryCount: 0,
   });
 
   const [coreStates, setCoreStates] = useState<CoreProgressState[]>([]);
   const [recoveries, setRecoveries] = useState<WorkerRecoveryInfo[]>([]);
   const bridgeRef = useRef<QuantumWorkerBridge | null>(null);
+  const optionsRef = useRef<UseQuantumBridgeOptions | undefined>(options);
+
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
 
   useEffect(() => {
     const bridge = new QuantumWorkerBridge({
@@ -36,19 +38,19 @@ export function useQuantumBridge(options?: UseQuantumBridgeOptions) {
         setCoreStates(cores);
       },
       onWorkerRecovering: (info) => {
-        setRecoveries(prev => [info, ...prev].slice(0, 10));
-        options?.onWorkerRecovering?.(info);
+        setRecoveries((prev) => [info, ...prev].slice(0, 10));
+        optionsRef.current?.onWorkerRecovering?.(info);
       },
       onError: (err) => {
-        options?.onError?.(err);
-      }
+        optionsRef.current?.onError?.(err);
+      },
     });
     bridgeRef.current = bridge;
 
     return () => {
       bridge.terminate();
     };
-  }, [options]);
+  }, []);
 
   const startDistribution = useCallback(async (params: DistributionParams): Promise<DistributionResult> => {
     if (!bridgeRef.current) {
@@ -58,18 +60,18 @@ export function useQuantumBridge(options?: UseQuantumBridgeOptions) {
           setCoreStates(cores);
         },
         onWorkerRecovering: (info) => {
-          setRecoveries(prev => [info, ...prev].slice(0, 10));
-          options?.onWorkerRecovering?.(info);
+          setRecoveries((prev) => [info, ...prev].slice(0, 10));
+          optionsRef.current?.onWorkerRecovering?.(info);
         },
         onError: (err) => {
-          options?.onError?.(err);
-        }
+          optionsRef.current?.onError?.(err);
+        },
       });
     }
 
     setRecoveries([]);
     return bridgeRef.current.start(params);
-  }, [options]);
+  }, []);
 
   const stopDistribution = useCallback(() => {
     if (bridgeRef.current) {
@@ -85,7 +87,7 @@ export function useQuantumBridge(options?: UseQuantumBridgeOptions) {
       isRunning: false,
       progress: 0,
       phase: '',
-      activeCoresCount: 0
+      activeCoresCount: 0,
     });
   }, []);
 
@@ -98,6 +100,6 @@ export function useQuantumBridge(options?: UseQuantumBridgeOptions) {
     startDistribution,
     stopDistribution,
     terminateDistribution,
-    isWorkerSupported: typeof Worker !== 'undefined'
+    isWorkerSupported: typeof Worker !== 'undefined',
   };
 }

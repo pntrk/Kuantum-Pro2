@@ -11,6 +11,7 @@ import {
   Inbox,
   Lock
 } from 'lucide-react';
+import { isCardBlockLocked } from '../utils/cardLockUtils';
 
 export interface CardData {
   id?: string;
@@ -171,18 +172,7 @@ export const SwapSimulationModal: React.FC<SwapSimulationModalProps> = ({
           }
 
           if (!(slotA.dIdx === dIdx && slotA.pIdx === pIdx)) {
-            let targetLocked = false;
-            for (let i = 0; i < blockSize; i++) {
-              const curP = pIdx + i;
-              if (
-                parsed.teachers.some((t) => lockedCells[`${t}-${dIdx}-${curP}`]) ||
-                parsed.classes.some((c) => lockedCells[`${c}-${dIdx}-${curP}`]) ||
-                parsed.rooms.some((r) => lockedCells[`${r}-${dIdx}-${curP}`])
-              ) {
-                targetLocked = true;
-                break;
-              }
-            }
+            const targetLocked = isCardBlockLocked(lockedCells, parsed, dIdx, pIdx, blockSize, ownerEntity);
 
             const partnerText =
               resolvedScope === 'teacher'
@@ -253,29 +243,13 @@ export const SwapSimulationModal: React.FC<SwapSimulationModalProps> = ({
     const isOrigSlotB = (d: number, p: number) =>
       d === slotB.dIdx && p >= slotB.pIdx && p < slotB.pIdx + hoursB;
 
-    // 1. Check locks on source (cardA) and target (cardB)
-    for (let i = 0; i < hoursA; i++) {
-      const p = slotA.pIdx + i;
-      const locked =
-        cardA.teachers?.some((t) => lockedCells[`${t}-${slotA.dIdx}-${p}`]) ||
-        cardA.classes?.some((c) => lockedCells[`${c}-${slotA.dIdx}-${p}`]) ||
-        cardA.rooms?.some((r) => lockedCells[`${r}-${slotA.dIdx}-${p}`]);
-      if (locked) {
-        hardBlocksAtoB.push(`Kaynak ders (${cardA.subject}) ${dayNameA} ${p + 1}. saatte kilitli olduğu için taşınamaz.`);
-        break;
-      }
+    // 1. Check locks on source (cardA) and target (cardB) using atomic block lock helper
+    if (isCardBlockLocked(lockedCells, cardA, slotA.dIdx, slotA.pIdx, hoursA, slotA.entity)) {
+      hardBlocksAtoB.push(`Kaynak ders (${cardA.subject}) ${dayNameA} kilitli olduğu için taşınamaz.`);
     }
 
-    for (let i = 0; i < hoursB; i++) {
-      const p = slotB.pIdx + i;
-      const locked =
-        cardB.teachers?.some((t) => lockedCells[`${t}-${slotB.dIdx}-${p}`]) ||
-        cardB.classes?.some((c) => lockedCells[`${c}-${slotB.dIdx}-${p}`]) ||
-        cardB.rooms?.some((r) => lockedCells[`${r}-${slotB.dIdx}-${p}`]);
-      if (locked) {
-        hardBlocksAtoB.push(`Hedef ders (${cardB.subject}) ${dayNameB} ${p + 1}. saatte kilitli olduğu için yeri değiştirilemez.`);
-        break;
-      }
+    if (isCardBlockLocked(lockedCells, cardB, slotB.dIdx, slotB.pIdx, hoursB, slotB.entity)) {
+      hardBlocksAtoB.push(`Hedef ders (${cardB.subject}) ${dayNameB} kilitli olduğu için yeri değiştirilemez.`);
     }
 
     // 2. Same-row ownership check (defensive guard if slotB was passed externally)
@@ -318,11 +292,7 @@ export const SwapSimulationModal: React.FC<SwapSimulationModalProps> = ({
 
         // Check locks on any extra period overlapped by cardA when hoursA > hoursB
         if (!isOrigSlotA(slotB.dIdx, p) && !isOrigSlotB(slotB.dIdx, p)) {
-          const extraLocked =
-            (cardA.teachers || []).some((t) => lockedCells[`${t}-${slotB.dIdx}-${p}`]) ||
-            (cardA.classes || []).some((c) => lockedCells[`${c}-${slotB.dIdx}-${p}`]) ||
-            (cardA.rooms || []).some((r) => lockedCells[`${r}-${slotB.dIdx}-${p}`]);
-          if (extraLocked) {
+          if (isCardBlockLocked(lockedCells, cardA, slotB.dIdx, p, 1, slotB.entity)) {
             hardBlocksAtoB.push(`${dayNameB} ${p + 1}. saatte kilitli başka bir ders bulunuyor.`);
           }
         }

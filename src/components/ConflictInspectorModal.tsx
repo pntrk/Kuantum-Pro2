@@ -128,25 +128,25 @@ export const ConflictInspectorModal: React.FC<ConflictInspectorModalProps> = ({
         const endTime = schoolSettings.lessonTimes?.[p + cardHours - 1]?.end || '';
         const timeStr = endTime ? `${startTime} - ${endTime}` : startTime;
 
-        // 1. Check Locked Cells (teachers, classes, and rooms)
+        // 1. Check Locked Cells (teachers, classes, and rooms — atomic & legacy keys)
         for (let h = 0; h < cardHours; h++) {
           const checkP = p + h;
           card.teachers?.forEach((t) => {
-            if (lockedCells[`${t}-${dayIdx}-${checkP}`]) {
+            if (lockedCells[`${t}-${dayIdx}-${checkP}`] || lockedCells[`${t}_${dayIdx}_${checkP}`]) {
               reasons.push(`${t} öğretmeni ${checkP + 1}. saatte kilitli derse sahip.`);
               isAvailable = false;
               severity = 'locked';
             }
           });
           card.classes?.forEach((c) => {
-            if (lockedCells[`${c}-${dayIdx}-${checkP}`]) {
+            if (lockedCells[`${c}-${dayIdx}-${checkP}`] || lockedCells[`${c}_${dayIdx}_${checkP}`]) {
               reasons.push(`${c} sınıfı ${checkP + 1}. saatte kilitli derse sahip.`);
               isAvailable = false;
               severity = 'locked';
             }
           });
           card.rooms?.forEach((r) => {
-            if (lockedCells[`${r}-${dayIdx}-${checkP}`]) {
+            if (lockedCells[`${r}-${dayIdx}-${checkP}`] || lockedCells[`${r}_${dayIdx}_${checkP}`]) {
               reasons.push(`${r} dersliği ${checkP + 1}. saatte kilitli.`);
               isAvailable = false;
               severity = 'locked';
