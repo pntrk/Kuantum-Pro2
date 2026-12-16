@@ -266,7 +266,7 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
       onClick={onClose}
     >
       <div 
-        className="bg-white rounded-t-3xl md:rounded-2xl shadow-2xl border-t md:border border-[#E6E3DC] w-full h-[88vh] md:h-auto max-w-2xl overflow-hidden flex flex-col max-h-[90vh] md:max-h-[82vh] animate-scaleUp pb-safe md:pb-0"
+        className="mobile-sheet-enter bg-white rounded-t-3xl md:rounded-2xl shadow-2xl border-t md:border border-[#E6E3DC] w-full h-[88dvh] md:h-auto max-w-2xl overflow-hidden flex flex-col max-h-[92dvh] md:max-h-[82dvh] pb-safe md:pb-0"
         onClick={e => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -282,7 +282,7 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-2.5 py-1 bg-[#F0EFEA] hover:bg-[#E6E3DC] text-[#4B5263] font-semibold text-xs rounded-lg transition-colors flex items-center gap-1 touch-manipulation"
+              className="min-h-[38px] px-3 py-1 bg-[#F0EFEA] hover:bg-[#E6E3DC] text-[#4B5263] font-semibold text-xs rounded-xl transition-colors flex items-center gap-1 touch-manipulation cursor-pointer"
               aria-label="Kapat"
             >
               <X className="w-3.5 h-3.5" />

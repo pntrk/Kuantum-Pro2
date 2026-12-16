@@ -282,24 +282,24 @@ export const ConflictInspectorModal: React.FC<ConflictInspectorModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] relative pb-safe sm:pb-0"
+        className="mobile-sheet-enter w-full max-w-3xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] relative pb-safe sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white">
+        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={onClose}>
           <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
         </div>
 
         {/* Unified Light Institutional Header */}
-        <div className="px-5 py-4 bg-white flex items-center justify-between border-b border-[#E6E3DC] shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center shrink-0">
-              <Search className="w-5 h-5 text-[#26356B]" />
+        <div className="px-4 sm:px-5 py-3 sm:py-4 bg-white flex items-center justify-between gap-2.5 border-b border-[#E6E3DC] shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center shrink-0">
+              <Search className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#26356B]" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-base tracking-tight text-[#141926] truncate">
+              <h3 className="font-bold text-sm sm:text-base tracking-tight text-[#141926] truncate">
                 Çakışma ve Müsaitlik Denetçisi
               </h3>
-              <p className="text-xs text-[#717889] truncate mt-0.5">
+              <p className="text-xs text-[#717889] hidden sm:block truncate mt-0.5">
                 Öğretmen, sınıf, derslik, kilit ve kapalı saat analiz raporu
               </p>
             </div>
@@ -307,7 +307,7 @@ export const ConflictInspectorModal: React.FC<ConflictInspectorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-[#717889] hover:text-[#141926] rounded-lg hover:bg-[#F0EFEA] transition-colors cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] text-[#717889] hover:text-[#141926] rounded-xl hover:bg-[#F0EFEA] flex items-center justify-center transition-colors cursor-pointer shrink-0"
             aria-label="Kapat"
           >
             <X className="w-5 h-5" />

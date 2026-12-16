@@ -70,41 +70,56 @@ export const DeepPredictiveAnalysisModal: React.FC<DeepPredictiveAnalysisModalPr
   const deadEnds = analysis?.deadEndWarnings || [];
 
   return (
-    <div className="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-5xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
-        
+    <div
+      className="fixed inset-0 z-[120] bg-[#141926]/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="mobile-sheet-enter bg-white w-full max-w-5xl rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] overflow-hidden flex flex-col max-h-[94dvh] sm:max-h-[92dvh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Mobile grab handle */}
+        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={onClose}>
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+        </div>
+
         {/* Header */}
-        <div className="bg-white text-[#141926] px-6 py-4 flex items-center justify-between border-b border-[#E6E3DC] shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EDF0FA] flex items-center justify-center border border-[#C7D0EE] shrink-0">
-              <Brain className="w-5 h-5 text-[#26356B]" />
+        <div className="bg-white text-[#141926] px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2.5 border-b border-[#E6E3DC] shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EDF0FA] flex items-center justify-center border border-[#C7D0EE] shrink-0">
+              <Brain className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#26356B]" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold tracking-tight text-[#141926]">Derin Analiz & Zorluk Isı Haritası</h2>
-                <span className="text-[11px] font-semibold text-[#717889]">
+                <h2 className="text-sm sm:text-lg font-bold tracking-tight text-[#141926] truncate">Derin Analiz & Isı Haritası</h2>
+                <span className="hidden sm:inline text-[11px] font-semibold text-[#717889]">
                   · Kestirimsel Motor
                 </span>
               </div>
-              <p className="text-xs text-[#717889]">
+              <p className="text-xs text-[#717889] hidden sm:block truncate">
                 Tahtadaki boşlukları tarar, çakışma potansiyelini ve ders zorluk ağırlıklarını hesaplar
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
+              type="button"
               onClick={onForceDeepRun}
               disabled={isRunningDeep}
-              className="btn-tactile bg-[#EDF0FA] hover:bg-[#E1E7F8] text-[#26356B] border border-[#C7D0EE] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+              className="btn-tactile min-h-[40px] sm:min-h-[36px] bg-[#EDF0FA] hover:bg-[#E1E7F8] text-[#26356B] border border-[#C7D0EE] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
               title="Çok aşamalı Monte Carlo simülasyonunu baştan çalıştır"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRunningDeep ? 'animate-spin' : ''}`} />
-              {isRunningDeep ? 'Hesaplanıyor...' : 'Simülasyonu Yenile'}
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isRunningDeep ? 'animate-spin' : ''}`} />
+              <span className="sm:hidden">{isRunningDeep ? 'Hesap...' : 'Yenile'}</span>
+              <span className="hidden sm:inline">{isRunningDeep ? 'Hesaplanıyor...' : 'Simülasyonu Yenile'}</span>
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl flex items-center justify-center text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] transition-colors cursor-pointer shrink-0"
               aria-label="Kapat"
             >
               <X className="w-5 h-5" />
@@ -113,49 +128,52 @@ export const DeepPredictiveAnalysisModal: React.FC<DeepPredictiveAnalysisModalPr
         </div>
 
         {/* Tab Navigation */}
-        <div className="bg-[#F7F6F2] border-b border-[#E6E3DC] px-6 flex items-center gap-4 text-xs font-semibold overflow-x-auto no-scrollbar shrink-0">
+        <div className="bg-[#F7F6F2] border-b border-[#E6E3DC] px-4 sm:px-6 flex items-center gap-4 text-xs font-semibold overflow-x-auto no-scrollbar shrink-0">
           <button
+            type="button"
             onClick={() => setActiveTab('overview')}
-            className={`py-3 border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[44px] py-2.5 border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'overview'
                 ? 'border-[#26356B] text-[#26356B]'
                 : 'border-transparent text-[#717889] hover:text-[#141926]'
             }`}
           >
-            <Layers className="w-4 h-4" />
-            Genel Durum & Simülasyon
+            <Layers className="w-4 h-4 shrink-0" />
+            Genel Durum
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('heatmap')}
-            className={`py-3 border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[44px] py-2.5 border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'heatmap'
                 ? 'border-[#26356B] text-[#26356B]'
                 : 'border-transparent text-[#717889] hover:text-[#141926]'
             }`}
           >
-            <Flame className="w-4 h-4 text-[#B45309]" />
-            Olasılık & Zorluk Matrisi ({cardHeatmapList.length})
+            <Flame className="w-4 h-4 text-[#B45309] shrink-0" />
+            Zorluk Matrisi ({cardHeatmapList.length})
             {deadEnds.length > 0 && (
-              <span className="text-[#B91C1C] text-[11px] font-bold">
+              <span className="text-[#B91C1C] text-[11px] font-bold tabular-nums">
                 · {deadEnds.length} Çıkmaz
               </span>
             )}
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('bottlenecks')}
-            className={`py-3 border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[44px] py-2.5 border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'bottlenecks'
                 ? 'border-[#26356B] text-[#26356B]'
                 : 'border-transparent text-[#717889] hover:text-[#141926]'
             }`}
           >
-            <UserX className="w-4 h-4" />
-            Kapasite & Kısıtlama Dar Boğazları ({analysis?.bottlenecks.length || 0})
+            <UserX className="w-4 h-4 shrink-0" />
+            Dar Boğazlar ({analysis?.bottlenecks.length || 0})
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-5 flex-1 custom-scrollbar bg-[#F7F6F2]/60">
+        <div className="p-4 sm:p-6 pb-safe-lg sm:pb-6 overflow-y-auto scroll-contain space-y-4 sm:space-y-5 flex-1 custom-scrollbar bg-[#F7F6F2]/60">
           
           {/* Instant Dead-End Alert Banner */}
           {deadEnds.length > 0 && (

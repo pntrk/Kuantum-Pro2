@@ -187,27 +187,51 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[255] flex items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-2 sm:p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-[96vw] xl:max-w-7xl max-h-[94vh] flex flex-col overflow-hidden">
+    <div
+      className="fixed inset-0 z-[255] flex items-end sm:items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-0 sm:p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="mobile-sheet-enter bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-full sm:max-w-[96vw] xl:max-w-7xl h-[96dvh] sm:h-auto sm:max-h-[94dvh] flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Mobile grab handle */}
+        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={onClose}>
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+        </div>
+
         {/* Header */}
-        <div className="px-5 py-3.5 bg-white border-b border-[#E6E3DC] text-[#141926] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center text-[#26356B] shrink-0">
-              <FileSpreadsheet className="w-5 h-5" />
+        <div className="px-4 sm:px-5 py-3 sm:py-3.5 bg-white border-b border-[#E6E3DC] text-[#141926] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center text-[#26356B] shrink-0">
+                <FileSpreadsheet className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-[#141926] truncate">MEB Ek Ders & Puantaj Merkezi</h2>
+                <p className="text-xs text-[#717889] hidden sm:block truncate">
+                  Haftalık ders programı + nöbet (+{payrollSettings.dutyWeeklyHours}s) + günlük vekaletler otomatik birleştirilir
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-[#141926]">MEB Ek Ders, Nöbet ve Vekalet Puantaj Merkezi</h2>
-              <p className="text-xs text-[#717889]">
-                Haftalık ders programı + nöbet (+{payrollSettings.dutyWeeklyHours}s) + günlük vekaletler otomatik birleştirilir
-              </p>
-            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="lg:hidden min-w-[44px] min-h-[44px] rounded-xl text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+              aria-label="Kapat"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
             <select
               value={month}
               onChange={(e) => setMonth(Number(e.target.value))}
-              className="h-9 px-3 rounded-lg bg-[#F7F6F2] border border-[#E6E3DC] text-xs font-semibold text-[#141926] outline-none focus:border-[#26356B] cursor-pointer"
+              className="h-10 sm:h-9 px-2.5 sm:px-3 rounded-xl sm:rounded-lg bg-[#F7F6F2] border border-[#E6E3DC] text-xs font-semibold text-[#141926] outline-none focus:border-[#26356B] cursor-pointer shrink-0"
             >
               {TURKISH_MONTH_NAMES.map((mName, idx) => (
                 <option key={mName} value={idx + 1}>
@@ -218,7 +242,7 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
             <select
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
-              className="h-9 px-3 rounded-lg bg-[#F7F6F2] border border-[#E6E3DC] text-xs font-semibold text-[#141926] font-mono tabular-nums outline-none focus:border-[#26356B] cursor-pointer"
+              className="h-10 sm:h-9 px-2.5 sm:px-3 rounded-xl sm:rounded-lg bg-[#F7F6F2] border border-[#E6E3DC] text-xs font-semibold text-[#141926] font-mono tabular-nums outline-none focus:border-[#26356B] cursor-pointer shrink-0"
             >
               {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => (
                 <option key={y} value={y}>
@@ -241,9 +265,9 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                 });
                 showToast('KBS uyumlu aylık Ek Ders Excel cetveli indirildi.', 'success');
               }}
-              className="btn-tactile h-9 px-3.5 rounded-lg bg-[#EDF6F0] hover:bg-[#DFEFE5] border border-[#CFE7D8] text-[#15694B] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="btn-tactile h-10 sm:h-9 px-3 sm:px-3.5 rounded-xl sm:rounded-lg bg-[#EDF6F0] hover:bg-[#DFEFE5] border border-[#CFE7D8] text-[#15694B] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 shrink-0" />
               KBS Excel
             </button>
 
@@ -261,16 +285,16 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                   totals: report.totals,
                 })
               }
-              className="btn-tactile h-9 px-3.5 rounded-lg bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="btn-tactile h-10 sm:h-9 px-3 sm:px-3.5 rounded-xl sm:rounded-lg bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
-              <Printer className="w-3.5 h-3.5" />
-              Resmi Yazdır
+              <Printer className="w-3.5 h-3.5 shrink-0" />
+              Yazdır
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors"
+              className="hidden lg:flex w-9 h-9 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] items-center justify-center cursor-pointer transition-colors shrink-0"
               aria-label="Kapat"
             >
               <X className="w-4 h-4" />
@@ -279,12 +303,12 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
         </div>
 
         {/* Summary KPIs + Sub-tabs */}
-        <div className="px-5 py-2.5 bg-[#F7F6F2] border-b border-[#E6E3DC] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="inline-flex items-center p-0.5 rounded-xl bg-[#F0EFEA] border border-[#E6E3DC] gap-0.5">
+        <div className="px-4 sm:px-5 py-2 sm:py-2.5 bg-[#F7F6F2] border-b border-[#E6E3DC] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
+          <div className="flex items-center p-0.5 rounded-xl bg-[#F0EFEA] border border-[#E6E3DC] gap-0.5 overflow-x-auto no-scrollbar">
             {[
-              { id: 'matrix' as const, label: 'Aylık Puantaj Matrisi', icon: Calendar },
-              { id: 'covers' as const, label: `Vekalet Arşivi (${coverArchive.length})`, icon: ClipboardList },
-              { id: 'rules' as const, label: 'Kurallar & İzin/Rapor', icon: Settings2 },
+              { id: 'matrix' as const, label: 'Puantaj Matrisi', icon: Calendar },
+              { id: 'covers' as const, label: `Vekaletler (${coverArchive.length})`, icon: ClipboardList },
+              { id: 'rules' as const, label: 'Kurallar & İzin', icon: Settings2 },
             ].map((t) => {
               const Icon = t.icon;
               return (
@@ -292,20 +316,20 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`min-h-[38px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                     activeTab === t.id
                       ? 'bg-[#26356B] text-white shadow-xs'
                       : 'text-[#4B5263] hover:text-[#141926]'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
                   {t.label}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums text-[#4B5263]">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar text-xs tabular-nums text-[#4B5263] whitespace-nowrap">
             <span>
               Ders <strong className="text-[#141926]">{report.totals.lesson}s</strong>
             </span>

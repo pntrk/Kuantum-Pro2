@@ -339,17 +339,17 @@ export const CourseCardEditorModal: React.FC<CourseCardEditorModalProps> = ({
       aria-labelledby="course-card-editor-title"
     >
       <div
-        className="bg-white rounded-t-3xl md:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-3xl flex flex-col max-h-[92vh] relative overflow-hidden"
+        className="mobile-sheet-enter bg-white rounded-t-3xl md:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-3xl flex flex-col max-h-[94dvh] md:max-h-[92dvh] relative overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile bottom-sheet grabber */}
-        <div className="w-full flex justify-center pt-2.5 pb-1 md:hidden shrink-0 touch-none bg-white">
+        <div className="w-full flex justify-center pt-2.5 pb-1 md:hidden shrink-0 touch-none bg-white" onClick={onClose}>
           <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
         </div>
 
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 border-b border-[#E6E3DC] flex items-center justify-between gap-3 bg-white shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-b border-[#E6E3DC] flex items-center justify-between gap-3 bg-white shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] text-[#26356B] flex items-center justify-center shrink-0">
               {isEditing ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
             </div>
@@ -372,7 +372,7 @@ export const CourseCardEditorModal: React.FC<CourseCardEditorModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 flex items-center justify-center hover:bg-[#F0EFEA] rounded-xl text-[#717889] hover:text-[#141926] transition-colors cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center hover:bg-[#F0EFEA] rounded-xl text-[#717889] hover:text-[#141926] transition-colors cursor-pointer shrink-0"
             aria-label="Pencereyi kapat"
             title="Kapat (Esc)"
           >
@@ -381,7 +381,7 @@ export const CourseCardEditorModal: React.FC<CourseCardEditorModalProps> = ({
         </div>
 
         {/* Main 2-column body */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-12 min-h-0">
+        <div className="flex-1 overflow-y-auto scroll-contain custom-scrollbar grid grid-cols-1 md:grid-cols-12 min-h-0">
           {/* LEFT COLUMN: Teachers, Classes & Optional Rooms */}
           <div className="md:col-span-7 p-4 sm:p-5 space-y-5 bg-white">
             {/* 1. TEACHERS */}

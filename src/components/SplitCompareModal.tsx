@@ -249,49 +249,64 @@ export const SplitCompareModal: React.FC<SplitCompareModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-[#141926]/55 z-[310] flex items-center justify-center p-3 md:p-6 backdrop-blur-xs animate-fadeIn">
-      <div className="bg-[#F7F6F2] rounded-2xl shadow-2xl border border-[#E6E3DC] max-w-6xl w-full flex flex-col max-h-[92vh] overflow-hidden">
-        
+    <div
+      className="fixed inset-0 bg-[#141926]/55 z-[310] flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6 backdrop-blur-xs"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="mobile-sheet-enter bg-[#F7F6F2] rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] max-w-6xl w-full flex flex-col h-[95dvh] sm:h-auto sm:max-h-[92dvh] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Mobile grab handle */}
+        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={onClose}>
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+        </div>
+
         {/* Top Header */}
-        <div className="px-6 py-4 bg-white text-[#141926] flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E3DC] shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center shrink-0">
-              <ArrowRightLeft className="w-5 h-5 text-[#26356B]" />
+        <div className="px-4 sm:px-6 py-3 sm:py-4 bg-white text-[#141926] flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E6E3DC] shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center shrink-0">
+              <ArrowRightLeft className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#26356B]" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-bold text-base tracking-tight text-[#141926]">Çoklu Karşılaştırma Modu</h3>
-                <span className="text-[11px] font-medium text-[#717889]">
+                <h3 className="font-bold text-sm sm:text-base tracking-tight text-[#141926] truncate">Çoklu Karşılaştırma</h3>
+                <span className="hidden sm:inline text-[11px] font-medium text-[#717889]">
                   · Ortak Boş Saat Bulucu
                 </span>
               </div>
-              <p className="text-xs text-[#717889]">İki öğretmen veya sınıfın programını eşzamanlı kıyaslayın</p>
+              <p className="text-xs text-[#717889] hidden sm:block truncate">İki öğretmen veya sınıfın programını eşzamanlı kıyaslayın</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             <div className="bg-[#F0EFEA] p-0.5 rounded-xl border border-[#E6E3DC] flex text-xs font-semibold">
               <button
+                type="button"
                 onClick={() => setViewMode('unified')}
-                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`min-h-[36px] px-2.5 sm:px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   viewMode === 'unified' ? 'bg-[#26356B] text-white' : 'text-[#4B5263] hover:text-[#141926]'
                 }`}
               >
-                Birleşik Matris
+                Birleşik
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('side_by_side')}
-                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`min-h-[36px] px-2.5 sm:px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   viewMode === 'side_by_side' ? 'bg-[#26356B] text-white' : 'text-[#4B5263] hover:text-[#141926]'
                 }`}
               >
-                Yan Yana Tablo
+                Yan Yana
               </button>
             </div>
 
             <button 
+              type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl flex items-center justify-center text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] transition-colors cursor-pointer shrink-0"
               aria-label="Kapat"
             >
               <X className="w-5 h-5" />
@@ -300,52 +315,60 @@ export const SplitCompareModal: React.FC<SplitCompareModalProps> = ({
         </div>
 
         {/* Entity Selector Bar */}
-        <div className="p-4 bg-[#F7F6F2] border-b border-[#E6E3DC] flex flex-col md:flex-row items-center gap-3 shrink-0">
+        <div className="p-3 sm:p-4 bg-[#F7F6F2] border-b border-[#E6E3DC] flex flex-col md:flex-row items-stretch md:items-center gap-2 sm:gap-3 shrink-0">
           {renderEntitySelector(entityA, setEntityA, 'Taraf 1 (A)', 'bg-[#EDF0FA] text-[#26356B]')}
           
           <button
+            type="button"
             onClick={handleSwap}
             title="Taraf A ve B'yi Değiştir"
-            className="btn-tactile p-2.5 rounded-xl bg-white hover:bg-[#EDF0FA] hover:text-[#26356B] border border-[#E6E3DC] text-[#4B5263] transition-all shrink-0 cursor-pointer"
+            className="btn-tactile min-h-[40px] px-3 py-2 sm:p-2.5 rounded-xl bg-white hover:bg-[#EDF0FA] hover:text-[#26356B] border border-[#E6E3DC] text-[#4B5263] transition-all shrink-0 cursor-pointer flex items-center justify-center gap-1.5 self-center"
           >
-            <ArrowRightLeft className="w-5 h-5" />
+            <ArrowRightLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+            <span className="md:hidden text-xs font-semibold">Yer Değiştir</span>
           </button>
 
           {renderEntitySelector(entityB, setEntityB, 'Taraf 2 (B)', 'bg-[#EDF6F0] text-[#15694B]')}
         </div>
 
         {/* Quick Insights Cards */}
-        <div className="px-6 py-2.5 bg-white border-b border-[#E6E3DC] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs font-black">
-            <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-lg">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>{comparisonStats.mutualFreeHours} Ortak Boş Saat</span>
-            </div>
+        <div className="px-4 sm:px-6 py-2 bg-white border-b border-[#E6E3DC] flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-3 overflow-x-auto no-scrollbar text-xs font-semibold tabular-nums whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 text-[#15694B]">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{comparisonStats.mutualFreeHours} Ortak Boş</span>
+            </span>
 
             {comparisonStats.sharedLessonHours > 0 && (
-              <div className="flex items-center gap-1.5 bg-indigo-50 text-indigo-800 border border-indigo-200 px-3 py-1 rounded-lg">
-                <Sparkles className="w-4 h-4 text-indigo-600" />
-                <span>{comparisonStats.sharedLessonHours} Saat Birlikte Ders</span>
-              </div>
+              <>
+                <span className="text-[#D5D0C5]" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1.5 text-[#26356B]">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>{comparisonStats.sharedLessonHours}s Birlikte</span>
+                </span>
+              </>
             )}
 
             {comparisonStats.clashHours > 0 && (
-              <div className="flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-lg">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
-                <span>{comparisonStats.clashHours} Saat Aynı Anda Dolu</span>
-              </div>
+              <>
+                <span className="text-[#D5D0C5]" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1.5 text-[#B45309]">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{comparisonStats.clashHours}s Dolu</span>
+                </span>
+              </>
             )}
           </div>
 
           {/* Quick Helper */}
-          <div className="flex items-center gap-1 text-[11px] text-slate-500 font-medium">
-            <Info className="w-3.5 h-3.5 text-indigo-500" />
+          <div className="hidden lg:flex items-center gap-1 text-[11px] text-[#717889] font-medium">
+            <Info className="w-3.5 h-3.5 text-[#26356B]" />
             <span>Yeşil hücreler her iki tarafın da tamamen müsait olduğu boş saatleri gösterir.</span>
           </div>
         </div>
 
         {/* Main Comparison Body */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scrollbar bg-slate-100">
+        <div className="flex-1 overflow-y-auto scroll-contain p-3 sm:p-4 md:p-6 pb-safe-lg sm:pb-6 custom-scrollbar bg-[#F7F6F2]">
           {viewMode === 'unified' ? (
             /* Unified Conflict / Mutual Free Matrix */
             <div className="bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow border border-slate-200 overflow-x-auto">

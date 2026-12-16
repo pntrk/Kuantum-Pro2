@@ -56,17 +56,30 @@ export const SchoolWorkspaceModal: React.FC<SchoolWorkspaceModalProps> = ({
   const daysLeft = activeSchool ? getDaysRemaining(activeSchool.license.validUntil) : 0;
 
   return (
-    <div className="fixed inset-0 z-[255] flex items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-3 sm:p-5">
-      <div className="bg-white rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+    <div
+      className="fixed inset-0 z-[255] flex items-end sm:items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-0 sm:p-5"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="mobile-sheet-enter bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-4xl max-h-[94dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Mobile grab handle */}
+        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={onClose}>
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+        </div>
+
         {/* Header */}
-        <div className="px-6 py-4 bg-white border-b border-[#E6E3DC] text-[#141926] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 bg-white border-b border-[#E6E3DC] text-[#141926] flex items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center text-[#26356B] shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-[#141926]">Okul Çalışma Alanları, Rol ve Lisans Yönetimi</h2>
-              <p className="text-xs text-[#717889]">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-[#141926] truncate">Okul Çalışma Alanları & Roller</h2>
+              <p className="text-xs text-[#717889] hidden sm:block truncate">
                 Çoklu okul geçişi, yönetici/öğretmen yetki simülasyonu ve yıllık abonelik kotaları
               </p>
             </div>
@@ -74,22 +87,22 @@ export const SchoolWorkspaceModal: React.FC<SchoolWorkspaceModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors shrink-0"
             aria-label="Kapat"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto flex-1 space-y-6">
+        <div className="p-4 sm:p-6 pb-safe-lg sm:pb-6 overflow-y-auto scroll-contain custom-scrollbar flex-1 space-y-5 sm:space-y-6">
           {/* Active Role / RBAC Control */}
           <section className="space-y-2.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5 text-indigo-600" />
-                Aktif Kullanıcı Rolü (Yetki Katmanı)
+                <Shield className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                Aktif Kullanıcı Rolü
               </h3>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-slate-500 hidden sm:inline">
                 Rol değişikliği yetkileri ve arayüz görünümünü anında günceller
               </span>
             </div>

@@ -846,15 +846,15 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
         initial={{ opacity: 0, y: 18, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.18, ease: 'easeOut' }}
-        className="bg-white rounded-t-2xl md:rounded-2xl shadow-2xl border border-slate-200 max-w-6xl w-full flex flex-col max-h-[95vh] md:max-h-[92vh] overflow-hidden relative"
+        className="bg-white rounded-t-3xl md:rounded-2xl shadow-2xl border border-slate-200 max-w-6xl w-full flex flex-col max-h-[95dvh] md:max-h-[92dvh] overflow-hidden relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile Grab Handle */}
         <div
-          className="w-full flex justify-center pt-2.5 pb-1.5 md:hidden shrink-0 bg-slate-50 touch-none"
+          className="w-full flex justify-center pt-2.5 pb-1.5 md:hidden shrink-0 bg-white touch-none"
           onClick={onClose}
         >
-          <div className="w-10 h-1 bg-slate-300 rounded-full" />
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
         </div>
 
         {/* Clean Header */}

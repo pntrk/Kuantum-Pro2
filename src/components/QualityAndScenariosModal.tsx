@@ -133,17 +133,30 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-3 sm:p-5">
-      <div className="bg-white rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div
+      className="fixed inset-0 z-[250] flex items-end sm:items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-0 sm:p-5"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="mobile-sheet-enter bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-5xl max-h-[94dvh] sm:max-h-[92dvh] flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Mobile grab handle */}
+        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={onClose}>
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+        </div>
+
         {/* Header */}
-        <div className="px-6 py-4 bg-white border-b border-[#E6E3DC] text-[#141926] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 bg-white border-b border-[#E6E3DC] text-[#141926] flex items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center text-[#26356B] shrink-0">
               <Award className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-[#141926]">Dağıtım Kalite Karnesi, Kısıt Profili ve Senaryolar</h2>
-              <p className="text-xs text-[#717889]">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-[#141926] truncate">Dağıtım Kalite Karnesi ve Senaryolar</h2>
+              <p className="text-xs text-[#717889] hidden sm:block truncate">
                 Ön fizibilite denetimi, 0–100 pedagojik kalite puanı ve 3 senaryo karşılaştırma stüdyosu
               </p>
             </div>
@@ -151,7 +164,7 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors shrink-0"
             aria-label="Kapat"
           >
             <X className="w-4 h-4" />
@@ -159,11 +172,11 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
         </div>
 
         {/* Tabs */}
-        <div className="px-6 py-2.5 bg-[#F7F6F2] border-b border-[#E6E3DC] flex items-center gap-1.5 overflow-x-auto shrink-0">
+        <div className="px-4 sm:px-6 py-2 bg-[#F7F6F2] border-b border-[#E6E3DC] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
           {[
-            { id: 'quality' as const, label: 'Kalite Karnesi & Ön Denetim', icon: ShieldCheck },
-            { id: 'constraints' as const, label: 'Pedagojik Kısıt Profili', icon: Sliders },
-            { id: 'scenarios' as const, label: `Senaryo Karşılaştırma (${scenarios.length}/3)`, icon: GitCompare },
+            { id: 'quality' as const, label: 'Kalite Karnesi', icon: ShieldCheck },
+            { id: 'constraints' as const, label: 'Kısıt Profili', icon: Sliders },
+            { id: 'scenarios' as const, label: `Senaryolar (${scenarios.length}/3)`, icon: GitCompare },
           ].map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -172,13 +185,13 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors shrink-0 cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-[36px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors shrink-0 whitespace-nowrap cursor-pointer ${
                   active
                     ? 'bg-[#26356B] text-white'
                     : 'bg-white text-[#4B5263] border border-[#E6E3DC] hover:bg-[#F0EFEA]'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 {t.label}
               </button>
             );
@@ -186,7 +199,7 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto flex-1 space-y-6">
+        <div className="p-4 sm:p-6 pb-safe-lg sm:pb-6 overflow-y-auto scroll-contain custom-scrollbar flex-1 space-y-5 sm:space-y-6">
           {tab === 'quality' && (
             <>
               {/* Top Score & Breakdown */}

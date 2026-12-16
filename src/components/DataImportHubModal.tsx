@@ -131,19 +131,32 @@ export const DataImportHubModal: React.FC<DataImportHubModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[255] flex items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-3 sm:p-5">
-      <div className="bg-white rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div
+      className="fixed inset-0 z-[255] flex items-end sm:items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-0 sm:p-5"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="mobile-sheet-enter bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-5xl max-h-[94dvh] sm:max-h-[92dvh] flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Mobile grab handle */}
+        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={onClose}>
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+        </div>
+
         {/* Header */}
-        <div className="px-6 py-4 bg-white border-b border-[#E6E3DC] text-[#141926] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 bg-white border-b border-[#E6E3DC] text-[#141926] flex items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#EDF6F0] border border-[#CFE7D8] flex items-center justify-center text-[#15694B] shrink-0">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-[#141926]">
-                e-Okul, Bilsa, aSc Timetables ve Excel Veri Aktarım Merkezi
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-[#141926] truncate">
+                e-Okul, Bilsa, aSc ve Excel Aktarım
               </h2>
-              <p className="text-xs text-[#717889]">
+              <p className="text-xs text-[#717889] hidden sm:block truncate">
                 Sütun eşleştirme ve doğrulama ön izlemesiyle hatasız içe/dışa aktarım
               </p>
             </div>
@@ -151,7 +164,7 @@ export const DataImportHubModal: React.FC<DataImportHubModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors shrink-0"
             aria-label="Kapat"
           >
             <X className="w-4 h-4" />
@@ -159,11 +172,11 @@ export const DataImportHubModal: React.FC<DataImportHubModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="px-6 py-2.5 bg-[#F7F6F2] border-b border-[#E6E3DC] flex items-center gap-1.5 overflow-x-auto shrink-0">
+        <div className="px-4 sm:px-6 py-2 bg-[#F7F6F2] border-b border-[#E6E3DC] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
           {[
-            { id: 'excel' as const, label: 'Bilsa / e-Okul Excel İçe Aktar', icon: FileSpreadsheet },
-            { id: 'asc' as const, label: 'aSc Timetables XML İçe Aktar', icon: FileCode2 },
-            { id: 'export' as const, label: 'Dışa Aktarım (aSc XML & e-Okul Excel)', icon: Download },
+            { id: 'excel' as const, label: 'Bilsa / e-Okul Excel', icon: FileSpreadsheet },
+            { id: 'asc' as const, label: 'aSc XML İçe Aktar', icon: FileCode2 },
+            { id: 'export' as const, label: 'Dışa Aktarım', icon: Download },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -174,20 +187,20 @@ export const DataImportHubModal: React.FC<DataImportHubModalProps> = ({
                   setActiveTab(t.id);
                   setErrorMsg('');
                 }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 shrink-0 cursor-pointer transition-colors ${
+                className={`min-h-[40px] sm:min-h-[36px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${
                   activeTab === t.id
                     ? 'bg-[#26356B] text-white'
                     : 'bg-white text-[#4B5263] border border-[#E6E3DC] hover:bg-[#F0EFEA]'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 {t.label}
               </button>
             );
           })}
         </div>
 
-        <div className="p-6 overflow-y-auto flex-1 space-y-5">
+        <div className="p-4 sm:p-6 pb-safe-lg sm:pb-6 overflow-y-auto scroll-contain custom-scrollbar flex-1 space-y-4 sm:space-y-5">
           {errorMsg && (
             <div className="px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -197,30 +210,30 @@ export const DataImportHubModal: React.FC<DataImportHubModalProps> = ({
 
           {activeTab === 'excel' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                <div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="min-w-0">
                   <div className="text-xs font-bold text-slate-900">
                     Excel Ders Yükü veya Hazır Program Tablosu Yükle (.xlsx / .xls)
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    Bilsa veya e-Okul Excel listenizi yükleyin; sütunlar otomatik eşleştirilir ve hatalı satırlar aktar before işaretlenir.
+                  <div className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                    Bilsa veya e-Okul Excel listenizi yükleyin; sütunlar otomatik eşleştirilir ve hatalı satırlar aktarım öncesi işaretlenir.
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => downloadBilsaEokulTemplateExcel()}
-                    className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5 shrink-0" />
                     Örnek Şablon İndir
                   </button>
                   <button
                     type="button"
                     onClick={() => excelInputRef.current?.click()}
-                    className="btn-tactile px-4 py-2 rounded-xl bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="btn-tactile min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
                   >
-                    <Upload className="w-3.5 h-3.5" />
+                    <Upload className="w-3.5 h-3.5 shrink-0" />
                     Excel Dosyası Seç
                   </button>
                   <input

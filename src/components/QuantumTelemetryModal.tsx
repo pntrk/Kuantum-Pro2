@@ -75,10 +75,13 @@ export const QuantumTelemetryModal: React.FC<QuantumTelemetryModalProps> = ({
     circumference - (overallProgress / 100) * circumference;
 
   return (
-    <div className="fixed inset-0 bg-[#141926]/55 z-[300] flex items-center justify-center p-4 backdrop-blur-xs">
-      <div className="bg-white border border-[#E6E3DC] rounded-2xl shadow-2xl max-w-xl w-full text-[#141926] overflow-hidden">
+    <div className="fixed inset-0 bg-[#141926]/55 z-[300] flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-xs">
+      <div className="mobile-sheet-enter bg-white border border-[#E6E3DC] rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-xl w-full max-h-[92dvh] text-[#141926] overflow-y-auto scroll-contain">
+        <div className="w-full flex justify-center pt-2.5 pb-0.5 sm:hidden shrink-0 touch-none bg-white">
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+        </div>
         {/* Top Hero Progress Band */}
-        <div className="p-6 flex flex-col sm:flex-row items-center gap-5 border-b border-[#ECE9E2]">
+        <div className="p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-5 border-b border-[#ECE9E2]">
           <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
               <circle
@@ -236,19 +239,21 @@ export const QuantumTelemetryModal: React.FC<QuantumTelemetryModalProps> = ({
           )}
 
           {/* Primary Stop & Apply Best CTA */}
-          <button
-            type="button"
-            onClick={onStop}
-            disabled={isStopping}
-            className="btn-tactile w-full min-h-[44px] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] font-bold rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-xs sm:text-sm"
-          >
-            <Square className="w-3.5 h-3.5 fill-current" />
-            <span>
-              {isStopping
-                ? 'İşlem Durduruluyor...'
-                : 'Durdur ve Şu Ana Kadarki En İyi Sonucu Uygula'}
-            </span>
-          </button>
+          <div className="pb-safe sm:pb-0">
+            <button
+              type="button"
+              onClick={onStop}
+              disabled={isStopping}
+              className="btn-tactile w-full min-h-[48px] sm:min-h-[44px] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] font-bold rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-xs sm:text-sm px-4"
+            >
+              <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+              <span className="truncate">
+                {isStopping
+                  ? 'İşlem Durduruluyor...'
+                  : 'Durdur ve En İyi Sonucu Uygula'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

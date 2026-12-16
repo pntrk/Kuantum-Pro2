@@ -84,12 +84,24 @@ input[type="number"],
 }
 
 /* Hide scrollbar for swipeable containers */
-.hide-scrollbar::-webkit-scrollbar {
+.hide-scrollbar::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
   display: none;
 }
-.hide-scrollbar {
+.hide-scrollbar,
+.no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Eliminate 300ms tap delay on mobile touch devices */
+button,
+a,
+select,
+input,
+summary,
+[role="button"] {
+  touch-action: manipulation;
 }
 
 /* Mobile scroll containment & safe-area utilities */
@@ -103,7 +115,26 @@ input[type="number"],
 }
 
 .pb-safe {
-  padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+}
+
+.pb-safe-lg {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@keyframes mobileSheetUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.mobile-sheet-enter {
+  animation: mobileSheetUp 190ms var(--ease-editorial) both;
 }
 
 /* Refined Drag-and-Drop Live Drop Zone Indicators (calm, tactile, zero harsh neon) */

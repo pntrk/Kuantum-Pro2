@@ -446,32 +446,39 @@ export const SwapSimulationModal: React.FC<SwapSimulationModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-[9999]"
+      className="fixed inset-0 bg-[#141926]/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-[9999]"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="mobile-sheet-enter bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-2xl overflow-hidden flex flex-col max-h-[94dvh] sm:max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile grab handle */}
+        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={onClose}>
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+        </div>
+
         {/* Unified Light Institutional Modal Header */}
-        <div className="bg-white px-5 py-4 flex items-center justify-between border-b border-slate-200 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200/80 flex items-center justify-center shrink-0">
-              <ArrowLeftRight className="w-5 h-5" />
+        <div className="bg-white px-4 sm:px-5 py-3 sm:py-4 flex items-center justify-between gap-2.5 border-b border-[#E6E3DC] shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EDF0FA] text-[#26356B] border border-[#C7D0EE] flex items-center justify-center shrink-0">
+              <ArrowLeftRight className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-base tracking-tight text-slate-900 truncate">
+              <h3 className="font-bold text-sm sm:text-base tracking-tight text-[#141926] truncate">
                 Takas ve Yer Değiştirme Analizi
               </h3>
-              <p className="text-xs text-slate-500 truncate mt-0.5">
-                {ownerEntity} ({scopeLabel}) içindeki derslerin çakışma ve kural kontrolü
+              <p className="text-xs text-[#717889] truncate mt-0.5">
+                {ownerEntity} ({scopeLabel}) çakışma kontrolü
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center transition-colors cursor-pointer shrink-0"
             aria-label="Kapat"
           >
             <X className="w-5 h-5" />
@@ -479,7 +486,7 @@ export const SwapSimulationModal: React.FC<SwapSimulationModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 overflow-y-auto space-y-4 text-slate-800 text-xs custom-scrollbar flex-1">
+        <div className="p-4 sm:p-5 overflow-y-auto scroll-contain space-y-4 text-slate-800 text-xs custom-scrollbar flex-1">
           {/* Same-row target lesson selector */}
           {sameRowScheduledSlots.length > 0 ? (
             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
@@ -694,11 +701,11 @@ export const SwapSimulationModal: React.FC<SwapSimulationModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <div className="bg-[#F7F6F2] px-4 sm:px-5 py-3.5 pb-safe sm:pb-3.5 border-t border-[#E6E3DC] flex items-center justify-between gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-slate-700 hover:bg-slate-200/80 font-semibold text-xs transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-white border border-[#E6E3DC] text-[#4B5263] hover:bg-[#F0EFEA] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
           >
             Vazgeç
           </button>
@@ -712,7 +719,7 @@ export const SwapSimulationModal: React.FC<SwapSimulationModalProps> = ({
               !simulationResults ||
               (!simulationResults.canSwapSafely && !simulationResults.canDisplaceToPool)
             }
-            className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-xs active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
+            className={`min-h-[44px] sm:min-h-[40px] flex-1 sm:flex-initial justify-center px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-xs active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap ${
               simulationResults?.canSwapSafely
                 ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                 : simulationResults?.canDisplaceToPool
@@ -721,15 +728,15 @@ export const SwapSimulationModal: React.FC<SwapSimulationModalProps> = ({
             }`}
           >
             {simulationResults?.canDisplaceToPool ? (
-              <Inbox className="w-4 h-4" />
+              <Inbox className="w-4 h-4 shrink-0" />
             ) : (
-              <ArrowLeftRight className="w-4 h-4" />
+              <ArrowLeftRight className="w-4 h-4 shrink-0" />
             )}
             <span>
               {simulationResults?.canSwapSafely
                 ? 'Takası Uygula'
                 : simulationResults?.canDisplaceToPool
-                  ? 'Taşı ve Hedef Dersi Havuza Al'
+                  ? 'Taşı ve Hedefi Havuza Al'
                   : 'Takas Uygun Değil'}
             </span>
           </button>

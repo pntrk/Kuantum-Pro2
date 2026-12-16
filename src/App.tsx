@@ -7238,45 +7238,64 @@ const handleRename = (type, oldName, newName) => {
       };
 
       return (
-        <div className="fixed inset-0 bg-slate-900/60 z-[200] flex items-end md:items-center justify-center p-0 md:p-4 backdrop-blur-sm">
+        <div
+          className="fixed inset-0 bg-[#141926]/55 z-[200] flex items-end md:items-center justify-center p-0 md:p-4 backdrop-blur-xs"
+          onClick={() => setShowRulesModal(false)}
+          role="dialog"
+          aria-modal="true"
+        >
            <motion.div 
-               initial={{ y: "100%" }}
-               animate={{ y: 0 }}
-               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-               className="bg-slate-100 rounded-t-2xl md:rounded-b-2xl md:rounded-t border md:shadow-2xl shadow-[0_-10px_40px_rgba(0,0,0,0.2)] max-w-2xl w-full flex flex-col overflow-hidden text-slate-800 text-sm max-h-[90vh] md:max-h-[85vh] relative"
+               initial={{ y: 24, opacity: 0 }}
+               animate={{ y: 0, opacity: 1 }}
+               transition={{ duration: 0.18 }}
+               className="bg-white rounded-t-3xl md:rounded-2xl border border-[#E6E3DC] shadow-2xl max-w-xl w-full flex flex-col overflow-hidden text-[#141926] text-sm max-h-[92dvh] md:max-h-[85dvh] relative"
+               onClick={(e) => e.stopPropagation()}
            >
-               <div className="w-full flex justify-center pt-3 pb-2 md:hidden shrink-0 bg-slate-100 touch-none" onClick={() => setShowRulesModal(false)}>
-                   <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
+               <div className="w-full flex justify-center pt-2.5 pb-1 md:hidden shrink-0 bg-white touch-none" onClick={() => setShowRulesModal(false)}>
+                   <div className="w-10 h-1 bg-[#D5D0C5] rounded-full"></div>
                </div>
-               <div className="bg-slate-100 px-3 py-2 flex items-center justify-between border-b border-slate-300 shrink-0">
-                 <div className="flex items-center gap-2 font-semibold">
-                     <span>Şartlar</span>
+               <div className="bg-white px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2.5 border-b border-[#E6E3DC] shrink-0">
+                 <div className="flex items-center gap-2.5 min-w-0">
+                     <div className="w-9 h-9 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] text-[#26356B] flex items-center justify-center shrink-0">
+                       <Settings2 className="w-4.5 h-4.5" />
+                     </div>
+                     <div className="min-w-0">
+                       <h3 className="font-bold text-sm sm:text-base text-[#141926] truncate">Dağıtım Kuralları ve Şartlar</h3>
+                       <p className="text-xs text-[#717889] hidden sm:block truncate">Aynı gün yerleşim ve ders aralığı sınırları</p>
+                     </div>
                  </div>
-                 <button onClick={() => setShowRulesModal(false)} className="hover:bg-slate-200 active:bg-slate-300 p-1.5 rounded-lg text-slate-600 transition-colors flex items-center justify-center min-h-[36px] min-w-[36px]"><X className="w-4 h-4" /></button>
+                 <button
+                   type="button"
+                   onClick={() => setShowRulesModal(false)}
+                   className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] hover:bg-[#F0EFEA] rounded-xl text-[#717889] hover:text-[#141926] transition-colors flex items-center justify-center cursor-pointer shrink-0"
+                   aria-label="Kapat"
+                 >
+                   <X className="w-5 h-5" />
+                 </button>
                </div>
                
-               <div className="p-4 bg-slate-100 flex flex-col gap-3 border-t border-white overflow-y-auto custom-scrollbar flex-1">
+               <div className="p-4 sm:p-5 bg-[#F7F6F2] flex flex-col gap-2.5 overflow-y-auto scroll-contain custom-scrollbar flex-1">
                    {/* preventSameDay */}
-                   <label className="flex items-center gap-3 cursor-pointer">
+                   <label className="flex items-center gap-3 p-3.5 rounded-xl bg-white border border-[#E6E3DC] hover:border-[#C7D0EE] cursor-pointer min-h-[52px] transition-colors">
                        <input 
                            type="checkbox" 
                            checked={rules.preventSameDay}
                            onChange={(e) => updateRule('preventSameDay', e.target.checked)}
-                           className="w-4 h-4 rounded border-slate-400 bg-white cursor-pointer" 
+                           className="w-5 h-5 rounded border-[#D5D0C5] accent-[#26356B] cursor-pointer shrink-0" 
                        />
-                       <span>Aynı güne gelmesin</span>
+                       <span className="text-xs sm:text-sm font-semibold text-[#141926] leading-snug">Aynı ders farklı blokları aynı güne gelmesin</span>
                    </label>
                    
                    {/* minGap */}
-                   <div className="flex items-center gap-3">
-                       <label className="flex items-center gap-3 cursor-pointer">
+                   <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-[#E6E3DC] hover:border-[#C7D0EE] min-h-[56px] transition-colors">
+                       <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
                            <input 
                                type="checkbox" 
                                checked={rules.minGapActive}
                                onChange={(e) => updateRule('minGapActive', e.target.checked)}
-                               className="w-4 h-4 rounded border-slate-400 bg-white cursor-pointer" 
+                               className="w-5 h-5 rounded border-[#D5D0C5] accent-[#26356B] cursor-pointer shrink-0" 
                            />
-                           <span>Aynı güne gelen dersler arasına en az şu kadar saat boşluk bırakılsın</span>
+                           <span className="text-xs sm:text-sm font-medium text-[#141926] leading-snug">Aynı güne gelen dersler arasına en az boşluk</span>
                        </label>
                        <input 
                            type="number" 
@@ -7284,20 +7303,20 @@ const handleRename = (type, oldName, newName) => {
                            value={rules.minGap}
                            onChange={(e) => updateRule('minGap', parseInt(e.target.value) || 0)}
                            disabled={!rules.minGapActive}
-                           className="ml-auto w-20 px-2 py-1 border border-slate-300 rounded bg-white disabled:bg-slate-100 disabled:text-slate-400"
+                           className="w-16 h-10 px-2 text-center font-mono tabular-nums font-bold text-sm border border-[#E6E3DC] rounded-xl bg-[#F7F6F2] focus:bg-white focus:border-[#26356B] disabled:opacity-45 outline-none shrink-0"
                        />
                    </div>
 
                    {/* maxGap */}
-                   <div className="flex items-center gap-3">
-                       <label className="flex items-center gap-3 cursor-pointer">
+                   <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-[#E6E3DC] hover:border-[#C7D0EE] min-h-[56px] transition-colors">
+                       <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
                            <input 
                                type="checkbox" 
                                checked={rules.maxGapActive}
                                onChange={(e) => updateRule('maxGapActive', e.target.checked)}
-                               className="w-4 h-4 rounded border-slate-400 bg-white cursor-pointer" 
+                               className="w-5 h-5 rounded border-[#D5D0C5] accent-[#26356B] cursor-pointer shrink-0" 
                            />
-                           <span>Aynı güne gelen dersler arasına en fazla şu kadar saat boşluk bırakılsın</span>
+                           <span className="text-xs sm:text-sm font-medium text-[#141926] leading-snug">Aynı güne gelen dersler arasına en fazla boşluk</span>
                        </label>
                        <input 
                            type="number" 
@@ -7305,20 +7324,20 @@ const handleRename = (type, oldName, newName) => {
                            value={rules.maxGap}
                            onChange={(e) => updateRule('maxGap', parseInt(e.target.value) || 0)}
                            disabled={!rules.maxGapActive}
-                           className="ml-auto w-20 px-2 py-1 border border-slate-300 rounded bg-white disabled:bg-slate-100 disabled:text-slate-400"
+                           className="w-16 h-10 px-2 text-center font-mono tabular-nums font-bold text-sm border border-[#E6E3DC] rounded-xl bg-[#F7F6F2] focus:bg-white focus:border-[#26356B] disabled:opacity-45 outline-none shrink-0"
                        />
                    </div>
 
                    {/* maxHours */}
-                   <div className="flex items-center gap-3">
-                       <label className="flex items-center gap-3 cursor-pointer">
+                   <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-[#E6E3DC] hover:border-[#C7D0EE] min-h-[56px] transition-colors">
+                       <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
                            <input 
                                type="checkbox" 
                                checked={rules.maxHoursActive}
                                onChange={(e) => updateRule('maxHoursActive', e.target.checked)}
-                               className="w-4 h-4 rounded border-slate-400 bg-white cursor-pointer" 
+                               className="w-5 h-5 rounded border-[#D5D0C5] accent-[#26356B] cursor-pointer shrink-0" 
                            />
-                           <span>Aynı güne gelen derslerin toplam saat sayısı şunu geçmesin</span>
+                           <span className="text-xs sm:text-sm font-medium text-[#141926] leading-snug">Aynı güne gelen toplam ders saati sınırı</span>
                        </label>
                        <input 
                            type="number" 
@@ -7326,14 +7345,18 @@ const handleRename = (type, oldName, newName) => {
                            value={rules.maxHours}
                            onChange={(e) => updateRule('maxHours', parseInt(e.target.value) || 1)}
                            disabled={!rules.maxHoursActive}
-                           className="ml-auto w-20 px-2 py-1 border border-slate-300 rounded bg-white disabled:bg-slate-100 disabled:text-slate-400"
+                           className="w-16 h-10 px-2 text-center font-mono tabular-nums font-bold text-sm border border-[#E6E3DC] rounded-xl bg-[#F7F6F2] focus:bg-white focus:border-[#26356B] disabled:opacity-45 outline-none shrink-0"
                        />
                    </div>
                </div>
 
-               <div className="bg-slate-100 border-t border-slate-300 px-4 py-3 flex justify-end gap-2 items-center shadow-inner shrink-0">
-                   <button onClick={() => setShowRulesModal(false)} className="px-6 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded shadow-sm border border-slate-300">
-                       Kapat
+               <div className="bg-white border-t border-[#E6E3DC] px-4 sm:px-5 py-3.5 pb-safe sm:pb-3.5 flex justify-end gap-2 items-center shrink-0">
+                   <button
+                     type="button"
+                     onClick={() => setShowRulesModal(false)}
+                     className="btn-tactile w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-6 py-2 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-xl font-semibold text-xs sm:text-sm cursor-pointer transition-colors"
+                   >
+                       Kaydet ve Kapat
                    </button>
                </div>
            </motion.div>
@@ -7354,98 +7377,110 @@ const handleRename = (type, oldName, newName) => {
       ];
 
       return (
-        <div className="fixed inset-0 bg-slate-900/60 z-[200] flex items-end md:items-center justify-center p-0 md:p-4 backdrop-blur-sm">
+        <div
+          className="fixed inset-0 bg-[#141926]/55 z-[200] flex items-end md:items-center justify-center p-0 md:p-4 backdrop-blur-xs"
+          onClick={() => setConflictReport(null)}
+          role="dialog"
+          aria-modal="true"
+        >
            <motion.div 
-               initial={{ y: "100%" }}
-               animate={{ y: 0 }}
-               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-               className="bg-white rounded-t-2xl md:rounded-b-2xl md:rounded border shadow-[0_-10px_40px_rgba(0,0,0,0.2)] md:shadow-2xl max-w-4xl w-full flex flex-col h-[90vh] md:h-[80vh] overflow-hidden relative"
+               initial={{ y: 24, opacity: 0 }}
+               animate={{ y: 0, opacity: 1 }}
+               transition={{ duration: 0.18 }}
+               className="bg-white rounded-t-3xl md:rounded-2xl border border-[#E6E3DC] shadow-2xl max-w-4xl w-full flex flex-col h-[92dvh] md:h-[82dvh] overflow-hidden relative"
+               onClick={(e) => e.stopPropagation()}
            >
                {/* Drag Handle for Mobile */}
-               <div className="w-full flex justify-center pt-3 pb-2 md:hidden shrink-0 bg-slate-700 touch-none" onClick={() => setConflictReport(null)}>
-                   <div className="w-12 h-1.5 bg-slate-400 rounded-full"></div>
+               <div className="w-full flex justify-center pt-2.5 pb-1 md:hidden shrink-0 bg-white touch-none" onClick={() => setConflictReport(null)}>
+                   <div className="w-10 h-1 bg-[#D5D0C5] rounded-full"></div>
                </div>
-               {/* Header like native app */}
-               <div className="bg-slate-700 text-white px-3 py-2 flex items-center justify-between text-sm shadow shrink-0">
-                 <div className="flex items-center gap-2">
-                     <Settings className="w-4 h-4 text-slate-300" />
-                     <span>Program dağıtım kontrolü</span>
+               {/* Clean Institutional Header */}
+               <div className="bg-white text-[#141926] px-4 sm:px-5 py-3 sm:py-4 flex items-center justify-between gap-2.5 border-b border-[#E6E3DC] shrink-0">
+                 <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                     <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${hasConflicts ? 'bg-[#FEF7EC] border-[#E7C697] text-[#B45309]' : 'bg-[#EDF6F0] border-[#CAE4D4] text-[#15694B]'}`}>
+                       {hasConflicts ? <AlertTriangle className="w-4.5 h-4.5" /> : <CheckCircle2 className="w-4.5 h-4.5" />}
+                     </div>
+                     <div className="min-w-0">
+                       <h3 className="font-bold text-sm sm:text-base text-[#141926] truncate">Program Dağıtım Ön Kontrolü</h3>
+                       <p className="text-xs text-[#717889] truncate">
+                         {hasConflicts ? 'Dağıtım öncesi incelenmesi gereken çakışmalar tespit edildi' : 'Tüm ön kontroller başarılı · Dağıtıma hazır'}
+                       </p>
+                     </div>
                  </div>
-                 <div className="flex items-center gap-2">
-                     <button className="text-xs flex items-center gap-1 bg-slate-600 px-2 py-1 rounded hover:bg-slate-500 hidden md:flex">
-                         <HelpCircle className="w-3 h-3" /> Yardım
-                     </button>
-                     <button onClick={() => setConflictReport(null)} className="hover:bg-rose-500 hover:text-white px-2 py-0.5 rounded transition-colors shadow-md hover:shadow-lg focus:ring-2 focus:ring-offset-2 focus:ring-rose-500 transition-all active:scale-95"><X className="w-4 h-4" /></button>
-                 </div>
+                 <button
+                   type="button"
+                   onClick={() => setConflictReport(null)}
+                   className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] hover:bg-[#F0EFEA] rounded-xl text-[#717889] hover:text-[#141926] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                   aria-label="Kapat"
+                 >
+                   <X className="w-5 h-5" />
+                 </button>
                </div>
                
                {/* Content area */}
-               <div className="flex-1 flex flex-col overflow-hidden bg-white text-slate-800 text-sm">
-                   <div className="flex bg-slate-100 font-semibold border-b border-slate-300 p-1">
-                       <div className="flex-1 px-2 border-r border-slate-300">Kontrol</div>
-                       <div className="flex-1 px-2">Hata</div>
-                   </div>
-                   
-                   <div className="flex-1 overflow-auto p-1 custom-scrollbar">
+               <div className="flex-1 flex flex-col overflow-hidden bg-[#F7F6F2] text-[#141926] text-sm">
+                   <div className="flex-1 overflow-y-auto scroll-contain p-3.5 sm:p-5 space-y-2.5 custom-scrollbar">
                        {tests.map((test, i) => (
-                           <div key={i} className="mb-1">
-                               <div className="flex">
-                                   <div className="flex-1 px-2 py-1 flex items-start gap-2">
-                                       <span className="mt-0.5">
-                                           {test.status === 'ok' ? (
-                                               <Check className="w-4 h-4 text-green-600 font-bold" />
-                                           ) : (
-                                               <AlertTriangle className="w-4 h-4 text-yellow-500" />
-                                           )}
-                                       </span>
-                                       <span className="font-semibold text-slate-800">{test.title}</span>
+                           <div key={i} className="bg-white rounded-xl border border-[#E6E3DC] overflow-hidden">
+                               <div className="px-3.5 py-3 flex items-center justify-between gap-2">
+                                   <div className="flex items-center gap-2.5 min-w-0">
+                                       {test.status === 'ok' ? (
+                                           <CheckCircle2 className="w-4 h-4 text-[#15694B] shrink-0" />
+                                       ) : (
+                                           <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0" />
+                                       )}
+                                       <span className="font-bold text-xs sm:text-sm text-[#141926] truncate">{test.title}</span>
                                    </div>
-                                   <div className="flex-1 px-2 py-1 font-semibold">
-                                       {test.status === 'ok' ? 'Hata yok' : `${test.errors.length} ${test.title} hata var`}
-                                   </div>
+                                   <span className={`text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 ${test.status === 'ok' ? 'text-[#15694B]' : 'text-[#B45309]'}`}>
+                                       {test.status === 'ok' ? 'Sorun yok' : `${test.errors.length} uyarı`}
+                                   </span>
                                </div>
                                
                                {test.errors.length > 0 && (
-                                   <div className="ml-6 pl-2 border-l border-slate-200">
+                                   <div className="border-t border-[#ECE9E2] divide-y divide-[#F0EFEA] bg-[#FCFBF9]">
                                        {test.errors.map((err, j) => (
-                                           <div key={j} className="flex hover:bg-slate-50 py-0.5">
-                                               <div className="flex-1 px-2 text-slate-700 flex items-center gap-2">
-                                                   <span className="w-3 h-3 bg-blue-400 block shrink-0"></span>
-                                                   <span>{err.label}</span>
-                                               </div>
-                                               <div className="flex-1 px-2 text-slate-500">
-                                                   {err.reason}
-                                               </div>
+                                           <div key={j} className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs">
+                                               <span className="font-semibold text-[#141926]">{err.label}</span>
+                                               <span className="text-[#5A6275] sm:text-right">{err.reason}</span>
                                            </div>
                                        ))}
                                    </div>
                                )}
                            </div>
                        ))}
-                   </div>
-                   
-                   {/* Log area */}
-                   <div className="h-48 border-t border-slate-300 bg-white p-2 overflow-auto font-mono text-xs text-slate-700 custom-scrollbar leading-relaxed">
-                       <div className="flex items-center gap-2 text-green-600"><Check className="w-3 h-3"/> Tüm veriler hafızaya yüklendi.</div>
-                       <div className="flex items-center gap-2 text-green-600"><Check className="w-3 h-3"/> Kısıtlamalar işlendi.</div>
-                       <div className="flex items-center gap-2 text-slate-800 font-bold mt-2 mb-1"><ArrowRight className="w-3 h-3"/> Derslik durumları kontrol ediliyor...</div>
-                       {rooms.map(r => (
-                           <div key={r} className="flex gap-4 ml-2">
-                               <div className="flex items-center gap-2 w-32"><Check className="w-3 h-3 text-green-600"/> {r}</div>
-                               <div className="text-slate-500">Kapasite / Uygunluk taranıyor...</div>
+
+                       {rooms.length > 0 && (
+                         <div className="bg-white rounded-xl border border-[#E6E3DC] p-3.5 space-y-1.5 text-xs text-[#4B5263]">
+                           <div className="font-bold text-[#141926]">Taranan Derslikler ({rooms.length})</div>
+                           <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-[#5A6275]">
+                             {rooms.map(r => (
+                               <span key={r} className="inline-flex items-center gap-1">
+                                 <Check className="w-3 h-3 text-[#15694B]" />
+                                 {r}
+                               </span>
+                             ))}
                            </div>
-                       ))}
+                         </div>
+                       )}
                    </div>
                </div>
 
                {/* Footer */}
-               <div className="bg-slate-100 border-t border-slate-300 px-4 py-3 flex justify-end gap-2 items-center shrink-0">
-                   <button onClick={() => setConflictReport(null)} className="px-4 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded flex items-center gap-2 shadow-sm font-medium">
-                       <X className="w-4 h-4 text-red-500" /> İptal
+               <div className="bg-white border-t border-[#E6E3DC] px-4 sm:px-5 py-3.5 pb-safe sm:pb-3.5 flex items-center justify-end gap-2.5 shrink-0">
+                   <button
+                     type="button"
+                     onClick={() => setConflictReport(null)}
+                     className="min-h-[44px] sm:min-h-[40px] px-4 py-2 bg-white border border-[#E6E3DC] hover:bg-[#F7F6F2] text-[#4B5263] rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+                   >
+                       Kapat
                    </button>
                    {!hasConflicts && (
-                       <button onClick={() => { setConflictReport(null); autoDistributePro(); }} className="px-6 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded flex items-center gap-2 shadow font-medium">
-                           <Play className="w-4 h-4" /> Dağıtıma Başla
+                       <button
+                         type="button"
+                         onClick={() => { setConflictReport(null); autoDistributePro(); }}
+                         className="btn-tactile min-h-[44px] sm:min-h-[40px] flex-1 sm:flex-initial px-5 py-2 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-xl flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+                       >
+                           <Play className="w-4 h-4 shrink-0" /> Dağıtıma Başla
                        </button>
                    )}
                </div>
@@ -7587,22 +7622,31 @@ const handleModalCreatePoolCard = () => {
     if (!teacherSelectModal) return null;
     
     return (
-      <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-slate-900/40 backdrop-blur-sm sm:p-4 animate-in fade-in duration-200">
+      <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-[#141926]/50 backdrop-blur-xs p-0 sm:p-4">
         <div className="absolute inset-0" onClick={() => setTeacherSelectModal(null)} />
-        <div className="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] sm:max-h-[70vh] animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 sm:zoom-in-95 relative z-10">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
-            <div>
-              <h3 className="font-bold text-slate-800 text-sm">Sınıf Öğretmeni Seçimi</h3>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5"><span className="text-blue-600 font-bold">{teacherSelectModal}</span> sınıfı için rehber öğretmen seçin.</p>
+        <div className="mobile-sheet-enter bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[75dvh] relative z-10 pb-safe sm:pb-0">
+          <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={() => setTeacherSelectModal(null)}>
+            <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+          </div>
+          <div className="px-4 py-3.5 border-b border-[#E6E3DC] flex items-center justify-between gap-2 shrink-0 bg-white">
+            <div className="min-w-0">
+              <h3 className="font-bold text-[#141926] text-sm truncate">Sınıf Öğretmeni Seçimi</h3>
+              <p className="text-xs text-[#717889] font-medium mt-0.5 truncate"><span className="text-[#26356B] font-bold">{teacherSelectModal}</span> sınıfı için rehber öğretmen seçin.</p>
             </div>
-            <button onClick={() => setTeacherSelectModal(null)} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-xl transition-colors bg-slate-100">
+            <button
+              type="button"
+              onClick={() => setTeacherSelectModal(null)}
+              className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              aria-label="Kapat"
+            >
               <X className="w-5 h-5" />
             </button>
           </div>
           
-          <div className="overflow-y-auto p-2 sm:p-3 custom-scrollbar flex-1">
+          <div className="overflow-y-auto scroll-contain p-2.5 sm:p-3 custom-scrollbar flex-1">
             <button
-              className={`w-full flex items-center justify-between p-3 rounded-xl transition-colors text-left mb-1.5 ${!classTeachers[teacherSelectModal] ? 'bg-blue-50 border-blue-200 border shadow-sm' : 'hover:bg-slate-50 border border-transparent'}`}
+              type="button"
+              className={`w-full min-h-[52px] flex items-center justify-between p-3 rounded-xl transition-colors text-left mb-1.5 cursor-pointer ${!classTeachers[teacherSelectModal] ? 'bg-[#EDF0FA] border-[#C7D0EE] border' : 'hover:bg-[#F7F6F2] border border-transparent'}`}
               onClick={() => {
                  const next = {...classTeachers};
                  delete next[teacherSelectModal];
@@ -7610,13 +7654,13 @@ const handleModalCreatePoolCard = () => {
                  setTeacherSelectModal(null);
               }}
             >
-               <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${!classTeachers[teacherSelectModal] ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-400'}`}>
+               <div className="flex items-center gap-3 min-w-0">
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${!classTeachers[teacherSelectModal] ? 'bg-[#26356B] text-white' : 'bg-[#F0EFEA] text-[#717889]'}`}>
                     <Ban className="w-4 h-4" />
                   </div>
-                  <span className={`text-sm font-bold ${!classTeachers[teacherSelectModal] ? 'text-blue-700' : 'text-slate-600'}`}>Atama Yapılmadı</span>
+                  <span className={`text-sm font-bold truncate ${!classTeachers[teacherSelectModal] ? 'text-[#26356B]' : 'text-[#4B5263]'}`}>Atama Yapılmadı</span>
                </div>
-               {!classTeachers[teacherSelectModal] && <Check className="w-4 h-4 text-blue-600" />}
+               {!classTeachers[teacherSelectModal] && <Check className="w-4 h-4 text-[#26356B] shrink-0" />}
             </button>
 
             {teachers.map(t => {
@@ -7624,24 +7668,25 @@ const handleModalCreatePoolCard = () => {
               return (
                 <button
                   key={t}
-                  className={`w-full flex items-center justify-between p-3 rounded-xl transition-colors text-left mb-1.5 ${isSelected ? 'bg-blue-50 border-blue-200 border shadow-sm' : 'hover:bg-slate-50 border border-slate-100/50'}`}
+                  type="button"
+                  className={`w-full min-h-[52px] flex items-center justify-between p-3 rounded-xl transition-colors text-left mb-1.5 cursor-pointer ${isSelected ? 'bg-[#EDF0FA] border-[#C7D0EE] border' : 'hover:bg-[#F7F6F2] border border-[#ECE9E2]/70'}`}
                   onClick={() => {
                      setClassTeachers({...classTeachers, [teacherSelectModal]: t});
                      setTeacherSelectModal(null);
                   }}
                 >
-                   <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isSelected ? 'bg-blue-100 text-blue-600' : 'bg-indigo-50 text-indigo-500'}`}>
+                   <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isSelected ? 'bg-[#26356B] text-white' : 'bg-[#EDF0FA] text-[#26356B]'}`}>
                         <Users className="w-4 h-4" />
                       </div>
-                      <span className={`text-sm font-bold ${isSelected ? 'text-blue-700' : 'text-slate-700'}`}>{t}</span>
+                      <span className={`text-sm font-bold truncate ${isSelected ? 'text-[#26356B]' : 'text-[#141926]'}`}>{t}</span>
                    </div>
-                   {isSelected && <Check className="w-4 h-4 text-blue-600" />}
+                   {isSelected && <Check className="w-4 h-4 text-[#26356B] shrink-0" />}
                 </button>
               )
             })}
             {teachers.length === 0 && (
-               <div className="p-6 text-center text-slate-400 text-sm font-medium">
+               <div className="p-6 text-center text-[#717889] text-sm font-medium">
                  Henüz sisteme eklenmiş bir öğretmen bulunmuyor. Öğretmenler sekmesinden ekleyebilirsiniz.
                </div>
             )}
@@ -8422,30 +8467,46 @@ const handleModalCreatePoolCard = () => {
       />
 
       {confirmDialog && (
-         <div className="fixed inset-0 bg-black/60 z-[250] flex items-end md:items-center justify-center p-0 md:p-4 backdrop-blur-sm">
+         <div
+           className="fixed inset-0 bg-[#141926]/55 z-[250] flex items-end md:items-center justify-center p-0 md:p-4 backdrop-blur-xs"
+           onClick={() => setConfirmDialog(null)}
+           role="dialog"
+           aria-modal="true"
+         >
             <motion.div 
-               initial={{ y: "100%", opacity: 0 }}
+               initial={{ y: 24, opacity: 0 }}
                animate={{ y: 0, opacity: 1 }}
-               exit={{ y: "100%", opacity: 0 }}
-               transition={{ type: "spring", damping: 25, stiffness: 220 }}
-               className="bg-white p-5 sm:p-6 rounded-t-2xl md:rounded-2xl shadow-[0_-10px_40px_rgba(0,0,0,0.2)] md:shadow-2xl max-w-md w-full relative border border-slate-100"
+               exit={{ y: 24, opacity: 0 }}
+               transition={{ duration: 0.18 }}
+               className="bg-white p-5 sm:p-6 pb-safe-lg sm:pb-6 rounded-t-3xl md:rounded-2xl shadow-2xl max-w-md w-full relative border border-[#E6E3DC]"
+               onClick={(e) => e.stopPropagation()}
             >
                {/* Drag Handle for Mobile */}
-               <div className="w-full flex justify-center pb-3 md:hidden absolute top-2.5 left-0 right-0 touch-none" onPointerDown={() => setConfirmDialog(null)}>
-                   <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
+               <div className="w-full flex justify-center pb-3 md:hidden -mt-2 touch-none" onClick={() => setConfirmDialog(null)}>
+                   <div className="w-10 h-1 bg-[#D5D0C5] rounded-full"></div>
                </div>
-               <div className="flex items-start gap-3 mb-2 md:mt-0 mt-3">
-                 <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+               <div className="flex items-start gap-3 mb-2">
+                 <div className="w-10 h-10 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] flex items-center justify-center shrink-0 mt-0.5">
                    <AlertTriangle className="w-5 h-5" />
                  </div>
-                 <div>
-                   <h3 className="text-base sm:text-lg font-black text-slate-800 tracking-tight leading-snug">{confirmDialog.title}</h3>
-                   <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">{confirmDialog.message}</p>
+                 <div className="min-w-0">
+                   <h3 className="text-base sm:text-lg font-bold text-[#141926] tracking-tight leading-snug">{confirmDialog.title}</h3>
+                   <p className="text-xs sm:text-sm text-[#5A6275] mt-1 leading-relaxed">{confirmDialog.message}</p>
                  </div>
                </div>
-               <div className="flex items-center justify-end gap-2.5 mt-5 pt-3 border-t border-slate-100">
-                 <button onPointerDown={() => setConfirmDialog(null)} className="px-3.5 py-2 font-bold text-xs sm:text-sm text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-all active:scale-95">İptal</button>
-                 <button onPointerDown={() => { confirmDialog.onConfirm(); setConfirmDialog(null); }} className="px-4 py-2 font-bold text-xs sm:text-sm bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white rounded-xl shadow-sm transition-all active:scale-95 flex items-center gap-1.5">
+               <div className="flex items-center justify-end gap-2.5 mt-5 pt-3.5 border-t border-[#ECE9E2]">
+                 <button
+                   type="button"
+                   onClick={() => setConfirmDialog(null)}
+                   className="min-h-[44px] sm:min-h-[40px] flex-1 sm:flex-initial px-4 py-2 font-semibold text-xs sm:text-sm text-[#4B5263] bg-white border border-[#E6E3DC] hover:bg-[#F7F6F2] rounded-xl transition-colors cursor-pointer"
+                 >
+                   İptal
+                 </button>
+                 <button
+                   type="button"
+                   onClick={() => { confirmDialog.onConfirm(); setConfirmDialog(null); }}
+                   className="btn-tactile min-h-[44px] sm:min-h-[40px] flex-[1.5] sm:flex-initial px-4 py-2 font-semibold text-xs sm:text-sm bg-[#B91C1C] hover:bg-[#991B1B] text-white rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                 >
                    {confirmDialog.confirmText || "Evet, Onaylıyorum"}
                  </button>
                </div>

@@ -384,32 +384,44 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-[#141926]/55 backdrop-blur-sm overflow-y-auto">
+    <div
+      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#141926]/55 backdrop-blur-sm"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 8 }}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 20 }}
         transition={{ duration: 0.18 }}
-        className="bg-white rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-xl overflow-hidden flex flex-col my-auto"
+        className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-xl max-h-[94dvh] sm:max-h-[90dvh] overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile grab handle */}
+        <div className="w-full flex justify-center pt-2.5 pb-1 sm:hidden shrink-0 touch-none bg-white" onClick={onClose}>
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+        </div>
+
         {/* Modal Header */}
-        <div className="bg-white text-[#141926] p-4 sm:p-5 flex items-center justify-between border-b border-[#E6E3DC]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EDF0FA] flex items-center justify-center text-[#26356B] border border-[#C7D0EE]">
+        <div className="bg-white text-[#141926] px-4 sm:px-5 py-3 sm:py-4 flex items-center justify-between gap-2.5 border-b border-[#E6E3DC] shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EDF0FA] flex items-center justify-center text-[#26356B] border border-[#C7D0EE] shrink-0">
               <Cloud className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base sm:text-lg font-bold text-[#141926] flex items-center gap-2">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-lg font-bold text-[#141926] truncate">
                 Google Drive Yedekleme
               </h3>
-              <p className="text-xs text-[#717889] font-medium">
+              <p className="text-xs text-[#717889] font-medium hidden sm:block truncate">
                 Bilgisayar ve telefon arasında kesintisiz veri eşitleme
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] transition-colors cursor-pointer"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl flex items-center justify-center text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] transition-colors cursor-pointer shrink-0"
             aria-label="Kapat"
           >
             <X className="w-5 h-5" />
@@ -417,7 +429,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto custom-scrollbar bg-[#F7F6F2]/40">
+        <div className="p-4 sm:p-6 pb-safe-lg sm:pb-6 space-y-5 flex-1 overflow-y-auto scroll-contain custom-scrollbar bg-[#F7F6F2]/40">
           
           {/* Unauthenticated State */}
           {!currentUser ? (
@@ -883,13 +895,20 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
         {/* Mandatory User Confirmation Dialog for Destructive / Mutating Actions */}
         <AnimatePresence>
           {confirmModal && (
-            <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-[#141926]/60 backdrop-blur-xs">
+            <div
+              className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#141926]/60 backdrop-blur-xs"
+              onClick={() => !loading && setConfirmModal(null)}
+            >
               <motion.div
-                initial={{ opacity: 0, scale: 0.94 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.94 }}
-                className="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-[#E6E3DC] space-y-4"
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 18 }}
+                className="bg-white rounded-t-3xl sm:rounded-2xl p-5 pb-safe-lg sm:pb-5 max-w-sm w-full shadow-2xl border border-[#E6E3DC] space-y-4"
+                onClick={(e) => e.stopPropagation()}
               >
+                <div className="w-full flex justify-center sm:hidden -mt-2 mb-1">
+                  <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+                </div>
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-[#FEF7EC] border border-[#F5DEC0] flex items-center justify-center shrink-0">
                     <AlertTriangle className="w-5 h-5 text-[#B45309]" />
@@ -908,13 +927,15 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
 
                 <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E6E3DC]">
                   <button
+                    type="button"
                     onClick={() => setConfirmModal(null)}
                     disabled={loading}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold text-[#4B5263] hover:bg-[#F0EFEA] transition-colors cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold text-[#4B5263] bg-white border border-[#E6E3DC] hover:bg-[#F0EFEA] transition-colors cursor-pointer"
                   >
                     Vazgeç
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       if (confirmModal.type === 'upload') {
                         executeUpload();
@@ -923,7 +944,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                       }
                     }}
                     disabled={loading}
-                    className={`btn-tactile px-4 py-2 rounded-xl text-xs font-semibold text-white transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    className={`btn-tactile min-h-[44px] sm:min-h-[38px] flex-1 sm:flex-initial justify-center px-4 py-2 rounded-xl text-xs font-semibold text-white transition-colors flex items-center gap-1.5 cursor-pointer ${
                       confirmModal.type === 'download' 
                         ? 'bg-[#15694B] hover:bg-[#10533B]' 
                         : 'bg-[#26356B] hover:bg-[#1B2652]'

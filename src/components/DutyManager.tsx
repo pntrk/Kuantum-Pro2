@@ -5334,27 +5334,32 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
       {dutyConfirmDialog && (
         <div
-          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[260] flex items-center justify-center p-4"
+          className="fixed inset-0 bg-[#141926]/55 backdrop-blur-xs z-[260] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setDutyConfirmDialog(null)}
+          role="dialog"
+          aria-modal="true"
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4"
+            className="mobile-sheet-enter bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#E6E3DC] max-w-md w-full p-5 pb-safe-lg sm:pb-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="w-full flex justify-center sm:hidden -mt-2 mb-1">
+              <div className="w-10 h-1 bg-[#D5D0C5] rounded-full" />
+            </div>
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h4 className="font-bold text-slate-900 text-sm">{dutyConfirmDialog.title}</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">{dutyConfirmDialog.message}</p>
+                <h4 className="font-bold text-[#141926] text-sm">{dutyConfirmDialog.title}</h4>
+                <p className="text-xs text-[#5A6275] mt-1 leading-relaxed">{dutyConfirmDialog.message}</p>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#ECE9E2]">
               <button
                 type="button"
                 onClick={() => setDutyConfirmDialog(null)}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-semibold text-[#4B5263] bg-white border border-[#E6E3DC] hover:bg-[#F7F6F2] transition-colors cursor-pointer"
               >
                 Vazgeç
               </button>
@@ -5365,7 +5370,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                   setDutyConfirmDialog(null);
                   fn();
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] flex-[1.5] sm:flex-initial px-4 py-2 rounded-xl text-xs font-bold bg-[#B91C1C] hover:bg-[#991B1B] text-white transition-colors cursor-pointer"
               >
                 {dutyConfirmDialog.confirmText || 'Onayla'}
               </button>
