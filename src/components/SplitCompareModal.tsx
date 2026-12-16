@@ -246,40 +246,40 @@ export const SplitCompareModal: React.FC<SplitCompareModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-950/70 z-[310] flex items-center justify-center p-3 md:p-6 backdrop-blur-xs animate-fadeIn">
-      <div className="bg-slate-50 rounded-2xl shadow-2xl border border-slate-300 max-w-6xl w-full flex flex-col max-h-[92vh] overflow-hidden">
+    <div className="fixed inset-0 bg-[#141926]/55 z-[310] flex items-center justify-center p-3 md:p-6 backdrop-blur-xs animate-fadeIn">
+      <div className="bg-[#F7F6F2] rounded-2xl shadow-2xl border border-[#E6E3DC] max-w-6xl w-full flex flex-col max-h-[92vh] overflow-hidden">
         
         {/* Top Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div className="px-6 py-4 bg-white text-[#141926] flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E3DC] shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center">
-              <ArrowRightLeft className="w-5 h-5 text-indigo-400" />
+            <div className="w-10 h-10 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center shrink-0">
+              <ArrowRightLeft className="w-5 h-5 text-[#26356B]" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-base tracking-tight text-white">Çoklu Karşılaştırma Modu</h3>
-                <span className="bg-indigo-500/30 text-indigo-200 text-[10px] font-black px-2 py-0.5 rounded-full border border-indigo-400/20">
-                  Split View & Boş Saat Bulucu
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-bold text-base tracking-tight text-[#141926]">Çoklu Karşılaştırma Modu</h3>
+                <span className="text-[11px] font-medium text-[#717889]">
+                  · Ortak Boş Saat Bulucu
                 </span>
               </div>
-              <p className="text-xs text-slate-300 font-medium">İki öğretmen veya sınıfın programını eşzamanlı kıyaslayın</p>
+              <p className="text-xs text-[#717889]">İki öğretmen veya sınıfın programını eşzamanlı kıyaslayın</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="bg-white/10 p-0.5 rounded-lg border border-white/10 flex text-xs font-bold">
+          <div className="flex items-center gap-2.5">
+            <div className="bg-[#F0EFEA] p-0.5 rounded-xl border border-[#E6E3DC] flex text-xs font-semibold">
               <button
                 onClick={() => setViewMode('unified')}
-                className={`px-3 py-1.5 rounded-md transition-colors ${
-                  viewMode === 'unified' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:text-white'
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'unified' ? 'bg-[#26356B] text-white' : 'text-[#4B5263] hover:text-[#141926]'
                 }`}
               >
                 Birleşik Matris
               </button>
               <button
                 onClick={() => setViewMode('side_by_side')}
-                className={`px-3 py-1.5 rounded-md transition-colors ${
-                  viewMode === 'side_by_side' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-300 hover:text-white'
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'side_by_side' ? 'bg-[#26356B] text-white' : 'text-[#4B5263] hover:text-[#141926]'
                 }`}
               >
                 Yan Yana Tablo
@@ -288,7 +288,8 @@ export const SplitCompareModal: React.FC<SplitCompareModalProps> = ({
 
             <button 
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] transition-colors cursor-pointer"
+              aria-label="Kapat"
             >
               <X className="w-5 h-5" />
             </button>
@@ -296,22 +297,22 @@ export const SplitCompareModal: React.FC<SplitCompareModalProps> = ({
         </div>
 
         {/* Entity Selector Bar */}
-        <div className="p-4 bg-white border-b border-slate-200 flex flex-col md:flex-row items-center gap-3 shrink-0">
-          {renderEntitySelector(entityA, setEntityA, 'Taraf 1 (A)', 'bg-indigo-100 text-indigo-800')}
+        <div className="p-4 bg-[#F7F6F2] border-b border-[#E6E3DC] flex flex-col md:flex-row items-center gap-3 shrink-0">
+          {renderEntitySelector(entityA, setEntityA, 'Taraf 1 (A)', 'bg-[#EDF0FA] text-[#26356B]')}
           
           <button
             onClick={handleSwap}
             title="Taraf A ve B'yi Değiştir"
-            className="p-2.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 border border-slate-200 text-slate-600 transition-all shrink-0 hover:rotate-180"
+            className="btn-tactile p-2.5 rounded-xl bg-white hover:bg-[#EDF0FA] hover:text-[#26356B] border border-[#E6E3DC] text-[#4B5263] transition-all shrink-0 cursor-pointer"
           >
             <ArrowRightLeft className="w-5 h-5" />
           </button>
 
-          {renderEntitySelector(entityB, setEntityB, 'Taraf 2 (B)', 'bg-purple-100 text-purple-800')}
+          {renderEntitySelector(entityB, setEntityB, 'Taraf 2 (B)', 'bg-[#EDF6F0] text-[#15694B]')}
         </div>
 
         {/* Quick Insights Cards */}
-        <div className="px-6 py-2.5 bg-slate-100/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-2.5 bg-white border-b border-[#E6E3DC] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex flex-wrap items-center gap-2.5 text-xs font-black">
             <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-lg">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />

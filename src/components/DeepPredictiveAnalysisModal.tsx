@@ -74,37 +74,38 @@ export const DeepPredictiveAnalysisModal: React.FC<DeepPredictiveAnalysisModalPr
       <div className="bg-white w-full max-w-5xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-indigo-950 via-indigo-900 to-purple-950 text-white px-6 py-4 flex items-center justify-between shadow-md">
+        <div className="bg-white text-[#141926] px-6 py-4 flex items-center justify-between border-b border-[#E6E3DC] shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-inner">
-              <Brain className="w-6 h-6 text-indigo-300 animate-pulse" />
+            <div className="w-10 h-10 rounded-xl bg-[#EDF0FA] flex items-center justify-center border border-[#C7D0EE] shrink-0">
+              <Brain className="w-5 h-5 text-[#26356B]" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black tracking-tight text-white">Sürekli Derin Analiz & Zorluk Isı Haritası</h2>
-                <span className="text-[10px] font-bold uppercase bg-indigo-500/40 text-indigo-200 px-2 py-0.5 rounded-full border border-indigo-400/30">
-                  Continuous Engine
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-bold tracking-tight text-[#141926]">Derin Analiz & Zorluk Isı Haritası</h2>
+                <span className="text-[11px] font-semibold text-[#717889]">
+                  · Kestirimsel Motor
                 </span>
               </div>
-              <p className="text-xs text-indigo-200/80">
-                Gölge Web Worker tahtadaki tüm boşlukları tarar, çakışma potansiyelini ve zorluk ağırlıklarını (Heuristic Weight) hesaplar
+              <p className="text-xs text-[#717889]">
+                Tahtadaki boşlukları tarar, çakışma potansiyelini ve ders zorluk ağırlıklarını hesaplar
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               onClick={onForceDeepRun}
               disabled={isRunningDeep}
-              className="bg-white/10 hover:bg-white/20 active:scale-95 text-white border border-white/20 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50"
+              className="btn-tactile bg-[#EDF0FA] hover:bg-[#E1E7F8] text-[#26356B] border border-[#C7D0EE] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
               title="Çok aşamalı Monte Carlo simülasyonunu baştan çalıştır"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRunningDeep ? 'animate-spin' : ''}`} />
-              {isRunningDeep ? 'Hesaplanıyor...' : 'Derin Simülasyonu Yenile'}
+              {isRunningDeep ? 'Hesaplanıyor...' : 'Simülasyonu Yenile'}
             </button>
             <button
               onClick={onClose}
-              className="text-white/70 hover:text-white hover:bg-white/10 p-1.5 rounded-lg transition-colors"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] transition-colors cursor-pointer"
+              aria-label="Kapat"
             >
               <X className="w-5 h-5" />
             </button>
@@ -112,13 +113,13 @@ export const DeepPredictiveAnalysisModal: React.FC<DeepPredictiveAnalysisModalPr
         </div>
 
         {/* Tab Navigation */}
-        <div className="bg-white border-b border-slate-200 px-6 flex items-center gap-4 text-xs font-bold">
+        <div className="bg-[#F7F6F2] border-b border-[#E6E3DC] px-6 flex items-center gap-4 text-xs font-semibold overflow-x-auto no-scrollbar shrink-0">
           <button
             onClick={() => setActiveTab('overview')}
-            className={`py-3 border-b-2 flex items-center gap-1.5 transition-colors ${
+            className={`py-3 border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'overview'
-                ? 'border-indigo-600 text-indigo-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-[#26356B] text-[#26356B]'
+                : 'border-transparent text-[#717889] hover:text-[#141926]'
             }`}
           >
             <Layers className="w-4 h-4" />
@@ -126,26 +127,26 @@ export const DeepPredictiveAnalysisModal: React.FC<DeepPredictiveAnalysisModalPr
           </button>
           <button
             onClick={() => setActiveTab('heatmap')}
-            className={`py-3 border-b-2 flex items-center gap-1.5 transition-colors ${
+            className={`py-3 border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'heatmap'
-                ? 'border-indigo-600 text-indigo-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-[#26356B] text-[#26356B]'
+                : 'border-transparent text-[#717889] hover:text-[#141926]'
             }`}
           >
-            <Flame className="w-4 h-4 text-amber-500" />
+            <Flame className="w-4 h-4 text-[#B45309]" />
             Olasılık & Zorluk Matrisi ({cardHeatmapList.length})
             {deadEnds.length > 0 && (
-              <span className="bg-rose-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full">
-                {deadEnds.length} Çıkmaz
+              <span className="text-[#B91C1C] text-[11px] font-bold">
+                · {deadEnds.length} Çıkmaz
               </span>
             )}
           </button>
           <button
             onClick={() => setActiveTab('bottlenecks')}
-            className={`py-3 border-b-2 flex items-center gap-1.5 transition-colors ${
+            className={`py-3 border-b-2 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'bottlenecks'
-                ? 'border-indigo-600 text-indigo-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-[#26356B] text-[#26356B]'
+                : 'border-transparent text-[#717889] hover:text-[#141926]'
             }`}
           >
             <UserX className="w-4 h-4" />
@@ -154,7 +155,7 @@ export const DeepPredictiveAnalysisModal: React.FC<DeepPredictiveAnalysisModalPr
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1 custom-scrollbar bg-slate-50/50">
+        <div className="p-6 overflow-y-auto space-y-5 flex-1 custom-scrollbar bg-[#F7F6F2]/60">
           
           {/* Instant Dead-End Alert Banner */}
           {deadEnds.length > 0 && (
@@ -270,31 +271,31 @@ export const DeepPredictiveAnalysisModal: React.FC<DeepPredictiveAnalysisModalPr
               </div>
 
               {/* Deep Learning Toggle & Pool Sync Banner */}
-              <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+              <div className="bg-white border border-[#E6E3DC] rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-indigo-600 text-white rounded-lg -sm bg-indigo-600 hover:bg-indigo-700 text-white shadow-md hover:shadow-lg focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all active:scale-95">
-                    <Zap className="w-5 h-5" />
+                  <div className="p-2.5 bg-[#EDF0FA] text-[#26356B] border border-[#C7D0EE] rounded-xl shrink-0">
+                    <Zap className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-indigo-950 uppercase tracking-wide">
+                    <h4 className="text-xs font-bold text-[#141926] uppercase tracking-wide">
                       Tahmine Dayalı Akıllı Havuz Sıralaması
                     </h4>
-                    <p className="text-xs text-indigo-700">
-                      Zor ve kısıtlı dersleri otomatik tespit edip dağıtım motorunun ve manuel sürüklemenin ilk sırasına yerleştirir.
+                    <p className="text-xs text-[#4B5263] mt-0.5">
+                      Zor ve kısıtlı dersleri otomatik tespit edip dağıtım motorunun ilk sırasına yerleştirir.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-end sm:self-center">
+                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
                   {onApplyPredictiveSort && (
                     <button
                       onClick={onApplyPredictiveSort}
-                      className="bg-indigo-600   text-white px-3 py-1.5 rounded-lg text-xs font-bold -sm  flex items-center gap-1 -md hover:-lg focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md hover:shadow-lg focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all active:scale-95"
+                      className="btn-tactile bg-[#26356B] hover:bg-[#1B2652] text-white px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <ArrowRight className="w-3.5 h-3.5" /> Havuzu Zorluğa Göre Diz
                     </button>
                   )}
-                  <label className="flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-indigo-200 shadow-sm text-xs font-bold text-slate-700">
+                  <label className="flex items-center gap-2 cursor-pointer bg-[#F7F6F2] px-3 py-2 rounded-lg border border-[#E6E3DC] text-xs font-semibold text-[#141926]">
                     <input 
                       type="checkbox" 
                       className="hidden" 
@@ -302,8 +303,8 @@ export const DeepPredictiveAnalysisModal: React.FC<DeepPredictiveAnalysisModalPr
                       onChange={(e) => onToggleDeepLearning(e.target.checked)} 
                     />
                     <span>Sürekli Öğrenme:</span>
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase ${
-                      deepLearningActive ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                      deepLearningActive ? 'bg-[#26356B] text-white' : 'bg-[#E6E3DC] text-[#4B5263]'
                     }`}>
                       {deepLearningActive ? 'Açık' : 'Kapalı'}
                     </span>

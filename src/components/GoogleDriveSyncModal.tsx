@@ -391,52 +391,53 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-[#141926]/55 backdrop-blur-sm overflow-y-auto">
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        transition={{ duration: 0.2 }}
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200/80 w-full max-w-xl overflow-hidden flex flex-col my-auto"
+        exit={{ opacity: 0, scale: 0.96, y: 8 }}
+        transition={{ duration: 0.18 }}
+        className="bg-white rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-xl overflow-hidden flex flex-col my-auto"
       >
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-indigo-900/50">
+        <div className="bg-white text-[#141926] p-4 sm:p-5 flex items-center justify-between border-b border-[#E6E3DC]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-indigo-300 border border-white/10">
+            <div className="w-10 h-10 rounded-xl bg-[#EDF0FA] flex items-center justify-center text-[#26356B] border border-[#C7D0EE]">
               <Cloud className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                Google Drive Senkronizasyonu
+              <h3 className="text-base sm:text-lg font-bold text-[#141926] flex items-center gap-2">
+                Google Drive Yedekleme
               </h3>
-              <p className="text-xs text-slate-300 font-medium">
+              <p className="text-xs text-[#717889] font-medium">
                 Bilgisayar ve telefon arasında kesintisiz veri eşitleme
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] transition-colors cursor-pointer"
+            aria-label="Kapat"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto custom-scrollbar">
+        <div className="p-4 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto custom-scrollbar bg-[#F7F6F2]/40">
           
           {/* Unauthenticated State */}
           {!currentUser ? (
-            <div className="space-y-5">
-              <div className="bg-indigo-50/60 border border-indigo-100 rounded-xl p-4 text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto shadow-md shadow-indigo-500/20">
+            <div className="space-y-4">
+              <div className="bg-white border border-[#E6E3DC] rounded-2xl p-5 text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#26356B] text-white flex items-center justify-center mx-auto">
                   <Cloud className="w-6 h-6" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm sm:text-base">
+                  <h4 className="font-bold text-[#141926] text-sm sm:text-base">
                     Google Hesabınızı Bağlayın
                   </h4>
-                  <p className="text-xs text-slate-600 mt-1 max-w-md mx-auto leading-relaxed">
+                  <p className="text-xs text-[#4B5263] mt-1 max-w-md mx-auto leading-relaxed">
                     Ders programı ve nöbet listelerinizi kendi Google Drive alanınıza tek tıkla kaydedin. 
                     Telefondan açtığınızda kaldığınız yerden aynı verilerle devam edin.
                   </p>
@@ -447,7 +448,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                   <button
                     onClick={() => handleSignIn(false)}
                     disabled={loading}
-                    className="inline-flex items-center justify-center gap-3 px-5 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 font-semibold text-sm shadow-sm hover:shadow transition-all disabled:opacity-60 disabled:cursor-not-allowed group touch-manipulation"
+                    className="btn-tactile inline-flex items-center justify-center gap-3 px-5 py-3 rounded-xl border border-[#D5D0C5] bg-white hover:bg-[#F7F6F2] text-[#141926] font-semibold text-sm shadow-xs transition-all disabled:opacity-60 disabled:cursor-not-allowed touch-manipulation cursor-pointer"
                   >
                     <svg className="w-5 h-5" viewBox="0 0 48 48">
                       <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
@@ -461,7 +462,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
 
                 {/* Auth Error Banner with Actionable Solution */}
                 {authError && (
-                  <div className="text-left bg-rose-50 border border-rose-200 rounded-xl p-3.5 sm:p-4 space-y-2.5 mt-3 shadow-xs">
+                  <div className="text-left bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-3.5 sm:p-4 space-y-2.5 mt-3">
                     <div className="flex items-start gap-2.5 text-rose-800">
                       <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                       <div className="flex-1">
@@ -538,25 +539,25 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
 
               {/* Feature Highlights */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <div className="p-3.5 bg-white rounded-xl border border-[#E6E3DC] flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#EDF6F0] text-[#15694B] flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                   <div>
-                    <h5 className="text-xs font-bold text-slate-800">%100 Güvenli & Size Özel</h5>
-                    <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                    <h5 className="text-xs font-bold text-[#141926]">%100 Güvenli & Size Özel</h5>
+                    <p className="text-[11px] text-[#717889] mt-0.5 leading-relaxed">
                       Verileriniz yalnızca kendi Google Drive hesabınızda saklanır, üçüncü taraf sunuculara gitmez.
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                <div className="p-3.5 bg-white rounded-xl border border-[#E6E3DC] flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#EDF0FA] text-[#26356B] flex items-center justify-center shrink-0">
                     <Smartphone className="w-4 h-4" />
                   </div>
                   <div>
-                    <h5 className="text-xs font-bold text-slate-800">Telefonda Anında Erişim</h5>
-                    <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                    <h5 className="text-xs font-bold text-[#141926]">Telefonda Anında Erişim</h5>
+                    <p className="text-[11px] text-[#717889] mt-0.5 leading-relaxed">
                       Bilgisayarda hazırlayın, telefondan anında nöbet ve ders programınızı görüntüleyin.
                     </p>
                   </div>
@@ -567,28 +568,29 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
             /* Authenticated State */
             <div className="space-y-4">
               {/* User Profile Card */}
-              <div className="bg-slate-50 rounded-xl border border-slate-200/90 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="bg-white rounded-xl border border-[#E6E3DC] p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   {currentUser.photoURL ? (
                     <img 
                       src={currentUser.photoURL} 
                       alt={currentUser.displayName || ''} 
-                      className="w-10 h-10 rounded-full border-2 border-indigo-500/30 object-cover"
+                      className="w-10 h-10 rounded-full border border-[#C7D0EE] object-cover"
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-sm">
+                    <div className="w-10 h-10 rounded-full bg-[#26356B] text-white font-bold flex items-center justify-center text-sm">
                       {currentUser.displayName?.[0] || currentUser.email?.[0] || 'U'}
                     </div>
                   )}
                   <div>
-                    <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
+                    <div className="font-bold text-[#141926] text-sm flex items-center gap-1.5 flex-wrap">
                       <span>{currentUser.displayName || 'Google Kullanıcısı'}</span>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                        Bağlandı &amp; Hazır
+                      <span className="text-[#D5D0C5]">·</span>
+                      <span className="text-[11px] font-semibold text-[#15694B]">
+                        Bağlandı
                       </span>
                     </div>
-                    <div className="text-xs text-slate-500">{currentUser.email}</div>
+                    <div className="text-xs text-[#717889]">{currentUser.email}</div>
                   </div>
                 </div>
 
@@ -596,7 +598,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                   <button
                     onClick={handleSignOut}
                     disabled={loading}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-200/80 active:bg-slate-300 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors touch-manipulation"
+                    className="btn-tactile px-3 py-1.5 rounded-lg border border-[#E6E3DC] bg-[#F7F6F2] hover:bg-[#F0EFEA] text-[#4B5263] text-xs font-semibold flex items-center gap-1.5 transition-colors touch-manipulation cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Çıkış Yap</span>
@@ -667,7 +669,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                           href={driveApiError.helpLink || "https://console.cloud.google.com/apis/library/drive.googleapis.com?project=gen-lang-client-0413349668"}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
+                          className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-lg text-xs font-semibold transition-colors"
                         >
                           <span>Google Drive API'yi Etkinleştir</span>
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -691,7 +693,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                         type="button"
                         onClick={() => handleSignIn(true)}
                         disabled={loading}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
+                        className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         <span>İzinleri Yeniden İste &amp; Giriş Yap</span>
@@ -721,18 +723,18 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
               )}
 
               {/* Drive File Status */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-xs">
+              <div className="bg-white rounded-xl border border-[#E6E3DC] p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <CloudCheck className="w-4 h-4 text-emerald-600" />
-                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                    <CloudCheck className="w-4 h-4 text-[#15694B]" />
+                    <span className="text-xs font-bold text-[#141926] uppercase tracking-wide">
                       Drive Bulut Durumu
                     </span>
                   </div>
                   <button
                     onClick={() => accessToken && checkDriveStatus(accessToken)}
                     disabled={checkingDrive}
-                    className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1"
+                    className="text-xs text-[#26356B] hover:text-[#1B2652] font-semibold flex items-center gap-1 cursor-pointer"
                     title="Yenile"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${checkingDrive ? 'animate-spin' : ''}`} />
@@ -741,12 +743,12 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                 </div>
 
                 {driveFileInfo ? (
-                  <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-lg p-3 text-xs text-emerald-900 space-y-1">
-                    <div className="font-semibold flex items-center justify-between">
-                      <span className="truncate">📁 {driveFileInfo.name}</span>
-                      <span className="text-[11px] text-emerald-700 font-mono">Hazır</span>
+                  <div className="bg-[#EDF6F0] border border-[#CFE7D8] rounded-xl p-3 text-xs text-[#15694B] space-y-1">
+                    <div className="font-semibold flex items-center justify-between gap-2">
+                      <span className="truncate">{driveFileInfo.name}</span>
+                      <span className="text-[11px] font-mono shrink-0">Hazır</span>
                     </div>
-                    <div className="text-[11px] text-emerald-700 flex items-center gap-1.5">
+                    <div className="text-[11px] text-[#15694B]/90 flex items-center gap-1.5 tabular-nums">
                       <Clock className="w-3.5 h-3.5 shrink-0" />
                       <span>
                         Son Kayıt:{' '}
@@ -761,16 +763,16 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
-                    Google Drive hesabınızda henüz kayıtlı bir Kuantum Pro2 yedeği bulunamadı. 
+                  <div className="bg-[#FEF7EC] border border-[#F5DEC0] rounded-xl p-3 text-xs text-[#92400E]">
+                    Google Drive hesabınızda henüz kayıtlı bir Kuantum Pro yedeği bulunamadı. 
                     Aşağıdaki <strong>"Drive'a Şimdi Kaydet"</strong> butonuna basarak ilk yedeğinizi oluşturabilirsiniz.
                   </div>
                 )}
 
                 {lastSyncTime && (
-                  <div className="text-[11px] text-slate-500 flex items-center justify-between px-1">
-                    <span>Bu cihazda son işlem saati:</span>
-                    <span className="font-semibold text-slate-700">{lastSyncTime}</span>
+                  <div className="text-[11px] text-[#717889] flex items-center justify-between px-1 tabular-nums">
+                    <span>Bu cihazda son işlem saati</span>
+                    <span className="font-semibold text-[#141926]">{lastSyncTime}</span>
                   </div>
                 )}
               </div>
@@ -797,7 +799,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                     });
                   }}
                   disabled={loading}
-                  className="px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50 touch-manipulation"
+                  className="btn-tactile px-4 py-3 rounded-xl bg-[#26356B] hover:bg-[#1B2652] text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 touch-manipulation cursor-pointer"
                 >
                   <CloudUpload className="w-4 h-4 shrink-0" />
                   <span>Drive'a Şimdi Kaydet</span>
@@ -817,7 +819,7 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                     });
                   }}
                   disabled={loading || !driveFileInfo}
-                  className="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50 touch-manipulation"
+                  className="btn-tactile px-4 py-3 rounded-xl bg-[#15694B] hover:bg-[#10533B] text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 touch-manipulation cursor-pointer"
                 >
                   <CloudDownload className="w-4 h-4 shrink-0" />
                   <span>Drive'dan Şimdi Yükle</span>
@@ -825,43 +827,43 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
               </div>
 
               {/* Auto Sync Switch */}
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+              <div className="p-3.5 bg-white rounded-xl border border-[#E6E3DC] flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-slate-800">
+                  <div className="text-xs font-bold text-[#141926]">
                     Otomatik Senkronizasyon
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-[#717889]">
                     Değişiklik yapıldığında arka planda Drive'a otomatik yedekler
                   </div>
                 </div>
-                <label className="relative inline-flex items-center cursor-pointer">
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
                   <input
                     type="checkbox"
                     checked={autoSyncEnabled}
                     onChange={(e) => handleToggleAutoSync(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                  <div className="w-11 h-6 bg-[#D5D0C5] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#E6E3DC] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#26356B]"></div>
                 </label>
               </div>
 
               {/* Multi-Device Instructions Guide */}
-              <div className="p-3.5 bg-blue-50/70 border border-blue-200/70 rounded-xl text-xs space-y-2 text-blue-900">
-                <div className="font-bold flex items-center gap-2 text-blue-950">
-                  <Laptop className="w-4 h-4 text-blue-700" />
+              <div className="p-3.5 bg-[#EDF0FA]/60 border border-[#C7D0EE] rounded-xl text-xs space-y-2 text-[#141926]">
+                <div className="font-bold flex items-center gap-2 text-[#26356B]">
+                  <Laptop className="w-4 h-4" />
                   <span>+</span>
-                  <Smartphone className="w-4 h-4 text-blue-700" />
+                  <Smartphone className="w-4 h-4" />
                   <span>Telefon ve Bilgisayarı Nasıl Eşitlersiniz?</span>
                 </div>
-                <ol className="list-decimal list-inside space-y-1 text-[11px] text-blue-800 leading-relaxed">
+                <ol className="list-decimal list-inside space-y-1 text-[11px] text-[#4B5263] leading-relaxed">
                   <li>
-                    <strong>Bilgisayarda:</strong> Programı hazırladıktan sonra yukarıdaki <em>"Drive'a Şimdi Kaydet"</em> butonuna basın.
+                    <strong className="text-[#141926]">Bilgisayarda:</strong> Programı hazırladıktan sonra <em>"Drive'a Şimdi Kaydet"</em> butonuna basın.
                   </li>
                   <li>
-                    <strong>Telefonda:</strong> Vercel veya web bağlantınızı açıp aynı Google hesabınızla giriş yapın.
+                    <strong className="text-[#141926]">Telefonda:</strong> Web bağlantınızı açıp aynı Google hesabınızla giriş yapın.
                   </li>
                   <li>
-                    <strong>Telefonda:</strong> <em>"Drive'dan Şimdi Yükle"</em> butonuna basarak tüm verileri saniyeler içinde telefonunuza aktarın.
+                    <strong className="text-[#141926]">Telefonda:</strong> <em>"Drive'dan Şimdi Yükle"</em> butonuna basarak tüm verileri saniyeler içinde aktarın.
                   </li>
                 </ol>
               </div>
@@ -872,14 +874,14 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-white px-4 py-3 border-t border-[#E6E3DC] flex items-center justify-between text-xs text-[#717889]">
           <span className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <ShieldCheck className="w-4 h-4 text-[#15694B]" />
             <span>Google Drive API v3</span>
           </span>
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 active:bg-slate-400 font-bold text-slate-700 transition-colors"
+            className="btn-tactile px-4 py-2 rounded-lg bg-[#F0EFEA] hover:bg-[#E6E3DC] font-semibold text-[#141926] transition-colors cursor-pointer"
           >
             Kapat
           </button>
@@ -888,34 +890,34 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
         {/* Mandatory User Confirmation Dialog for Destructive / Mutating Actions */}
         <AnimatePresence>
           {confirmModal && (
-            <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+            <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-[#141926]/60 backdrop-blur-xs">
               <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
+                initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                className="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-slate-200 space-y-4"
+                exit={{ opacity: 0, scale: 0.94 }}
+                className="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl border border-[#E6E3DC] space-y-4"
               >
-                <div className="flex items-center gap-3 text-amber-600">
-                  <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
-                    <AlertTriangle className="w-5 h-5 text-amber-600" />
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#FEF7EC] border border-[#F5DEC0] flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-5 h-5 text-[#B45309]" />
                   </div>
                   <div>
-                    <h4 className="font-bold text-slate-900 text-sm">
+                    <h4 className="font-bold text-[#141926] text-sm">
                       {confirmModal.title}
                     </h4>
-                    <span className="text-[11px] text-slate-400">Onay Gerekiyor</span>
+                    <span className="text-[11px] text-[#717889]">Onay Gerekiyor</span>
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-[#4B5263] leading-relaxed">
                   {confirmModal.description}
                 </p>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E6E3DC]">
                   <button
                     onClick={() => setConfirmModal(null)}
                     disabled={loading}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+                    className="px-3 py-2 rounded-xl text-xs font-semibold text-[#4B5263] hover:bg-[#F0EFEA] transition-colors cursor-pointer"
                   >
                     Vazgeç
                   </button>
@@ -928,10 +930,10 @@ export const GoogleDriveSyncModal: React.FC<GoogleDriveSyncModalProps> = ({
                       }
                     }}
                     disabled={loading}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold text-white shadow-xs transition-colors flex items-center gap-1.5 ${
+                    className={`btn-tactile px-4 py-2 rounded-xl text-xs font-semibold text-white transition-colors flex items-center gap-1.5 cursor-pointer ${
                       confirmModal.type === 'download' 
-                        ? 'bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700' 
-                        : 'bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700'
+                        ? 'bg-[#15694B] hover:bg-[#10533B]' 
+                        : 'bg-[#26356B] hover:bg-[#1B2652]'
                     }`}
                   >
                     {loading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}

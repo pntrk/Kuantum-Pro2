@@ -133,17 +133,17 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-5">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-3 sm:p-5">
+      <div className="bg-white rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-white border-b border-[#E6E3DC] text-[#141926] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center text-[#26356B] shrink-0">
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">Dağıtım Kalite Karnesi, Kısıt Profili ve Senaryolar</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-sm sm:text-base font-bold text-[#141926]">Dağıtım Kalite Karnesi, Kısıt Profili ve Senaryolar</h2>
+              <p className="text-xs text-[#717889]">
                 Ön fizibilite denetimi, 0–100 pedagojik kalite puanı ve 3 senaryo karşılaştırma stüdyosu
               </p>
             </div>
@@ -151,14 +151,15 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
+            className="w-8 h-8 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors"
+            aria-label="Kapat"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="px-6 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto shrink-0">
+        <div className="px-6 py-2.5 bg-[#F7F6F2] border-b border-[#E6E3DC] flex items-center gap-1.5 overflow-x-auto shrink-0">
           {[
             { id: 'quality' as const, label: 'Kalite Karnesi & Ön Denetim', icon: ShieldCheck },
             { id: 'constraints' as const, label: 'Pedagojik Kısıt Profili', icon: Sliders },
@@ -171,10 +172,10 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors shrink-0 cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                    ? 'bg-[#26356B] text-white'
+                    : 'bg-white text-[#4B5263] border border-[#E6E3DC] hover:bg-[#F0EFEA]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -590,7 +591,7 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
                     onClose();
                     onStartDistributeWithProfile(softProfile);
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer"
+                  className="btn-tactile px-5 py-2.5 rounded-xl bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors"
                 >
                   <Play className="w-4 h-4" />
                   Bu Profille Dağıtım Motorunu Çalıştır
@@ -631,7 +632,7 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
                   type="button"
                   disabled={scenarios.length >= 3}
                   onClick={handleSaveScenarioClick}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                  className="btn-tactile px-4 py-2 rounded-xl bg-[#26356B] hover:bg-[#1B2652] disabled:bg-[#D5D0C5] text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
                 >
                   <Plus className="w-4 h-4" />
                   Senaryo Kaydet
@@ -639,10 +640,10 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
               </div>
 
               {scenarios.length === 0 ? (
-                <div className="p-10 text-center rounded-2xl border border-dashed border-slate-300 space-y-2">
-                  <Layers className="w-8 h-8 text-slate-400 mx-auto" />
-                  <div className="text-sm font-bold text-slate-700">Henüz kayıtlı senaryo yok</div>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                <div className="p-10 text-center rounded-2xl border border-dashed border-[#D5D0C5] bg-[#F7F6F2]/50 space-y-2">
+                  <Layers className="w-8 h-8 text-[#717889] mx-auto" />
+                  <div className="text-sm font-bold text-[#141926]">Henüz kayıtlı senaryo yok</div>
+                  <p className="text-xs text-[#717889] max-w-md mx-auto">
                     Farklı kısıt profilleriyle dağıtım yapıp en fazla 3 senaryoyu kaydedin, kalite puanlarını yan yana kıyaslayıp en iyisini tek tıkla yayınlayın.
                   </p>
                 </div>
@@ -657,52 +658,52 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
                         key={sc.id}
                         className={`p-4 rounded-2xl border flex flex-col justify-between gap-4 ${
                           sc.published
-                            ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/20'
-                            : 'border-slate-200 bg-white'
+                            ? 'border-[#15694B] bg-[#EDF6F0]/45'
+                            : 'border-[#E6E3DC] bg-white'
                         }`}
                       >
                         <div className="space-y-3">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-sm font-bold text-slate-900 truncate">{sc.name}</div>
-                              <div className="text-[11px] text-slate-500 truncate">{sc.description}</div>
+                              <div className="text-sm font-bold text-[#141926] truncate">{sc.name}</div>
+                              <div className="text-[11px] text-[#717889] truncate">{sc.description}</div>
                             </div>
                             {sc.published ? (
-                              <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold shrink-0">
+                              <span className="px-2 py-0.5 rounded-md bg-[#15694B] text-white text-[10px] font-bold shrink-0">
                                 Yayında
                               </span>
                             ) : isBestScore ? (
-                              <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10px] font-bold shrink-0">
+                              <span className="px-2 py-0.5 rounded-md bg-[#EDF0FA] text-[#26356B] text-[10px] font-bold shrink-0">
                                 En Yüksek Puan
                               </span>
                             ) : null}
                           </div>
 
                           <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
-                            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                              <div className="text-[10px] text-slate-500">Kalite Puanı</div>
-                              <div className="text-lg font-black text-indigo-700">{sc.qualityScore}/100</div>
+                            <div className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#E6E3DC]">
+                              <div className="text-[10px] text-[#717889]">Kalite Puanı</div>
+                              <div className="text-lg font-extrabold text-[#26356B]">{sc.qualityScore}/100</div>
                             </div>
-                            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                              <div className="text-[10px] text-slate-500">Yerleşim</div>
-                              <div className="text-lg font-black text-slate-900">%{sc.placementRate}</div>
+                            <div className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#E6E3DC]">
+                              <div className="text-[10px] text-[#717889]">Yerleşim</div>
+                              <div className="text-lg font-extrabold text-[#141926]">%{sc.placementRate}</div>
                             </div>
-                            <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                              <div className="text-[10px] text-slate-500">Ort. Pencere</div>
-                              <div className="font-bold text-slate-800">{sc.avgTeacherGaps} s</div>
+                            <div className="p-2 rounded-xl bg-[#F7F6F2] border border-[#E6E3DC]">
+                              <div className="text-[10px] text-[#717889]">Ort. Pencere</div>
+                              <div className="font-bold text-[#141926]">{sc.avgTeacherGaps} s</div>
                             </div>
-                            <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                              <div className="text-[10px] text-slate-500">Boş Günlü Öğrt.</div>
-                              <div className="font-bold text-emerald-700">{sc.freeDayTeachers} kişi</div>
+                            <div className="p-2 rounded-xl bg-[#F7F6F2] border border-[#E6E3DC]">
+                              <div className="text-[10px] text-[#717889]">Boş Günlü Öğrt.</div>
+                              <div className="font-bold text-[#15694B]">{sc.freeDayTeachers} kişi</div>
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                        <div className="flex items-center gap-2 pt-2 border-t border-[#E6E3DC]">
                           <button
                             type="button"
                             onClick={() => onPublishScenario(sc.id)}
-                            className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                            className="btn-tactile flex-1 py-2 rounded-xl bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold cursor-pointer transition-colors"
                           >
                             {sc.published ? 'Yeniden Yükle' : 'Aktif Program Yayınla'}
                           </button>

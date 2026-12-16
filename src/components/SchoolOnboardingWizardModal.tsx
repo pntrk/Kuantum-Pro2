@@ -141,17 +141,17 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-[260] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-5">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[260] flex items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-3 sm:p-5">
+      <div className="bg-white rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-white border-b border-[#E6E3DC] text-[#141926] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center text-[#26356B] shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold tracking-tight text-slate-900">Yeni Okul Kurulum Sihirbazı</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-sm sm:text-base font-bold tracking-tight text-[#141926]">Yeni Okul Kurulum Sihirbazı</h2>
+              <p className="text-xs text-[#717889]">
                 4 adımda kurumunuza özel bağımsız çalışma alanı oluşturun
               </p>
             </div>
@@ -159,14 +159,15 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center transition-colors cursor-pointer"
+            aria-label="Kapat"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Stepper */}
-        <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 grid grid-cols-4 gap-2 shrink-0">
+        <div className="px-6 py-3 bg-[#F7F6F2] border-b border-[#E6E3DC] grid grid-cols-4 gap-2 shrink-0">
           {STEPS.map((s) => {
             const active = step === s.id;
             const done = step > s.id;
@@ -175,26 +176,26 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
                 key={s.id}
                 className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl border transition-colors ${
                   active
-                    ? 'bg-white border-indigo-300 shadow-2xs'
+                    ? 'bg-white border-[#C7D0EE]'
                     : done
-                      ? 'bg-emerald-50/70 border-emerald-200'
+                      ? 'bg-[#EDF6F0] border-[#CFE7D8]'
                       : 'bg-transparent border-transparent opacity-65'
                 }`}
               >
                 <div
                   className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                     done
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-[#15694B] text-white'
                       : active
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-200 text-slate-600'
+                        ? 'bg-[#26356B] text-white'
+                        : 'bg-[#E6E3DC] text-[#4B5263]'
                   }`}
                 >
                   {done ? <Check className="w-3.5 h-3.5" /> : s.id}
                 </div>
                 <div className="min-w-0 hidden sm:block">
-                  <div className="text-xs font-bold text-slate-900 truncate">{s.title}</div>
-                  <div className="text-[10px] text-slate-500 truncate">{s.subtitle}</div>
+                  <div className="text-xs font-bold text-[#141926] truncate">{s.title}</div>
+                  <div className="text-[10px] text-[#717889] truncate">{s.subtitle}</div>
                 </div>
               </div>
             );
@@ -377,10 +378,10 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
                         key={d}
                         type="button"
                         onClick={() => setActiveDaysCount(d)}
-                        className={`flex-1 py-2.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                        className={`flex-1 py-2.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
                           activeDaysCount === d
-                            ? 'bg-indigo-600 text-white border-indigo-600'
-                            : 'bg-white text-slate-700 border-slate-300'
+                            ? 'bg-[#26356B] text-white border-[#26356B]'
+                            : 'bg-white text-[#4B5263] border-[#E6E3DC] hover:bg-[#F7F6F2]'
                         }`}
                       >
                         {d} Gün ({d === 5 ? 'Pzt–Cum' : 'Pzt–Cmt'})
@@ -491,13 +492,13 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
                       onClick={() => setStartMode(opt.id)}
                       className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
                         selected
-                          ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-500/30'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                          ? 'border-[#26356B] bg-[#EDF0FA]/70'
+                          : 'border-[#E6E3DC] hover:border-[#D5D0C5] bg-white'
                       }`}
                     >
                       <div
                         className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                          selected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                          selected ? 'bg-[#26356B] text-white' : 'bg-[#F0EFEA] text-[#4B5263]'
                         }`}
                       >
                         <Icon className="w-4 h-4" />
@@ -559,11 +560,11 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-[#F7F6F2] border-t border-[#E6E3DC] flex items-center justify-between shrink-0">
           <button
             type="button"
             onClick={() => (step > 1 ? setStep(step - 1) : onClose())}
-            className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="btn-tactile px-4 py-2 rounded-xl border border-[#E6E3DC] bg-white hover:bg-[#F0EFEA] text-[#4B5263] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
             {step > 1 ? 'Geri' : 'Vazgeç'}
@@ -573,7 +574,7 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
             <button
               type="button"
               onClick={handleNext}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="btn-tactile px-5 py-2.5 rounded-xl bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               Devam Et
               <ChevronRight className="w-4 h-4" />
@@ -582,7 +583,7 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
             <button
               type="button"
               onClick={handleFinish}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="btn-tactile px-5 py-2.5 rounded-xl bg-[#15694B] hover:bg-[#10533B] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Check className="w-4 h-4" />
               Okulu Oluştur ve Başlat

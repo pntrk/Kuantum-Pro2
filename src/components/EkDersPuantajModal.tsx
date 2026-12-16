@@ -187,17 +187,17 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[255] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-2 sm:p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-[96vw] xl:max-w-7xl max-h-[94vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[255] flex items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-2 sm:p-4">
+      <div className="bg-white rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-[96vw] xl:max-w-7xl max-h-[94vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-3.5 bg-white border-b border-slate-200 text-slate-900 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-3.5 bg-white border-b border-[#E6E3DC] text-[#141926] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#EDF0FA] border border-[#C7D0EE] flex items-center justify-center text-[#26356B] shrink-0">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">MEB Ek Ders, Nöbet ve Vekalet Puantaj Merkezi</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-sm sm:text-base font-bold text-[#141926]">MEB Ek Ders, Nöbet ve Vekalet Puantaj Merkezi</h2>
+              <p className="text-xs text-[#717889]">
                 Haftalık ders programı + nöbet (+{payrollSettings.dutyWeeklyHours}s) + günlük vekaletler otomatik birleştirilir
               </p>
             </div>
@@ -207,7 +207,7 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
             <select
               value={month}
               onChange={(e) => setMonth(Number(e.target.value))}
-              className="h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 cursor-pointer"
+              className="h-9 px-3 rounded-lg bg-[#F7F6F2] border border-[#E6E3DC] text-xs font-semibold text-[#141926] outline-none focus:border-[#26356B] cursor-pointer"
             >
               {TURKISH_MONTH_NAMES.map((mName, idx) => (
                 <option key={mName} value={idx + 1}>
@@ -218,7 +218,7 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
             <select
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
-              className="h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 font-mono tabular-nums outline-none focus:border-indigo-500 cursor-pointer"
+              className="h-9 px-3 rounded-lg bg-[#F7F6F2] border border-[#E6E3DC] text-xs font-semibold text-[#141926] font-mono tabular-nums outline-none focus:border-[#26356B] cursor-pointer"
             >
               {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => (
                 <option key={y} value={y}>
@@ -241,9 +241,9 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                 });
                 showToast('KBS uyumlu aylık Ek Ders Excel cetveli indirildi.', 'success');
               }}
-              className="h-9 px-3.5 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="btn-tactile h-9 px-3.5 rounded-lg bg-[#EDF6F0] hover:bg-[#DFEFE5] border border-[#CFE7D8] text-[#15694B] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Download className="w-3.5 h-3.5 text-emerald-600" />
+              <Download className="w-3.5 h-3.5" />
               KBS Excel
             </button>
 
@@ -261,7 +261,7 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                   totals: report.totals,
                 })
               }
-              className="h-9 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="btn-tactile h-9 px-3.5 rounded-lg bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Printer className="w-3.5 h-3.5" />
               Resmi Yazdır
@@ -270,7 +270,8 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
+              className="w-8 h-8 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center cursor-pointer transition-colors"
+              aria-label="Kapat"
             >
               <X className="w-4 h-4" />
             </button>
@@ -278,12 +279,12 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
         </div>
 
         {/* Summary KPIs + Sub-tabs */}
-        <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="px-5 py-2.5 bg-[#F7F6F2] border-b border-[#E6E3DC] flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="inline-flex items-center p-0.5 rounded-xl bg-[#F0EFEA] border border-[#E6E3DC] gap-0.5">
             {[
               { id: 'matrix' as const, label: 'Aylık Puantaj Matrisi', icon: Calendar },
-              { id: 'covers' as const, label: `Vekalet Tebliğ Arşivi (${coverArchive.length})`, icon: ClipboardList },
-              { id: 'rules' as const, label: 'MEB Kuralları & İzin/Rapor', icon: Settings2 },
+              { id: 'covers' as const, label: `Vekalet Arşivi (${coverArchive.length})`, icon: ClipboardList },
+              { id: 'rules' as const, label: 'Kurallar & İzin/Rapor', icon: Settings2 },
             ].map((t) => {
               const Icon = t.icon;
               return (
@@ -291,10 +292,10 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
                     activeTab === t.id
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      ? 'bg-[#26356B] text-white shadow-xs'
+                      : 'text-[#4B5263] hover:text-[#141926]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -304,83 +305,87 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
-            <span className="text-slate-600">
-              Ders: <strong className="text-slate-900">{report.totals.lesson}s</strong>
+          <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums text-[#4B5263]">
+            <span>
+              Ders <strong className="text-[#141926]">{report.totals.lesson}s</strong>
             </span>
-            <span className="text-slate-600">
-              Nöbet: <strong className="text-slate-900">{report.totals.duty}s</strong>
+            <span className="text-[#D5D0C5]">·</span>
+            <span>
+              Nöbet <strong className="text-[#141926]">{report.totals.duty}s</strong>
             </span>
-            <span className="text-slate-600">
-              Vekalet: <strong className="text-indigo-700">{report.totals.cover}s</strong>
+            <span className="text-[#D5D0C5]">·</span>
+            <span>
+              Vekalet <strong className="text-[#26356B]">{report.totals.cover}s</strong>
             </span>
-            <span className="text-slate-600">
-              Hazırlık+Rehb.: <strong className="text-slate-900">{report.totals.prep + report.totals.guidance}s</strong>
+            <span className="text-[#D5D0C5]">·</span>
+            <span>
+              Haz.+Rehb. <strong className="text-[#141926]">{report.totals.prep + report.totals.guidance}s</strong>
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 font-black text-indigo-800">
-              Toplam: {report.totals.grand} saat
+            <span className="text-[#D5D0C5]">·</span>
+            <span className="font-bold text-[#26356B]">
+              Toplam {report.totals.grand} saat
             </span>
           </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-auto p-4">
+        <div className="flex-1 overflow-auto p-4 bg-[#F7F6F2]/50">
           {activeTab === 'matrix' && (
-            <div className="border border-slate-200 rounded-xl overflow-auto max-h-[66vh]">
+            <div className="border border-[#E6E3DC] rounded-xl overflow-auto max-h-[66vh] bg-white">
               <table className="w-full border-collapse text-[11px] tabular-nums">
-                <thead className="sticky top-0 z-20 bg-slate-900 text-white">
+                <thead className="sticky top-0 z-20 bg-[#F0EFEA] text-[#141926] border-b border-[#D5D0C5]">
                   <tr>
-                    <th className="sticky left-0 z-30 bg-slate-900 py-2 px-3 text-left min-w-[170px] border-r border-slate-700">
+                    <th className="sticky left-0 z-30 bg-[#F0EFEA] py-2.5 px-3 text-left min-w-[175px] border-r border-[#D5D0C5] font-bold">
                       Öğretmen
                     </th>
                     {report.days.map((d) => (
                       <th
                         key={d.day}
                         title={d.holidayName || `${d.dateKey} (${d.weekdayShort})`}
-                        className={`py-1.5 px-1 text-center min-w-[30px] border-r border-slate-800 ${
+                        className={`py-1.5 px-1 text-center min-w-[30px] border-r border-[#E6E3DC] ${
                           d.isWeekend
-                            ? 'bg-slate-800 text-slate-400'
+                            ? 'bg-[#E6E3DC]/70 text-[#717889]'
                             : d.holidayName
-                              ? 'bg-amber-800 text-amber-100'
-                              : ''
+                              ? 'bg-[#FEF7EC] text-[#B45309]'
+                              : 'text-[#141926]'
                         }`}
                       >
                         <div className="font-bold leading-none">{d.day}</div>
-                        <div className="text-[9px] opacity-75 mt-0.5">{d.weekdayShort[0]}</div>
+                        <div className="text-[9px] text-[#717889] mt-0.5">{d.weekdayShort[0]}</div>
                       </th>
                     ))}
-                    <th className="py-2 px-2 text-right bg-slate-800">Ders</th>
-                    <th className="py-2 px-2 text-right bg-slate-800">Nöb</th>
-                    <th className="py-2 px-2 text-right bg-slate-800">Vek</th>
-                    <th className="py-2 px-2 text-right bg-slate-800">Haz</th>
-                    <th className="py-2 px-2 text-right bg-slate-800">Reh</th>
-                    <th className="py-2 px-2.5 text-right bg-indigo-700">TOP</th>
+                    <th className="py-2 px-2 text-right bg-[#EAE7DF] text-[#4B5263] font-bold">Ders</th>
+                    <th className="py-2 px-2 text-right bg-[#EAE7DF] text-[#4B5263] font-bold">Nöb</th>
+                    <th className="py-2 px-2 text-right bg-[#EAE7DF] text-[#4B5263] font-bold">Vek</th>
+                    <th className="py-2 px-2 text-right bg-[#EAE7DF] text-[#4B5263] font-bold">Haz</th>
+                    <th className="py-2 px-2 text-right bg-[#EAE7DF] text-[#4B5263] font-bold">Reh</th>
+                    <th className="py-2 px-2.5 text-right bg-[#26356B] text-white font-bold">TOP</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#EFECE6]">
                   {report.rows.map((row) => (
-                    <tr key={row.teacher} className="hover:bg-slate-50">
-                      <td className="sticky left-0 z-10 bg-white py-1.5 px-3 font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
+                    <tr key={row.teacher} className="hover:bg-[#F7F6F2]/70 transition-colors">
+                      <td className="sticky left-0 z-10 bg-white py-1.5 px-3 font-semibold text-[#141926] border-r border-[#E6E3DC] whitespace-nowrap">
                         <div>{row.teacher}</div>
-                        <div className="text-[9px] text-slate-400">
-                          Haftalık {row.weeklyScheduledHours}s • Maaş K.: {row.salaryBaseHours}s
+                        <div className="text-[9px] text-[#717889]">
+                          Haftalık {row.weeklyScheduledHours}s · Maaş K. {row.salaryBaseHours}s
                         </div>
                       </td>
                       {row.dailyCells.map((dc, di) => {
                         const dMeta = report.days[di];
                         const bg = dMeta.isWeekend
-                          ? 'bg-slate-100/80 text-slate-400'
+                          ? 'bg-[#F0EFEA]/70 text-[#9CA3AF]'
                           : dMeta.holidayName
-                            ? 'bg-amber-50 text-amber-700'
+                            ? 'bg-[#FEF7EC] text-[#B45309]'
                             : dc.tag
-                              ? 'bg-rose-50 text-rose-700'
+                              ? 'bg-[#FEF2F2] text-[#B91C1C]'
                               : dc.isManualOverride
-                                ? 'bg-indigo-50 text-indigo-800'
+                                ? 'bg-[#EDF0FA] text-[#26356B]'
                                 : '';
                         return (
                           <td
                             key={dc.day}
-                            className={`p-0.5 text-center border-r border-slate-100 ${bg}`}
+                            className={`p-0.5 text-center border-r border-[#EFECE6] ${bg}`}
                             title={
                               dMeta.holidayName
                                 ? dMeta.holidayName
@@ -388,7 +393,7 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                             }
                           >
                             {dMeta.isWeekend ? (
-                              <span className="text-[9px] text-slate-300">—</span>
+                              <span className="text-[9px] text-[#C8C3B8]">—</span>
                             ) : dMeta.holidayName ? (
                               <span className="text-[9px] font-bold">T</span>
                             ) : (
@@ -408,20 +413,20 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                                     handleCellOverride(row.teacher, dc.day, v);
                                   }
                                 }}
-                                className="w-7 text-center bg-transparent text-[11px] font-semibold focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 rounded py-0.5"
+                                className="w-7 text-center bg-transparent text-[11px] font-semibold focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#26356B] rounded py-0.5"
                               />
                             )}
                           </td>
                         );
                       })}
-                      <td className="py-1.5 px-2 text-right text-slate-700">{row.totalLessonEkDers}</td>
-                      <td className="py-1.5 px-2 text-right text-slate-700">{row.totalDutyEkDers}</td>
-                      <td className="py-1.5 px-2 text-right font-semibold text-indigo-700">
+                      <td className="py-1.5 px-2 text-right text-[#4B5263]">{row.totalLessonEkDers}</td>
+                      <td className="py-1.5 px-2 text-right text-[#4B5263]">{row.totalDutyEkDers}</td>
+                      <td className="py-1.5 px-2 text-right font-semibold text-[#26356B]">
                         {row.totalCoverEkDers}
                       </td>
-                      <td className="py-1.5 px-2 text-right text-slate-700">{row.totalPrepEkDers}</td>
-                      <td className="py-1.5 px-2 text-right text-slate-700">{row.totalGuidanceEkDers}</td>
-                      <td className="py-1.5 px-2.5 text-right font-black text-indigo-900 bg-indigo-50/70">
+                      <td className="py-1.5 px-2 text-right text-[#4B5263]">{row.totalPrepEkDers}</td>
+                      <td className="py-1.5 px-2 text-right text-[#4B5263]">{row.totalGuidanceEkDers}</td>
+                      <td className="py-1.5 px-2.5 text-right font-extrabold text-[#26356B] bg-[#EDF0FA]/70">
                         {row.grandTotalEkDers}
                       </td>
                     </tr>
@@ -433,12 +438,12 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
 
           {activeTab === 'covers' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-[#141926]">
                     {TURKISH_MONTH_NAMES[month - 1]} {year} Vekalet ve Tebliğ Onay Arşivi
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#717889]">
                     Nöbet Asistanı’ndan atanan tüm vekalet dersleri ve öğretmen mobil portalındaki dijital &ldquo;Tebliğ Aldım&rdquo; onay saatleri burada arşivlenir.
                   </p>
                 </div>
@@ -453,16 +458,16 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                       items: coverArchive,
                     })
                   }
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="btn-tactile px-4 py-2 rounded-xl bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Tebliğ Arşivini Yazdır / PDF
                 </button>
               </div>
 
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="border border-[#E6E3DC] rounded-xl overflow-hidden bg-white">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 uppercase">
+                  <thead className="bg-[#F0EFEA] border-b border-[#E6E3DC] text-[11px] text-[#4B5263] uppercase">
                     <tr>
                       <th className="py-2.5 px-3">Tarih</th>
                       <th className="py-2.5 px-3">Ders Saati</th>
@@ -472,19 +477,19 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                       <th className="py-2.5 px-3">Tebliğ Durumu</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 tabular-nums">
+                  <tbody className="divide-y divide-[#EFECE6] tabular-nums">
                     {coverArchive.map((item) => (
-                      <tr key={item.slotKey} className="hover:bg-slate-50">
-                        <td className="py-2 px-3 font-semibold text-slate-700">{item.date}</td>
+                      <tr key={item.slotKey} className="hover:bg-[#F7F6F2]/70">
+                        <td className="py-2 px-3 font-semibold text-[#4B5263]">{item.date}</td>
                         <td className="py-2 px-3">{item.period}. Ders</td>
-                        <td className="py-2 px-3 text-slate-600">{item.absentTeacher}</td>
-                        <td className="py-2 px-3 font-bold text-slate-900">{item.coverTeacher}</td>
-                        <td className="py-2 px-3 text-slate-700">
+                        <td className="py-2 px-3 text-[#4B5263]">{item.absentTeacher}</td>
+                        <td className="py-2 px-3 font-bold text-[#141926]">{item.coverTeacher}</td>
+                        <td className="py-2 px-3 text-[#4B5263]">
                           {item.className} — {item.subject}
                         </td>
                         <td className="py-2 px-3">
                           {item.acknowledgedAt ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                            <span className="inline-flex items-center gap-1 text-[#15694B] font-semibold">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               Tebliğ Aldı (
                               {new Date(item.acknowledgedAt).toLocaleTimeString('tr-TR', {
@@ -494,14 +499,14 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                               )
                             </span>
                           ) : (
-                            <span className="text-amber-700 font-semibold">Onay Bekliyor</span>
+                            <span className="text-[#B45309] font-semibold">Onay Bekliyor</span>
                           )}
                         </td>
                       </tr>
                     ))}
                     {coverArchive.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="py-8 text-center text-slate-400">
+                        <td colSpan={6} className="py-8 text-center text-[#717889]">
                           Seçili ay için kayıtlı vekalet görevlendirmesi bulunamadı.
                         </td>
                       </tr>
@@ -513,13 +518,13 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
           )}
 
           {activeTab === 'rules' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* MEB Parameters */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                <h3 className="text-sm font-bold text-slate-900">MEB Ek Ders Hesaplama Kuralları</h3>
+              <div className="p-5 rounded-2xl bg-white border border-[#E6E3DC] space-y-4">
+                <h3 className="text-sm font-bold text-[#141926]">MEB Ek Ders Hesaplama Kuralları</h3>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-[#4B5263] mb-1">
                       Branş Maaş Karşılığı (Saat)
                     </label>
                     <input
@@ -533,11 +538,11 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                           defaultBranchSalaryHours: Number(e.target.value) || 15,
                         })
                       }
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6E3DC] bg-[#F7F6F2] focus:bg-white focus:border-[#26356B] outline-none text-sm tabular-nums transition-colors"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label className="block text-xs font-semibold text-[#4B5263] mb-1">
                       Nöbet Ek Dersi (Haftalık)
                     </label>
                     <input
@@ -551,13 +556,13 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                           dutyWeeklyHours: Number(e.target.value) || 3,
                         })
                       }
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6E3DC] bg-[#F7F6F2] focus:bg-white focus:border-[#26356B] outline-none text-sm tabular-nums transition-colors"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2.5 pt-2">
-                  <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[#141926] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={payrollSettings.includePrepPlanning}
@@ -567,11 +572,11 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                           includePrepPlanning: e.target.checked,
                         })
                       }
-                      className="rounded accent-indigo-600"
+                      className="rounded accent-[#26356B]"
                     />
                     Hazırlık ve Planlama (Fiili girilen her 10 ders saatine +1 saat)
                   </label>
-                  <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[#141926] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={payrollSettings.includeGuidanceBonus}
@@ -581,7 +586,7 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                           includeGuidanceBonus: e.target.checked,
                         })
                       }
-                      className="rounded accent-indigo-600"
+                      className="rounded accent-[#26356B]"
                     />
                     Sınıf Rehber Öğretmenliği (+2 saat / hafta)
                   </label>
@@ -589,13 +594,13 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
               </div>
 
               {/* Leave & Deduction Manager */}
-              <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4">
-                <h3 className="text-sm font-bold text-slate-900">Rapor / İzin / Görevli Kesinti Kaydı</h3>
+              <div className="p-5 rounded-2xl bg-white border border-[#E6E3DC] space-y-4">
+                <h3 className="text-sm font-bold text-[#141926]">Rapor / İzin / Görevli Kesinti Kaydı</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <select
                     value={leaveTeacher || teachers[0] || ''}
                     onChange={(e) => setLeaveTeacher(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                    className="px-3 py-2 rounded-xl border border-[#E6E3DC] text-xs bg-[#F7F6F2] focus:bg-white focus:border-[#26356B] outline-none"
                   >
                     {teachers.map((t) => (
                       <option key={t} value={t}>
@@ -607,12 +612,12 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                     type="date"
                     value={leaveDate}
                     onChange={(e) => setLeaveDate(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white tabular-nums"
+                    className="px-3 py-2 rounded-xl border border-[#E6E3DC] text-xs bg-[#F7F6F2] focus:bg-white focus:border-[#26356B] outline-none tabular-nums"
                   />
                   <select
                     value={leaveType}
                     onChange={(e) => setLeaveType(e.target.value as 'rapor' | 'izin' | 'gorevli')}
-                    className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                    className="px-3 py-2 rounded-xl border border-[#E6E3DC] text-xs bg-[#F7F6F2] focus:bg-white focus:border-[#26356B] outline-none"
                   >
                     <option value="rapor">Rapor (R)</option>
                     <option value="izin">İzinli (İ)</option>
@@ -625,41 +630,41 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                     value={leaveNote}
                     onChange={(e) => setLeaveNote(e.target.value)}
                     placeholder="Kısa açıklama (Örn: Sağlık raporu)"
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                    className="flex-1 px-3 py-2 rounded-xl border border-[#E6E3DC] bg-[#F7F6F2] focus:bg-white focus:border-[#26356B] outline-none text-xs"
                   />
                   <button
                     type="button"
                     onClick={handleAddLeave}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    className="btn-tactile px-4 py-2 rounded-xl bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Ekle
                   </button>
                 </div>
 
-                <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto border border-slate-100 rounded-xl">
+                <div className="divide-y divide-[#EFECE6] max-h-48 overflow-y-auto border border-[#E6E3DC] rounded-xl">
                   {(payrollSettings.customDeductions || []).map((lv) => (
                     <div
                       key={lv.id}
-                      className="px-3 py-2 flex items-center justify-between text-xs bg-slate-50/50"
+                      className="px-3 py-2 flex items-center justify-between text-xs bg-[#F7F6F2]/50"
                     >
                       <div>
-                        <span className="font-bold text-slate-900">{lv.teacher}</span>
-                        <span className="text-slate-500 ml-2 tabular-nums">{lv.date}</span>
-                        <span className="ml-2 font-bold text-rose-700 uppercase">{lv.type}</span>
-                        {lv.note && <span className="text-slate-500 ml-2">({lv.note})</span>}
+                        <span className="font-bold text-[#141926]">{lv.teacher}</span>
+                        <span className="text-[#717889] ml-2 tabular-nums">{lv.date}</span>
+                        <span className="ml-2 font-bold text-[#B91C1C] uppercase">{lv.type}</span>
+                        {lv.note && <span className="text-[#717889] ml-2">({lv.note})</span>}
                       </div>
                       <button
                         type="button"
                         onClick={() => handleRemoveLeave(lv.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        className="p-1 text-[#717889] hover:text-[#B91C1C] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ))}
                   {(payrollSettings.customDeductions || []).length === 0 && (
-                    <div className="py-5 text-center text-xs text-slate-400">
+                    <div className="py-5 text-center text-xs text-[#717889]">
                       Henüz manuel rapor/izin kaydı eklenmedi.
                     </div>
                   )}

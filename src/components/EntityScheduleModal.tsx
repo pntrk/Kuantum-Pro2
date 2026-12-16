@@ -1135,13 +1135,13 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
 
           {/* Floating Zero-Layout-Shift Status Banner when Dragging */}
           {interactionMode === 'edit' && activeDrag && (
-            <div className="fixed bottom-5 left-1/2 -translate-x-1/2 max-w-[90vw] px-4 py-2.5 rounded-xl bg-slate-900/95 backdrop-blur-md text-white flex flex-wrap items-center justify-center gap-3 text-xs shadow-2xl border border-slate-700 z-[150] pointer-events-none">
+            <div className="fixed bottom-5 left-1/2 -translate-x-1/2 max-w-[90vw] px-4 py-2.5 rounded-xl bg-white/95 backdrop-blur-md text-[#141926] flex flex-wrap items-center justify-center gap-3 text-xs shadow-2xl border border-[#C7D0EE] z-[150] pointer-events-none">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-400">Sürüklenen:</span>
-                <strong className="font-bold text-white">
+                <span className="font-semibold text-[#717889]">Sürüklenen:</span>
+                <strong className="font-bold text-[#26356B]">
                   {activeDrag.cardData?.subject || 'Ders'}
                 </strong>
-                <span className="text-slate-300 tabular-nums">
+                <span className="text-[#4B5263] tabular-nums">
                   ({activeDrag.blockSize} saat
                   {normalizedType === 'teacher' && activeDrag.cardData?.classes?.length
                     ? ` · ${activeDrag.cardData.classes.join(', ')}`
@@ -1152,36 +1152,36 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                 </span>
               </div>
               {hoveredCell ? (
-                <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 rounded-lg border border-slate-700">
-                  <span className="text-slate-300 tabular-nums">
+                <div className="flex items-center gap-2 bg-[#F7F6F2] px-3 py-1 rounded-lg border border-[#E6E3DC]">
+                  <span className="text-[#4B5263] tabular-nums">
                     {schoolSettings.weekDays[hoveredCell.absDIdx]?.name}{' '}
                     {hoveredCell.pIdx + 1}. Ders:
                   </span>
                   {hoveredCell.evaluation.status === 'valid' && (
-                    <span className="flex items-center gap-1 text-emerald-300 font-semibold">
+                    <span className="flex items-center gap-1 text-[#15694B] font-semibold">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Uygun — Bırakarak Taşı
                     </span>
                   )}
                   {hoveredCell.evaluation.status === 'swap' && (
-                    <span className="flex items-center gap-1 text-amber-300 font-semibold">
+                    <span className="flex items-center gap-1 text-[#B45309] font-semibold">
                       <ArrowLeftRight className="w-3.5 h-3.5" />
                       {hoveredCell.evaluation.reason || 'Takas / Havuza Al'}
                     </span>
                   )}
                   {hoveredCell.evaluation.status === 'invalid' && (
-                    <span className="flex items-center gap-1 text-rose-300 font-semibold">
+                    <span className="flex items-center gap-1 text-[#B91C1C] font-semibold">
                       <AlertCircle className="w-3.5 h-3.5" />
                       {hoveredCell.evaluation.reason || 'Uygun değil'}
                     </span>
                   )}
                 </div>
               ) : isPoolDropOver ? (
-                <span className="text-amber-300 font-semibold">
+                <span className="text-[#B45309] font-semibold">
                   Bırakarak havuza çıkar
                 </span>
               ) : (
-                <span className="text-slate-300">
+                <span className="text-[#717889]">
                   Yeşil: Uygun · Sarı: Takas / Havuza Al · Esc: İptal
                 </span>
               )}
@@ -1191,17 +1191,17 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
           {/* Left: Weekly Timetable Grid */}
           <div
             ref={modalGridScrollRef}
-            className="flex-1 p-4 sm:p-5 overflow-auto custom-scrollbar border-b md:border-b-0 md:border-r border-slate-200 bg-white"
+            className="flex-1 p-4 sm:p-5 overflow-auto custom-scrollbar border-b md:border-b-0 md:border-r border-[#E6E3DC] bg-white"
           >
             {/* Click-to-Move Status Banner (only shown for click selection, never shifts table during drag) */}
             {interactionMode === 'edit' && selectedMove && !activeDrag && (
-              <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+              <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-[#26356B] text-white flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-semibold text-slate-300">Taşımak için seçili:</span>
+                  <span className="font-medium text-white/75">Taşımak için seçili:</span>
                   <strong className="font-bold text-white">
                     {selectedMove.cardData?.subject || 'Ders'}
                   </strong>
-                  <span className="text-slate-300 tabular-nums">
+                  <span className="text-white/80 tabular-nums">
                     ({selectedMove.blockSize} saat
                     {normalizedType === 'teacher' && selectedMove.cardData?.classes?.length
                       ? ` · ${selectedMove.cardData.classes.join(', ')}`
@@ -1955,8 +1955,8 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                             onClick={() => toggleMultiSelectModal('teachers', t)}
                             className={`px-2 py-1 text-[11px] rounded-md font-semibold transition-colors cursor-pointer ${
                               modalPoolForm.teachers.includes(t)
-                                ? 'bg-indigo-600 text-white'
-                                : 'bg-white border border-slate-200 hover:bg-indigo-50 text-slate-700'
+                                ? 'bg-[#26356B] text-white'
+                                : 'bg-white border border-[#E6E3DC] hover:bg-[#EDF0FA] text-[#4B5263]'
                             }`}
                           >
                             {t}
@@ -1969,7 +1969,7 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                   {normalizedType !== 'class' && (
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <span className="text-[11px] font-semibold text-slate-600">
+                        <span className="text-[11px] font-semibold text-[#4B5263]">
                           Sınıflar *
                         </span>
                         <div className="flex items-center gap-1.5 text-[10px]">
@@ -1981,7 +1981,7 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                                 classes: [...classes],
                               }))
                             }
-                            className="font-semibold text-indigo-600 hover:underline cursor-pointer"
+                            className="font-semibold text-[#26356B] hover:underline cursor-pointer"
                           >
                             Tümü
                           </button>
@@ -1993,13 +1993,13 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                                 classes: [],
                               }))
                             }
-                            className="font-semibold text-slate-500 hover:underline cursor-pointer"
+                            className="font-semibold text-[#717889] hover:underline cursor-pointer"
                           >
                             Temizle
                           </button>
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto custom-scrollbar border border-slate-200 p-1.5 rounded-lg bg-slate-50">
+                      <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto custom-scrollbar border border-[#E6E3DC] p-1.5 rounded-lg bg-[#F7F6F2]">
                         {classes.map((c) => (
                           <button
                             key={c}
@@ -2007,8 +2007,8 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                             onClick={() => toggleMultiSelectModal('classes', c)}
                             className={`px-2 py-1 text-[11px] rounded-md font-semibold transition-colors cursor-pointer ${
                               modalPoolForm.classes.includes(c)
-                                ? 'bg-indigo-600 text-white'
-                                : 'bg-white border border-slate-200 hover:bg-indigo-50 text-slate-700'
+                                ? 'bg-[#26356B] text-white'
+                                : 'bg-white border border-[#E6E3DC] hover:bg-[#EDF0FA] text-[#4B5263]'
                             }`}
                           >
                             {c}
@@ -2021,7 +2021,7 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                   {normalizedType !== 'room' && (
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <span className="text-[11px] font-semibold text-slate-600">
+                        <span className="text-[11px] font-semibold text-[#4B5263]">
                           Derslikler
                         </span>
                         {rooms.length > 0 && (
@@ -2033,15 +2033,15 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                                 rooms: [],
                               }))
                             }
-                            className="text-[10px] font-semibold text-slate-500 hover:underline cursor-pointer"
+                            className="text-[10px] font-semibold text-[#717889] hover:underline cursor-pointer"
                           >
                             Temizle
                           </button>
                         )}
                       </div>
-                      <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto custom-scrollbar border border-slate-200 p-1.5 rounded-lg bg-slate-50">
+                      <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto custom-scrollbar border border-[#E6E3DC] p-1.5 rounded-lg bg-[#F7F6F2]">
                         {rooms.length === 0 ? (
-                          <span className="text-[11px] text-slate-400 p-1">
+                          <span className="text-[11px] text-[#717889] p-1">
                             Tanımlı derslik yok
                           </span>
                         ) : (
@@ -2052,8 +2052,8 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                               onClick={() => toggleMultiSelectModal('rooms', r)}
                               className={`px-2 py-1 text-[11px] rounded-md font-semibold transition-colors cursor-pointer ${
                                 modalPoolForm.rooms.includes(r)
-                                  ? 'bg-indigo-600 text-white'
-                                  : 'bg-white border border-slate-200 hover:bg-indigo-50 text-slate-700'
+                                  ? 'bg-[#26356B] text-white'
+                                  : 'bg-white border border-[#E6E3DC] hover:bg-[#EDF0FA] text-[#4B5263]'
                               }`}
                             >
                               {r}
@@ -2076,7 +2076,7 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                             editingId: null,
                           }))
                         }
-                        className="px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                        className="px-3 py-2 text-xs font-semibold text-[#4B5263] hover:bg-[#E6E3DC] bg-[#F0EFEA] rounded-lg transition-colors cursor-pointer"
                       >
                         İptal
                       </button>
@@ -2084,7 +2084,7 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
                     <button
                       type="button"
                       onClick={handleModalCreatePoolCard}
-                      className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2 px-3 text-xs font-semibold transition-colors cursor-pointer"
+                      className="btn-tactile flex-1 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-lg py-2 px-3 text-xs font-semibold transition-colors cursor-pointer"
                     >
                       {modalPoolForm.editingId ? 'Kartı Güncelle' : 'Havuza Ekle'}
                     </button>
@@ -2094,47 +2094,47 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
             </div>
 
             {/* Placed Lessons Summary List */}
-            <div className="bg-white border border-slate-200 rounded-xl p-3">
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                <h4 className="font-semibold text-slate-800 text-xs flex items-center gap-1.5">
-                  <Book className="w-3.5 h-3.5 text-indigo-600" />
+            <div className="bg-white border border-[#E6E3DC] rounded-xl p-3">
+              <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#EFECE6]">
+                <h4 className="font-semibold text-[#141926] text-xs flex items-center gap-1.5">
+                  <Book className="w-3.5 h-3.5 text-[#26356B]" />
                   <span>Programdaki Dersler</span>
                 </h4>
-                <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                <span className="text-xs font-semibold text-[#717889] tabular-nums">
                   {uniquePlacedCards.length} kart
                 </span>
               </div>
               <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto custom-scrollbar pr-0.5">
                 {uniquePlacedCards.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-2 text-center">
+                  <p className="text-xs text-[#717889] py-2 text-center">
                     Henüz yerleşmiş ders yok.
                   </p>
                 ) : (
                   uniquePlacedCards.map((blk, i) => (
                     <div
                       key={i}
-                      className="text-xs p-2 bg-slate-50/70 border border-slate-200/80 rounded-lg flex items-center justify-between gap-2 group hover:border-indigo-300 transition-colors"
+                      className="text-xs p-2 bg-[#F7F6F2]/75 border border-[#E6E3DC] rounded-lg flex items-center justify-between gap-2 group hover:border-[#C7D0EE] transition-colors"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-slate-800 truncate">
+                        <div className="font-semibold text-[#141926] truncate">
                           {blk.other}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">
+                        <div className="text-[11px] text-[#717889] truncate">
                           {blk.subject}
                         </div>
                       </div>
                       <div className="text-right shrink-0 tabular-nums">
-                        <div className="font-semibold text-indigo-700 text-[11px]">
+                        <div className="font-semibold text-[#26356B] text-[11px]">
                           {blk.day}
                         </div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[10px] text-[#717889]">
                           {blk.hour}. Ders{blk.hours > 1 ? ` (${blk.hours}s)` : ''}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => onEjectCell(typeKey, name, blk.dIdx, blk.pIdx)}
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded text-rose-600 hover:bg-rose-50 transition-all cursor-pointer shrink-0"
+                        className="opacity-0 group-hover:opacity-100 p-1 rounded text-[#B91C1C] hover:bg-[#FEF2F2] transition-all cursor-pointer shrink-0"
                         title="Havuza Al"
                       >
                         <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -2148,14 +2148,14 @@ export const EntityScheduleModal: React.FC<EntityScheduleModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
-          <span className="text-xs text-slate-500 hidden sm:inline">
+        <div className="px-4 sm:px-5 py-3 border-t border-[#E6E3DC] bg-[#F7F6F2] flex items-center justify-between gap-3 shrink-0">
+          <span className="text-xs text-[#717889] hidden sm:inline">
             Yapılan tüm sürükle-bırak ve kısıt değişiklikleri anında ana programa yansır.
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-auto px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold text-xs transition-colors cursor-pointer"
+            className="btn-tactile w-full sm:w-auto px-5 py-2 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-lg font-semibold text-xs transition-colors cursor-pointer"
           >
             Tamamla ve Kapat
           </button>

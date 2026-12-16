@@ -2724,7 +2724,7 @@ export function ExportReportingModal({
                 type="button"
                 onClick={generatePDF}
                 disabled={isExportingPDF}
-                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 rounded-lg text-xs font-semibold disabled:opacity-60 cursor-pointer transition-colors"
+                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-[#26356B] hover:bg-[#1B2652] text-white px-3.5 rounded-lg text-xs font-semibold disabled:opacity-60 cursor-pointer transition-colors btn-tactile"
                 title={
                   exportType === "school"
                     ? `${schoolPaperSize.toUpperCase()} Yatay Vektörel PDF İndir`
@@ -2854,8 +2854,8 @@ export function ExportReportingModal({
                                   }}
                                   className={`px-3 py-1.5 text-[11px] rounded-lg font-extrabold transition-all shadow-2xs cursor-pointer ${
                                     selectedEntities.includes(item)
-                                      ? "bg-indigo-600 text-white shadow-xs ring-2 ring-indigo-200 ring-offset-1"
-                                      : "bg-white border border-slate-300 hover:bg-indigo-50 hover:border-indigo-200 text-slate-700 font-bold"
+                                      ? "bg-[#26356B] text-white shadow-xs ring-2 ring-[#C7D0EE] ring-offset-1"
+                                      : "bg-white border border-[#D5D0C5] hover:bg-[#EDF0FA] hover:border-[#C7D0EE] text-[#141926] font-bold"
                                   }`}
                                 >
                                   {item}
@@ -2876,15 +2876,15 @@ export function ExportReportingModal({
                 {/* Mobile View: Single Select for Preview + Mode Selector */}
                 <div className="flex sm:hidden flex-col w-full gap-2">
                   <div className="flex items-center justify-between mb-0.5">
-                    <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-indigo-600"></span>
+                    <span className="text-xs font-bold text-[#141926] flex items-center gap-1.5">
                       {exportType === "teacher" ? "Öğretmen Seçimi" : "Sınıf Seçimi"}
                     </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-full">
-                        {selectedEntities[0] ? calculateEntityTotalHours(selectedEntities[0]) : 0} Saat Ders
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#717889] tabular-nums">
+                      <span className="font-semibold text-[#26356B]">
+                        {selectedEntities[0] ? calculateEntityTotalHours(selectedEntities[0]) : 0} Saat
                       </span>
-                      <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                      <span>·</span>
+                      <span>
                         {currentEntityIndex >= 0 ? currentEntityIndex + 1 : 1}/{currentEntityList.length}
                       </span>
                     </div>
@@ -2894,13 +2894,13 @@ export function ExportReportingModal({
                       type="button"
                       onClick={handlePrevEntity}
                       title="Önceki"
-                      className="p-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 active:scale-95 text-slate-700 transition-all shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer shadow-2xs"
+                      className="p-2.5 rounded-xl border border-[#D5D0C5] bg-white hover:bg-[#F7F6F2] text-[#141926] transition-colors shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer btn-tactile"
                     >
                       <ChevronLeft className="w-5 h-5" />
                     </button>
                     <div className="relative flex-1 min-w-0">
                       <select
-                        className="w-full appearance-none bg-white border border-slate-300 rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-extrabold text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500 truncate min-h-[44px]"
+                        className="w-full appearance-none bg-white border border-[#D5D0C5] rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-bold text-[#141926] focus:outline-none focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] truncate min-h-[44px]"
                         value={selectedEntities[0] || ""}
                         onChange={(e) => setSelectedEntities([e.target.value])}
                       >
@@ -2915,7 +2915,7 @@ export function ExportReportingModal({
                           ),
                         )}
                       </select>
-                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400">
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-[#717889]">
                         <ChevronDown className="w-4 h-4" />
                       </div>
                     </div>
@@ -2923,21 +2923,21 @@ export function ExportReportingModal({
                       type="button"
                       onClick={handleNextEntity}
                       title="Sonraki"
-                      className="p-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 active:scale-95 text-slate-700 transition-all shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer shadow-2xs"
+                      className="p-2.5 rounded-xl border border-[#D5D0C5] bg-white hover:bg-[#F7F6F2] text-[#141926] transition-colors shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer btn-tactile"
                     >
                       <ChevronRight className="w-5 h-5" />
                     </button>
                   </div>
 
                   {/* Mobil Görünüm Modu Seçici (Kartlar / Tablo) */}
-                  <div className="grid grid-cols-2 bg-slate-200/80 p-1 rounded-xl gap-1 mt-0.5">
+                  <div className="grid grid-cols-2 bg-[#F0EFEA] border border-[#E6E3DC] p-1 rounded-xl gap-1 mt-0.5">
                     <button
                       type="button"
                       onClick={() => setMobileScheduleViewMode("cards")}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg font-extrabold text-xs transition-all ${
+                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg font-bold text-xs transition-colors min-h-[40px] ${
                         mobileScheduleViewMode === "cards"
-                          ? "bg-indigo-600 text-white shadow-sm"
-                          : "text-slate-700 hover:text-slate-900 active:bg-slate-100"
+                          ? "bg-[#26356B] text-white shadow-xs"
+                          : "text-[#4B5263] hover:text-[#141926]"
                       }`}
                     >
                       <LayoutList className="w-4 h-4" />
@@ -2946,10 +2946,10 @@ export function ExportReportingModal({
                     <button
                       type="button"
                       onClick={() => setMobileScheduleViewMode("table")}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg font-extrabold text-xs transition-all ${
+                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg font-bold text-xs transition-colors min-h-[40px] ${
                         mobileScheduleViewMode === "table"
-                          ? "bg-indigo-600 text-white shadow-sm"
-                          : "text-slate-700 hover:text-slate-900 active:bg-slate-100"
+                          ? "bg-[#26356B] text-white shadow-xs"
+                          : "text-[#4B5263] hover:text-[#141926]"
                       }`}
                     >
                       <TableIcon className="w-4 h-4" />
@@ -3373,14 +3373,14 @@ export function ExportReportingModal({
                           <tr>
                             <th
                               rowSpan={2}
-                              className="sticky left-0 z-40 bg-slate-900 text-white border-r border-b-2 border-slate-700 px-3 py-2 font-extrabold text-xs text-left tracking-wide"
+                              className="sticky left-0 z-40 bg-[#26356B] text-white border-r border-b-2 border-[#1B2652] px-3 py-2 font-extrabold text-xs text-left tracking-wide"
                             >
                               {schoolViewScope === "teacher" ? "ÖĞRETMEN" : "SINIF"}
                             </th>
                             <th
                               rowSpan={2}
                               style={{ left: `${nameColPx}px` }}
-                              className="sticky z-40 bg-slate-900 text-slate-200 border-r-2 border-b-2 border-slate-600 px-1 py-2 font-bold text-[10px] text-center tracking-wide shadow-[2px_0_4px_-1px_rgba(15,23,42,0.18)]"
+                              className="sticky z-40 bg-[#26356B] text-[#EDF0FA] border-r-2 border-b-2 border-[#1B2652] px-1 py-2 font-bold text-[10px] text-center tracking-wide shadow-[2px_0_4px_-1px_rgba(20,25,38,0.16)]"
                             >
                               SAAT
                             </th>
@@ -3388,10 +3388,10 @@ export function ExportReportingModal({
                               <th
                                 key={day.id}
                                 colSpan={day.periods}
-                                className={`bg-slate-800 text-white border-b border-slate-700 py-1.5 px-2 font-extrabold text-[11px] text-center tracking-wider uppercase ${
+                                className={`bg-[#1B2652] text-white border-b border-[#26356B] py-1.5 px-2 font-extrabold text-[11px] text-center tracking-wider uppercase ${
                                   dIdx < visibleSchoolDays.length - 1
-                                    ? "border-r-2 border-r-slate-500"
-                                    : "border-r border-r-slate-700"
+                                    ? "border-r-2 border-r-[#3A4D8F]"
+                                    : "border-r border-r-[#26356B]"
                                 }`}
                               >
                                 {day.name}
@@ -4125,7 +4125,7 @@ export function ExportReportingModal({
                 </div>
 
                 {/* Type Switcher: Öğretmenler vs Sınıflar */}
-                <div className="flex bg-slate-100 p-1 rounded-xl w-full mb-3 shadow-2xs">
+                <div className="flex bg-[#F0EFEA] border border-[#E6E3DC] p-1 rounded-xl w-full mb-3">
                   <button
                     type="button"
                     onClick={() => {
@@ -4133,10 +4133,10 @@ export function ExportReportingModal({
                       if (teachers.length > 0)
                         setSelectedEntities([teachers[0]]);
                     }}
-                    className={`flex-1 py-1.5 px-2.5 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px] ${
+                    className={`flex-1 py-1.5 px-2.5 rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px] ${
                       exportType === "teacher"
-                        ? "bg-indigo-600 text-white shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
+                        ? "bg-[#26356B] text-white shadow-xs"
+                        : "text-[#4B5263] hover:text-[#141926]"
                     }`}
                   >
                     <Users className="w-3.5 h-3.5" />
@@ -4148,10 +4148,10 @@ export function ExportReportingModal({
                       setExportType("class");
                       if (classes.length > 0) setSelectedEntities([classes[0]]);
                     }}
-                    className={`flex-1 py-1.5 px-2.5 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer min-h-[38px] ${
+                    className={`flex-1 py-1.5 px-2.5 rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px] ${
                       exportType === "class"
-                        ? "bg-indigo-600 text-white shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
+                        ? "bg-[#26356B] text-white shadow-xs"
+                        : "text-[#4B5263] hover:text-[#141926]"
                     }`}
                   >
                     <Book className="w-3.5 h-3.5" />
@@ -4162,14 +4162,15 @@ export function ExportReportingModal({
                 {/* Entity Picker with Prev/Next Controls */}
                 <div className="w-full mb-3">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
+                    <span className="text-[11px] font-bold text-[#717889] uppercase tracking-wide">
                       {exportType === "teacher" ? "Öğretmen Seçimi" : "Sınıf Seçimi"}
                     </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-full">
-                        {selectedEntities[0] ? calculateEntityTotalHours(selectedEntities[0]) : 0} Saat Ders
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#717889] tabular-nums">
+                      <span className="font-semibold text-[#26356B]">
+                        {selectedEntities[0] ? calculateEntityTotalHours(selectedEntities[0]) : 0} Saat
                       </span>
-                      <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                      <span>·</span>
+                      <span>
                         {currentEntityIndex >= 0 ? currentEntityIndex + 1 : 1}/{currentEntityList.length}
                       </span>
                     </div>
@@ -4179,7 +4180,7 @@ export function ExportReportingModal({
                       type="button"
                       onClick={handlePrevEntity}
                       title="Önceki"
-                      className="p-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 transition-all shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer shadow-2xs"
+                      className="p-2.5 rounded-xl border border-[#D5D0C5] bg-[#F7F6F2] hover:bg-[#F0EFEA] text-[#141926] transition-colors shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer btn-tactile"
                     >
                       <ChevronLeft className="w-5 h-5" />
                     </button>
@@ -4187,7 +4188,7 @@ export function ExportReportingModal({
                       <select
                         value={selectedEntities[0] || ""}
                         onChange={(e) => setSelectedEntities([e.target.value])}
-                        className="w-full p-2.5 pr-8 rounded-xl border border-slate-300 text-xs sm:text-sm font-extrabold text-slate-800 bg-white focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none shadow-2xs truncate min-h-[44px]"
+                        className="w-full p-2.5 pr-8 rounded-xl border border-[#D5D0C5] text-xs sm:text-sm font-bold text-[#141926] bg-white focus:ring-2 focus:ring-[#26356B]/20 focus:border-[#26356B] cursor-pointer appearance-none truncate min-h-[44px]"
                       >
                         {exportType === "teacher"
                           ? teachers.map((t) => (
@@ -4201,7 +4202,7 @@ export function ExportReportingModal({
                               </option>
                             ))}
                       </select>
-                      <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">
+                      <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#717889] text-xs">
                         ▼
                       </div>
                     </div>
@@ -4209,7 +4210,7 @@ export function ExportReportingModal({
                       type="button"
                       onClick={handleNextEntity}
                       title="Sonraki"
-                      className="p-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 transition-all shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer shadow-2xs"
+                      className="p-2.5 rounded-xl border border-[#D5D0C5] bg-[#F7F6F2] hover:bg-[#F0EFEA] text-[#141926] transition-colors shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer btn-tactile"
                     >
                       <ChevronRight className="w-5 h-5" />
                     </button>
@@ -4223,7 +4224,7 @@ export function ExportReportingModal({
                     type="button"
                     onClick={() => handleShareWhatsAppImage()}
                     disabled={isSharingPNG}
-                    className="w-full py-3 px-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:from-emerald-700 active:to-teal-700 text-white rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60 min-h-[46px]"
+                    className="w-full py-3 px-3.5 bg-[#15694B] hover:bg-[#10533B] text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-colors btn-tactile cursor-pointer disabled:opacity-60 min-h-[46px]"
                   >
                     {isSharingPNG ? (
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin shrink-0" />
@@ -4237,9 +4238,9 @@ export function ExportReportingModal({
                   <button
                     type="button"
                     onClick={() => handleShareWhatsApp()}
-                    className="w-full py-2.5 px-3.5 bg-slate-900 hover:bg-slate-800 active:bg-black text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer min-h-[44px] shadow-xs"
+                    className="w-full py-2.5 px-3.5 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors btn-tactile cursor-pointer min-h-[44px] shadow-xs"
                   >
-                    <MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <MessageCircle className="w-4 h-4 text-[#A7F3D0] shrink-0" />
                     <span className="truncate">WhatsApp ile Ders Listesi Metni Paylaş</span>
                   </button>
 
@@ -4248,16 +4249,16 @@ export function ExportReportingModal({
                     <button
                       type="button"
                       onClick={() => handlePreviewPNG(selectedEntities[0])}
-                      className="py-2 px-2 bg-indigo-50 hover:bg-indigo-100 active:bg-indigo-200 border border-indigo-200 text-indigo-900 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer min-h-[40px]"
+                      className="py-2 px-2 bg-[#EDF0FA] hover:bg-[#E1E7F7] border border-[#C7D0EE] text-[#26356B] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors btn-tactile cursor-pointer min-h-[42px]"
                     >
-                      <ImageIcon className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <ImageIcon className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
                       <span className="truncate">PNG Görseli Önizle</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleCopyWhatsAppText()}
-                      className="py-2 px-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 border border-slate-300 text-slate-800 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer min-h-[40px]"
+                      className="py-2 px-2 bg-[#F7F6F2] hover:bg-[#F0EFEA] border border-[#D5D0C5] text-[#141926] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors btn-tactile cursor-pointer min-h-[42px]"
                     >
                       {copiedTextNotification ? (
                         <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />

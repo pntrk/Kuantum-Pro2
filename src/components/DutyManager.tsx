@@ -3102,10 +3102,10 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                    <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0 ml-1">Sütun:</span>
                    <button
                      onClick={() => setRosterTableDayFilter('all')}
-                     className={`px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[42px] ${
+                     className={`px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-colors min-h-[44px] ${
                        rosterTableDayFilter === 'all'
-                         ? 'bg-indigo-600 text-white shadow-xs'
-                         : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                         ? 'bg-[#26356B] text-white shadow-xs'
+                         : 'bg-white text-[#4B5263] border border-[#E6E3DC] hover:bg-[#F7F6F2]'
                      }`}
                    >
                      Tüm Günler
@@ -3114,10 +3114,10 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                      <button
                        key={day.id}
                        onClick={() => setRosterTableDayFilter(day.id)}
-                       className={`px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all min-h-[42px] ${
+                       className={`px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-colors min-h-[44px] ${
                          rosterTableDayFilter === day.id
-                           ? 'bg-indigo-600 text-white shadow-xs'
-                           : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                           ? 'bg-[#26356B] text-white shadow-xs'
+                           : 'bg-white text-[#4B5263] border border-[#E6E3DC] hover:bg-[#F7F6F2]'
                        }`}
                      >
                        {day.name}
@@ -3976,13 +3976,13 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                     </div>
 
                     {/* Mobile View Switcher (Cards vs Table) */}
-                    <div className="flex items-center bg-slate-200/90 p-0.5 rounded-xl text-xs md:hidden shrink-0 touch-manipulation">
+                    <div className="flex items-center bg-[#F0EFEA] border border-[#E6E3DC] p-0.5 rounded-xl text-xs md:hidden shrink-0 touch-manipulation">
                        <button 
                          onClick={() => setMobileRosterViewMode('cards')}
-                         className={`px-2.5 py-1 rounded-lg font-black transition-all text-[11px] flex items-center gap-1 min-h-[34px] ${
+                         className={`px-2.5 py-1 rounded-lg font-bold transition-colors text-[11px] flex items-center gap-1 min-h-[36px] ${
                            mobileRosterViewMode === 'cards' 
-                             ? 'bg-indigo-600 text-white shadow-xs' 
-                             : 'text-slate-700 hover:text-slate-900'
+                             ? 'bg-[#26356B] text-white shadow-xs' 
+                             : 'text-[#4B5263] hover:text-[#141926]'
                          }`}
                        >
                          <Layers className="w-3.5 h-3.5" />
@@ -3990,10 +3990,10 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                        </button>
                        <button 
                          onClick={() => setMobileRosterViewMode('table')}
-                         className={`px-2.5 py-1 rounded-lg font-black transition-all text-[11px] flex items-center gap-1 min-h-[34px] ${
+                         className={`px-2.5 py-1 rounded-lg font-bold transition-colors text-[11px] flex items-center gap-1 min-h-[36px] ${
                            mobileRosterViewMode === 'table' 
-                             ? 'bg-indigo-600 text-white shadow-xs' 
-                             : 'text-slate-700 hover:text-slate-900'
+                             ? 'bg-[#26356B] text-white shadow-xs' 
+                             : 'text-[#4B5263] hover:text-[#141926]'
                          }`}
                        >
                          <BookOpen className="w-3.5 h-3.5" />
@@ -4006,10 +4006,10 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                  <div className="flex flex-row items-center gap-1.5 sm:gap-2 w-full sm:w-auto touch-manipulation">
                    <button 
                      onPointerDown={handleAutoAssign}
-                     className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl font-black text-xs flex-1 sm:flex-initial flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] min-h-[42px] sm:min-h-[44px] touch-manipulation"
+                     className="bg-[#26356B] hover:bg-[#1B2652] text-white px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl font-bold text-xs flex-1 sm:flex-initial flex items-center justify-center gap-1.5 shadow-xs btn-tactile min-h-[44px] touch-manipulation"
                    >
                       <Wand2 className="w-4 h-4 shrink-0" /> 
-                      <span>⚡ Otomatik Dağıt</span>
+                      <span>Otomatik Dağıt</span>
                    </button>
 
                    <button 
@@ -4467,10 +4467,10 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
              </div>
              
              {/* Modal Footer */}
-             <div className="p-3.5 sm:p-4 border-t border-slate-200 bg-slate-50 sm:rounded-b-2xl shrink-0 flex justify-end sticky bottom-0 z-10 w-full touch-manipulation">
+             <div className="p-3.5 sm:p-4 border-t border-[#E6E3DC] bg-[#F7F6F2] sm:rounded-b-2xl shrink-0 flex justify-end sticky bottom-0 z-10 w-full pb-safe touch-manipulation">
                 <button 
                   onClick={() => { setSelectingCell(null); setSelectingTeacherSearch(''); }} 
-                  className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-sm active:scale-95 text-sm min-h-[44px] flex items-center justify-center touch-manipulation"
+                  className="w-full sm:w-auto bg-[#26356B] hover:bg-[#1B2652] text-white px-6 py-2.5 rounded-xl font-bold transition-colors shadow-xs btn-tactile text-sm min-h-[44px] flex items-center justify-center touch-manipulation"
                 >
                    Tamamla
                 </button>
@@ -4483,66 +4483,66 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       
       {/* Quick Cover Modal */}
       {showQuickCoverModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4 touch-manipulation" onClick={() => setShowQuickCoverModal(false)}>
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] pb-6 sm:pb-0 animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 touch-manipulation" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-[#141926]/55 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center sm:p-4 touch-manipulation" onClick={() => setShowQuickCoverModal(false)}>
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-[#E6E3DC] shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] pb-safe sm:pb-0 animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 touch-manipulation" onClick={e => e.stopPropagation()}>
              <div className="w-full flex justify-center pt-3 pb-1 sm:hidden shrink-0 touch-none touch-manipulation">
-               <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
+               <div className="w-10 h-1 bg-[#D5D0C5] rounded-full"></div>
              </div>
-             <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 touch-manipulation">
-                <h3 className="font-black text-slate-800 flex items-center gap-2 touch-manipulation">
-                  <Sparkles className="w-5 h-5 text-indigo-600" /> Hızlı Gelmeyen Bildirimi
+             <div className="p-4 border-b border-[#E6E3DC] flex justify-between items-center bg-[#F7F6F2] touch-manipulation">
+                <h3 className="font-bold text-[#141926] flex items-center gap-2 touch-manipulation">
+                  <Sparkles className="w-5 h-5 text-[#26356B]" /> Hızlı Gelmeyen Bildirimi
                 </h3>
-                <button onClick={() => setShowQuickCoverModal(false)} className="p-2 hover:bg-slate-200 rounded-full text-slate-500 transition-colors touch-manipulation">
+                <button onClick={() => setShowQuickCoverModal(false)} className="w-9 h-9 flex items-center justify-center hover:bg-[#E6E3DC]/60 rounded-lg text-[#717889] hover:text-[#141926] transition-colors touch-manipulation">
                   <X className="w-5 h-5" />
                 </button>
              </div>
              
              <div className="p-5 flex flex-col gap-4 overflow-y-auto custom-scrollbar touch-manipulation">
                 <div>
-                   <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Personel Seçin</label>
+                   <label className="block text-xs font-bold text-[#717889] uppercase tracking-wider mb-2">Personel Seçin</label>
                    <div className="relative">
                      <select 
                        value={quickCoverTeacher} 
                        onChange={(e) => setQuickCoverTeacher(e.target.value)}
-                       className="w-full p-3 pr-10 rounded-xl border border-slate-200 bg-white font-semibold text-slate-800 outline-none focus:border-indigo-500 min-h-[44px] appearance-none"
+                       className="w-full p-3 pr-10 rounded-xl border border-[#D5D0C5] bg-white font-semibold text-[#141926] outline-none focus:border-[#26356B] focus:ring-2 focus:ring-[#26356B]/15 min-h-[44px] appearance-none"
                      >
                         <option value="">-- Personel Seç --</option>
                         {teachers.map(t => (
                           <option key={t} value={t}>{t}</option>
                         ))}
                      </select>
-                     <ChevronDown className="w-5 h-5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                     <ChevronDown className="w-5 h-5 text-[#717889] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                    </div>
                 </div>
                 
                 <div>
-                   <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Durum</label>
+                   <label className="block text-xs font-bold text-[#717889] uppercase tracking-wider mb-2">Durum</label>
                    <div className="relative">
                      <select 
                        value={quickCoverStatus} 
                        onChange={(e) => setQuickCoverStatus(e.target.value)}
-                       className="w-full p-3 pr-10 rounded-xl border border-slate-200 bg-white font-semibold text-slate-800 outline-none focus:border-indigo-500 min-h-[44px] appearance-none"
+                       className="w-full p-3 pr-10 rounded-xl border border-[#D5D0C5] bg-white font-semibold text-[#141926] outline-none focus:border-[#26356B] focus:ring-2 focus:ring-[#26356B]/15 min-h-[44px] appearance-none"
                      >
                         <option value="raporlu">Raporlu</option>
                         <option value="izinli">İzinli</option>
                         <option value="görevli">Görevli</option>
                         <option value="mazeretsiz">Mazeretsiz</option>
                      </select>
-                     <ChevronDown className="w-5 h-5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                     <ChevronDown className="w-5 h-5 text-[#717889] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                    </div>
                 </div>
                 
-                <div className="hidden sm:flex bg-indigo-50 p-3 rounded-xl border border-indigo-100 items-start gap-2 mt-2 touch-manipulation">
-                   <CheckCircle2 className="w-5 h-5 text-indigo-600 shrink-0" />
-                   <p className="text-xs text-indigo-800 font-medium leading-relaxed">
+                <div className="hidden sm:flex bg-[#EDF0FA] p-3 rounded-xl border border-[#C7D0EE] items-start gap-2 mt-2 touch-manipulation">
+                   <CheckCircle2 className="w-5 h-5 text-[#26356B] shrink-0" />
+                   <p className="text-xs text-[#26356B] font-medium leading-relaxed">
                      Kaydet'e bastığınızda personelin durumu güncellenecek, boş geçen <b>ilk 7 dersine</b> uygun nöbetçi öğretmenler <b>otomatik olarak atanacak</b> ve tebliğ ekranı açılacaktır.
                    </p>
                 </div>
              </div>
              
-             <div className="p-4 border-t border-slate-200 sm:bg-slate-50 flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 shrink-0 touch-manipulation">
-                <button onClick={() => setShowQuickCoverModal(false)} className="w-full sm:w-auto px-4 py-2.5 font-bold text-slate-500 hover:text-slate-700 transition-colors min-h-[44px] flex items-center justify-center touch-manipulation">İptal</button>
-                <button onClick={handleQuickCoverSubmit} className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-sm active:scale-95 min-h-[44px] flex items-center justify-center touch-manipulation">
+             <div className="p-4 border-t border-[#E6E3DC] sm:bg-[#F7F6F2] flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 shrink-0 touch-manipulation">
+                <button onClick={() => setShowQuickCoverModal(false)} className="w-full sm:w-auto px-4 py-2.5 font-semibold text-[#4B5263] hover:text-[#141926] transition-colors min-h-[44px] flex items-center justify-center touch-manipulation">İptal</button>
+                <button onClick={handleQuickCoverSubmit} className="w-full sm:w-auto bg-[#26356B] hover:bg-[#1B2652] text-white px-6 py-2.5 rounded-xl font-bold transition-colors shadow-xs btn-tactile min-h-[44px] flex items-center justify-center touch-manipulation">
                    Kaydet ve Dağıt
                 </button>
              </div>
@@ -5108,14 +5108,14 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
                 )}
              </div>
              
-             <div className="p-4 border-t border-slate-200 bg-slate-50 rounded-b-2xl flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 touch-manipulation">
-                <button onClick={() => setPrintModalOpen(false)} className="w-full sm:w-auto px-4 py-2 font-bold text-slate-500 hover:text-slate-700 transition-colors min-h-[44px] flex items-center justify-center touch-manipulation">İptal</button>
+             <div className="p-4 border-t border-[#E6E3DC] bg-[#F7F6F2] rounded-b-2xl flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 touch-manipulation">
+                <button onClick={() => setPrintModalOpen(false)} className="w-full sm:w-auto px-4 py-2 font-semibold text-[#4B5263] hover:text-[#141926] transition-colors min-h-[44px] flex items-center justify-center touch-manipulation">İptal</button>
                 <button onClick={() => {
                    let y = printYear;
                    let m = printMonth;
                    executePrint(printType, y, m, printStartDate, printEndDate);
                    setPrintModalOpen(false);
-                }} className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-sm hover:shadow-md focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 active:scale-95 flex items-center justify-center gap-2 min-h-[44px] touch-manipulation">
+                }} className="w-full sm:w-auto bg-[#26356B] hover:bg-[#1B2652] text-white px-6 py-2.5 rounded-xl font-bold transition-colors shadow-xs btn-tactile flex items-center justify-center gap-2 min-h-[44px] touch-manipulation">
                    <Printer className="w-4 h-4"/> {printType === 'range' ? 'Tarih Aralığı Çizelgesini Yazdır' : 'Önizle / Yazdır'}
                 </button>
              </div>
@@ -5159,19 +5159,19 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       )}
 
       {/* Mobile Sticky Action Bar above Bottom Nav */}
-      <div className="md:hidden fixed bottom-[58px] left-0 right-0 p-2.5 bg-white/95 backdrop-blur-md border-t border-slate-200/90 z-40 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+      <div className="md:hidden fixed bottom-[58px] left-0 right-0 p-2.5 bg-white/95 backdrop-blur-md border-t border-[#E6E3DC] z-40 shadow-[0_-4px_16px_rgba(20,25,38,0.06)]">
         <div className="flex gap-2 touch-manipulation max-w-lg mx-auto">
           <button 
             onClick={() => setShowQuickCoverModal(true)}
-            className="flex-1 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-black text-xs py-2.5 px-3.5 rounded-xl shadow-xs flex items-center justify-center gap-1.5 min-h-[44px] active:scale-95 transition-all touch-manipulation"
+            className="flex-1 bg-[#26356B] hover:bg-[#1B2652] text-white font-bold text-xs py-2.5 px-3.5 rounded-xl shadow-xs flex items-center justify-center gap-1.5 min-h-[44px] btn-tactile transition-colors touch-manipulation"
           >
-            <Zap className="w-4 h-4 text-indigo-200" />
+            <Zap className="w-4 h-4 text-[#C7D0EE]" />
             <span>Hızlı Bildir</span>
           </button>
           
           <button 
             onClick={() => setShowShareModal(true)}
-            className="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-black text-xs py-2.5 px-4.5 rounded-xl shadow-xs flex items-center justify-center gap-1.5 min-h-[44px] active:scale-95 transition-all shrink-0 touch-manipulation"
+            className="bg-[#15694B] hover:bg-[#10533B] text-white font-bold text-xs py-2.5 px-4.5 rounded-xl shadow-xs flex items-center justify-center gap-1.5 min-h-[44px] btn-tactile transition-colors shrink-0 touch-manipulation"
           >
             <Share2 className="w-4 h-4 text-emerald-200" />
             <span>Tebliğ</span>

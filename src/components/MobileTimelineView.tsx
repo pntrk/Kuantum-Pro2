@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Calendar,
   Clock,
@@ -7,16 +8,19 @@ import {
   MapPin,
   Lock,
   ArrowLeftRight,
-  ChevronRight,
+  ChevronDown,
   Search,
-  BookOpen,
   MoreVertical,
   Ban,
   AlertCircle,
   CheckCircle2,
-  X
+  Check,
+  LayoutList,
+  Wand2,
+  X,
 } from 'lucide-react';
 import { MobileQuickActionTarget } from './MobileQuickActionSheet';
+import { getSubjectColorSpec } from '../utils/subjectColors';
 
 interface MobileTimelineViewProps {
   previewType: 'teacher' | 'class' | 'room';
@@ -31,6 +35,9 @@ interface MobileTimelineViewProps {
   roomSchedules: Record<string, any>;
   schoolSettings: any;
   lockedCells: Record<string, boolean>;
+  unplacedCourses?: any[];
+  isDistributing?: boolean;
+  onAutoDistribute?: () => void;
   constraints?: {
     teachers?: Record<string, string[]>;
     classes?: Record<string, string[]>;
@@ -65,12 +72,15 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
   roomSchedules = {},
   schoolSettings,
   lockedCells = {},
+  unplacedCourses = [],
+  isDistributing = false,
+  onAutoDistribute,
   constraints = {},
   evaluateDropTarget,
   onOpenQuickAction,
   movingCard,
   onCancelMove,
-  onExecuteMoveToSlot
+  onExecuteMoveToSlot,
 }) => {
   const [internalSelectedEntity, setInternalSelectedEntity] = useState<string>('');
   const selectedEntity = propSelectedEntity || internalSelectedEntity;
@@ -79,6 +89,8 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
     onSelectEntity?.(val);
   };
   const [selectedDayListIdx, setSelectedDayListIdx] = useState<number>(0);
+  const [entitySheetOpen, setEntitySheetOpen] = useState(false);
+  const [poolSheetOpen, setPoolSheetOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const entityList = useMemo(() => {
@@ -86,6 +98,12 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
     if (previewType === 'class') return classes;
     return rooms;
   }, [previewType, teachers, classes, rooms]);
+
+  const activeMasterMap = useMemo(() => {
+    if (previewType === 'teacher') return schedules;
+    if (previewType === 'class') return classSchedules;
+    return roomSchedules;
+  }, [previewType, schedules, classSchedules, roomSchedules]);
 
   useEffect(() => {
     if (propSelectedEntity && entityList.includes(propSelectedEntity)) {
@@ -114,12 +132,11 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
         { id: 2, name: 'Salı', active: true, periods: 8 },
         { id: 3, name: 'Çarşamba', active: true, periods: 8 },
         { id: 4, name: 'Perşembe', active: true, periods: 8 },
-        { id: 5, name: 'Cuma', active: true, periods: 8 }
+        { id: 5, name: 'Cuma', active: true, periods: 8 },
       ];
     return rawDays.filter((d: any) => d.active);
   }, [schoolSettings]);
 
-  // Clamp selectedDayListIdx if activeDays changes
   useEffect(() => {
     if (selectedDayListIdx >= activeDays.length && activeDays.length > 0) {
       setSelectedDayListIdx(0);
@@ -128,13 +145,29 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
 
   const currentSchedule = useMemo(() => {
     if (!selectedEntity) return null;
-    if (previewType === 'teacher') return schedules[selectedEntity];
-    if (previewType === 'class') return classSchedules[selectedEntity];
-    return roomSchedules[selectedEntity];
-  }, [previewType, selectedEntity, schedules, classSchedules, roomSchedules]);
+    return activeMasterMap?.[selectedEntity] || null;
+  }, [activeMasterMap, selectedEntity]);
+
+  const countEntityWeeklyHours = (ent: string) => {
+    const sched = activeMasterMap?.[ent];
+    if (!sched) return 0;
+    let total = 0;
+    activeDays.forEach((d: any, idx: number) => {
+      const dAbs = d.id ? d.id - 1 : idx;
+      const pCount = d.periods || schoolSettings?.periodsPerDay || 8;
+      for (let p = 0; p < pCount; p++) {
+        if (sched[dAbs]?.[p]) total++;
+      }
+    });
+    return total;
+  };
+
+  const selectedEntityWeeklyHours = useMemo(
+    () => (selectedEntity ? countEntityWeeklyHours(selectedEntity) : 0),
+    [selectedEntity, activeMasterMap, activeDays]
+  );
 
   const selectedDayObj = activeDays[selectedDayListIdx] || activeDays[0];
-  // Use TRUE absolute day index (day.id - 1) so schedules match even when earlier days are inactive
   const absDayIdx = selectedDayObj ? (selectedDayObj.id ? selectedDayObj.id - 1 : selectedDayListIdx) : 0;
   const periodsCount = selectedDayObj?.periods || schoolSettings?.periodsPerDay || 8;
   const lessonTimes = schoolSettings?.lessonTimes || schoolSettings?.periodTimes || [];
@@ -151,8 +184,9 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
           teachers: Array.isArray(parsed.teachers) ? parsed.teachers : parsed.teacher ? [parsed.teacher] : [],
           classes: Array.isArray(parsed.classes) ? parsed.classes : parsed.cls ? [parsed.cls] : [],
           rooms: Array.isArray(parsed.rooms) ? parsed.rooms : [],
+          isElective: Boolean(parsed.isElective),
           hours: h,
-          span: h
+          span: h,
         };
       }
       if (cellStr.includes('::')) {
@@ -162,8 +196,9 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
           teachers: parts[0] ? [parts[0]] : [],
           classes: parts[0] ? [parts[0]] : [],
           rooms: [],
+          isElective: false,
           hours: 1,
-          span: 1
+          span: 1,
         };
       }
       const parts = cellStr.split('|');
@@ -172,11 +207,12 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
         teachers: parts[1] ? [parts[1]] : [],
         classes: parts[2] ? [parts[2]] : [],
         rooms: parts[3] ? [parts[3]] : [],
+        isElective: false,
         hours: 1,
-        span: 1
+        span: 1,
       };
     } catch {
-      return { subject: cellStr, teachers: [], classes: [], rooms: [], hours: 1, span: 1 };
+      return { subject: cellStr, teachers: [], classes: [], rooms: [], isElective: false, hours: 1, span: 1 };
     }
   };
 
@@ -189,13 +225,11 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
     return { filled, total: periodsCount };
   }, [currentSchedule, absDayIdx, periodsCount]);
 
-  // Pre-build constraint lookup for selected entity
   const entityClosedKeys = useMemo(() => {
     const typeKey = previewType === 'class' ? 'classes' : previewType === 'room' ? 'rooms' : 'teachers';
     return new Set(constraints?.[typeKey]?.[selectedEntity] || []);
   }, [constraints, previewType, selectedEntity]);
 
-  // Evaluate moving card against a given target period when move mode is active
   const getMoveEvaluation = (pIdx: number, cellStr: string | null | undefined) => {
     if (!movingCard) return null;
     if (movingCard.entityName !== selectedEntity || movingCard.entityType !== previewType) {
@@ -212,105 +246,88 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
       pIdx: movingCard.periodIdx,
       blockSize: movingHours,
       targetValue: movingCard.cardStr,
-      cardData: { ...movingCard.cardData, hours: movingHours, span: movingHours }
+      cardData: { ...movingCard.cardData, hours: movingHours, span: movingHours },
     };
     return evaluateDropTarget(dragInfo, selectedEntity, absDayIdx, pIdx, cellStr || '', previewType);
   };
 
+  const entityLabel = previewType === 'teacher' ? 'Öğretmen' : previewType === 'class' ? 'Sınıf' : 'Derslik';
+
   return (
-    <div className="flex flex-col h-full bg-slate-100 overflow-hidden">
-      {/* Top Controls: Clean Light Institutional Mobile Header */}
-      <div className="bg-white text-slate-900 p-3 shrink-0 border-b border-slate-200 space-y-2.5 shadow-2xs">
-        {/* Entity Type Switcher */}
-        <div className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setPreviewType('teacher');
-              setSearchQuery('');
-              if (movingCard) onCancelMove();
-            }}
-            className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-colors text-center touch-manipulation ${
-              previewType === 'teacher' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Öğretmenler
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setPreviewType('class');
-              setSearchQuery('');
-              if (movingCard) onCancelMove();
-            }}
-            className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-colors text-center touch-manipulation ${
-              previewType === 'class' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Sınıflar
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setPreviewType('room');
-              setSearchQuery('');
-              if (movingCard) onCancelMove();
-            }}
-            className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-colors text-center touch-manipulation ${
-              previewType === 'room' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Derslikler
-          </button>
-        </div>
-
-        {/* Entity Selector Dropdown & Quick Search */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <select
-              value={selectedEntity}
-              onChange={(e) => {
-                setSelectedEntity(e.target.value);
-                if (movingCard && e.target.value !== movingCard.entityName) {
-                  onCancelMove();
-                }
-              }}
-              className="w-full bg-slate-50 border border-slate-300 hover:border-indigo-400 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 appearance-none"
-            >
-              {filteredEntities.map((ent) => (
-                <option key={ent} value={ent}>
-                  {ent}
-                </option>
-              ))}
-            </select>
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-              <ChevronRight className="w-4 h-4 rotate-90" />
-            </div>
-          </div>
-
-          <div className="relative w-28 sm:w-36">
-            <input
-              type="text"
-              placeholder="Filtrele..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-7 pr-6 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-            />
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-            {searchQuery && (
+    <div className="flex flex-col h-full bg-[#F7F6F2] text-[#141926] overflow-hidden relative">
+      {/* Top Controls: Warm Porcelain Mobile Header */}
+      <div className="bg-white px-3 py-2.5 shrink-0 border-b border-[#E6E3DC] space-y-2.5">
+        {/* Segmented Entity Type Switcher */}
+        <div className="grid grid-cols-3 bg-[#F0EFEA] p-1 rounded-xl border border-[#E6E3DC] gap-1">
+          {(
+            [
+              { id: 'teacher', label: 'Öğretmenler' },
+              { id: 'class', label: 'Sınıflar' },
+              { id: 'room', label: 'Derslikler' },
+            ] as const
+          ).map((seg) => {
+            const active = previewType === seg.id;
+            return (
               <button
+                key={seg.id}
                 type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                onClick={() => {
+                  setPreviewType(seg.id);
+                  setSearchQuery('');
+                  if (movingCard) onCancelMove();
+                }}
+                className={`min-h-[36px] px-2 rounded-lg text-xs transition-colors text-center touch-manipulation cursor-pointer ${
+                  active
+                    ? 'bg-[#26356B] text-white font-bold shadow-2xs'
+                    : 'text-[#5A6275] hover:text-[#141926] font-medium'
+                }`}
               >
-                <X className="w-3 h-3" />
+                {seg.label}
               </button>
-            )}
-          </div>
+            );
+          })}
         </div>
 
-        {/* Day Selector Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 custom-scrollbar touch-pan-x">
+        {/* Entity Picker Sheet Trigger + Mobile Pool Sheet Trigger */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              setEntitySheetOpen(true);
+            }}
+            className="btn-tactile flex-1 min-h-[44px] bg-[#F7F6F2] hover:bg-[#F0EFEA] border border-[#E2DED5] rounded-xl px-3 flex items-center justify-between gap-2 text-left cursor-pointer touch-manipulation min-w-0"
+          >
+            <div className="min-w-0">
+              <div className="text-[10px] font-medium text-[#717889] leading-none">{entityLabel}</div>
+              <div className="text-xs sm:text-sm font-bold text-[#141926] truncate mt-0.5">
+                {selectedEntity || `${entityLabel} seçin`}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[11px] font-mono tabular-nums font-semibold text-[#26356B]">
+                {selectedEntityWeeklyHours}s
+              </span>
+              <ChevronDown className="w-4 h-4 text-[#717889]" />
+            </div>
+          </button>
+
+          {unplacedCourses.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPoolSheetOpen(true)}
+              className="btn-tactile min-h-[44px] px-3 rounded-xl bg-[#FEF7EC] hover:bg-[#FDEFD9] border border-[#E7C697] text-[#78350F] text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer touch-manipulation whitespace-nowrap"
+              title="Dağıtım Havuzundaki Bekleyen Dersler"
+            >
+              <LayoutList className="w-4 h-4 text-[#B45309]" />
+              <span>Havuz</span>
+              <span className="font-mono tabular-nums font-bold">{unplacedCourses.length}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Horizontal Day Selector Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 hide-scrollbar touch-pan-x">
           {activeDays.map((d: any, listIdx: number) => {
             const dAbsIdx = d.id ? d.id - 1 : listIdx;
             const dPeriods = d.periods || schoolSettings?.periodsPerDay || 8;
@@ -327,16 +344,16 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
                 type="button"
                 key={d.id || listIdx}
                 onClick={() => setSelectedDayListIdx(listIdx)}
-                className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 transition-colors touch-manipulation tabular-nums ${
+                className={`min-h-[38px] px-3 rounded-xl text-xs flex items-center gap-1.5 shrink-0 transition-colors touch-manipulation tabular-nums cursor-pointer ${
                   isSelected
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/80'
+                    ? 'bg-[#26356B] text-white font-bold shadow-2xs'
+                    : 'bg-[#F7F6F2] hover:bg-[#F0EFEA] text-[#4B5263] border border-[#E6E3DC] font-medium'
                 }`}
               >
                 <span>{d.name?.substring(0, 3)}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold ${
-                    isSelected ? 'bg-white/20 text-white' : 'bg-white text-slate-500 border border-slate-200/80'
+                  className={`text-[10.5px] font-mono font-semibold ${
+                    isSelected ? 'text-white/80' : 'text-[#717889]'
                   }`}
                 >
                   {dayLessonCount}
@@ -347,47 +364,27 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
         </div>
       </div>
 
-      {/* Active Move Mode Guidance Bar */}
-      {movingCard && (
-        <div className="bg-slate-900 text-white px-3.5 py-2.5 shadow-md flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
-          <div className="flex items-center gap-2 overflow-hidden">
-            <ArrowLeftRight className="w-4 h-4 text-emerald-400 shrink-0" />
-            <div className="text-xs truncate">
-              <span className="font-bold">{movingCard.cardData.subject}</span>
-              <span className="text-slate-300"> ({movingCard.cardData.hours || 1}s) — hedef saate dokunun</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onCancelMove}
-            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs shrink-0 transition-colors"
-          >
-            İptal
-          </button>
-        </div>
-      )}
-
-      {/* Daily Progress Summary */}
-      <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs text-slate-600 shrink-0">
-        <div className="font-bold text-slate-800 flex items-center gap-1.5">
-          <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+      {/* Daily Progress Summary Strip */}
+      <div className="px-3.5 py-2 bg-[#F7F6F2] border-b border-[#E6E3DC] flex items-center justify-between text-xs text-[#4B5263] shrink-0">
+        <div className="font-bold text-[#141926] flex items-center gap-1.5">
+          <Calendar className="w-3.5 h-3.5 text-[#26356B]" />
           <span>{selectedDayObj?.name || 'Gün'} Ders Akışı</span>
         </div>
         <div className="flex items-center gap-2 tabular-nums">
-          <span className="font-semibold text-slate-600">
-            {dayStats.filled} / {dayStats.total} Ders
+          <span className="font-mono font-semibold text-[#5A6275] text-[11px]">
+            {dayStats.filled}/{dayStats.total} Ders
           </span>
-          <div className="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+          <div className="w-16 h-1.5 bg-[#E6E3DC] rounded-full overflow-hidden">
             <div
-              className="h-full bg-indigo-600 rounded-full transition-all"
+              className="h-full bg-[#26356B] rounded-full transition-all duration-200"
               style={{ width: `${dayStats.total > 0 ? (dayStats.filled / dayStats.total) * 100 : 0}%` }}
             />
           </div>
         </div>
       </div>
 
-      {/* Scroll-Safe Vertical Timeline List */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
+      {/* Scroll-Safe Vertical Daily Pastel Cards */}
+      <div className={`flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar ${movingCard ? 'pb-24' : 'pb-6'}`}>
         {Array.from({ length: periodsCount }).map((_, pIdx) => {
           const periodNum = pIdx + 1;
           const timeSlot = lessonTimes[pIdx]
@@ -397,7 +394,6 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
           const cardData = parseCell(cellStr);
           const isClosed = entityClosedKeys.has(`${absDayIdx}-${pIdx}`);
 
-          // Check lock using canonical hyphen key plus legacy underscore key and card entities
           const isLocked = Boolean(
             lockedCells[`${selectedEntity}-${absDayIdx}-${pIdx}`] ||
               lockedCells[`${selectedEntity}_${absDayIdx}_${pIdx}`] ||
@@ -416,7 +412,6 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
 
           const moveEval = movingCard && !isCurrentlyMovingThis ? getMoveEvaluation(pIdx, cellStr) : null;
 
-          // Compute real block span for quick action payload
           let blockStartP = pIdx;
           let blockSize = cardData?.hours || 1;
           if (cellStr && currentSchedule?.[absDayIdx]) {
@@ -433,6 +428,7 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
           if (cardData) {
             const isInvalidTarget = Boolean(moveEval && moveEval.status === 'invalid');
             const isSwapTarget = Boolean(moveEval && moveEval.status === 'swap');
+            const pastel = getSubjectColorSpec(cardData.subject, cardData.isElective);
 
             return (
               <div
@@ -457,54 +453,51 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
                       periodTime: timeSlot,
                       cardStr: cellStr,
                       cardData: { ...cardData, hours: blockSize, span: blockSize },
-                      isLocked
+                      isLocked,
                     });
                   }
                 }}
-                className={`relative bg-white rounded-xl p-3.5 border transition-colors touch-manipulation ${
+                className={`relative rounded-2xl p-3.5 border transition-all duration-150 touch-manipulation ${
                   isCurrentlyMovingThis
-                    ? 'border-indigo-500 ring-2 ring-indigo-300 bg-indigo-50/40'
+                    ? 'border-[#26356B] ring-2 ring-[#C7D0EE] bg-[#EDF0FA]'
                     : isSwapTarget
-                      ? 'border-amber-400 bg-amber-50/60 cursor-pointer'
+                      ? 'border-[#D99B43] bg-[#FEF7EC] cursor-pointer'
                       : isInvalidTarget
-                        ? 'border-rose-200 bg-rose-50/30 opacity-65 cursor-not-allowed'
-                        : isLocked
-                          ? 'border-amber-300 bg-amber-50/25 cursor-pointer'
-                          : 'border-slate-200 hover:border-indigo-300 cursor-pointer'
-                }`}
+                        ? 'border-[#F0D3D7] bg-[#FEF2F2]/40 opacity-55 cursor-not-allowed'
+                        : `${pastel.cardClass} cursor-pointer active:scale-[0.99]`
+                } ${isLocked && !isCurrentlyMovingThis ? 'ring-1 ring-[#B45309]/40 ring-inset' : ''}`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-white/85 border border-black/[0.06] text-[#141926] font-mono font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
                       {periodNum}
                     </span>
                     {timeSlot && (
-                      <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1 tabular-nums">
-                        <Clock className="w-3 h-3 text-slate-400" />
+                      <span className="text-[11px] font-mono opacity-75 flex items-center gap-1 tabular-nums">
+                        <Clock className="w-3 h-3" />
                         {timeSlot}
+                      </span>
+                    )}
+                    {isLocked && (
+                      <span className="text-[10.5px] font-semibold text-[#92400E] inline-flex items-center gap-0.5">
+                        · <Lock className="w-3 h-3" /> Kilitli
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    {isLocked && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 inline-flex items-center gap-0.5">
-                        <Lock className="w-2.5 h-2.5" /> Kilitli
-                      </span>
-                    )}
-
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {moveEval ? (
                       moveEval.status === 'swap' ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-600 text-white">
+                        <span className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-[#B45309] text-white">
                           {moveEval.isPerfectSwap === false ? 'Taşı (Havuza Al)' : 'Takas Et'}
                         </span>
                       ) : (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 inline-flex items-center gap-1">
-                          <AlertCircle className="w-3 h-3" /> Uygun Değil
+                        <span className="text-[10.5px] font-semibold text-[#B91C1C] inline-flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5" /> Uygun Değil
                         </span>
                       )
                     ) : isCurrentlyMovingThis ? (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-600 text-white">
+                      <span className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-[#26356B] text-white">
                         Taşınıyor
                       </span>
                     ) : (
@@ -522,10 +515,10 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
                             periodTime: timeSlot,
                             cardStr: cellStr,
                             cardData: { ...cardData, hours: blockSize, span: blockSize },
-                            isLocked
+                            isLocked,
                           });
                         }}
-                        className="w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors"
+                        className="min-w-[36px] min-h-[36px] -mr-1.5 rounded-xl hover:bg-black/[0.05] flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
                         aria-label="Hızlı işlemler"
                       >
                         <MoreVertical className="w-4 h-4" />
@@ -535,39 +528,38 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
                 </div>
 
                 <div className="mt-2">
-                  <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <BookOpen className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <div className="text-[14.5px] font-bold flex items-center justify-between gap-2">
                     <span className="truncate">{cardData.subject || 'Ders'}</span>
                     {blockSize > 1 && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/70 tabular-nums shrink-0">
+                      <span className={`text-[10.5px] font-mono font-bold px-1.5 py-0.5 rounded-md tabular-nums shrink-0 ${pastel.metaChipClass}`}>
                         {blockSize}s
                       </span>
                     )}
                   </div>
 
-                  <div className="mt-1.5 flex items-center gap-2 flex-wrap text-xs text-slate-600 font-medium">
+                  <div className={`mt-1 flex items-center gap-2 flex-wrap text-xs font-medium ${pastel.subTextClass}`}>
                     {previewType !== 'teacher' && cardData.teachers?.length > 0 && (
                       <span className="inline-flex items-center gap-1">
-                        <User className="w-3 h-3 text-slate-400" />
+                        <User className="w-3 h-3 opacity-70" />
                         {cardData.teachers.join(', ')}
                       </span>
                     )}
                     {previewType !== 'class' && cardData.classes?.length > 0 && (
-                      <span className="inline-flex items-center gap-1">
-                        <Layers className="w-3 h-3 text-slate-400" />
+                      <span className="inline-flex items-center gap-1 font-semibold">
+                        <Layers className="w-3 h-3 opacity-70" />
                         {cardData.classes.join(', ')}
                       </span>
                     )}
                     {cardData.rooms?.length > 0 && (
                       <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-slate-400" />
+                        · <MapPin className="w-3 h-3 opacity-70" />
                         {cardData.rooms.join(', ')}
                       </span>
                     )}
                   </div>
 
                   {isInvalidTarget && moveEval?.reason && (
-                    <div className="mt-2 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200/80 rounded-lg px-2 py-1">
+                    <div className="mt-2 text-[11px] font-medium text-[#B91C1C] bg-white/80 border border-[#F0D3D7] rounded-lg px-2.5 py-1">
                       {moveEval.reason}
                     </div>
                   )}
@@ -588,36 +580,36 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
                   onExecuteMoveToSlot(absDayIdx, pIdx);
                 }
               }}
-              className={`rounded-xl p-3 border transition-colors touch-manipulation flex items-center justify-between gap-2 ${
+              className={`rounded-2xl p-3 border transition-colors touch-manipulation flex items-center justify-between gap-2 min-h-[56px] ${
                 isValidEmptyTarget
-                  ? 'border-emerald-400 bg-emerald-50/75 hover:bg-emerald-50 cursor-pointer ring-1 ring-emerald-300'
+                  ? 'border-[#15694B] bg-[#EDF6F0] cursor-pointer ring-1 ring-[#A6D4B8]'
                   : isInvalidEmptyTarget
-                    ? 'border-rose-200 bg-rose-50/40 text-rose-700 opacity-70 cursor-not-allowed'
+                    ? 'border-[#F0D3D7] bg-[#FEF2F2]/40 text-[#991B1B] opacity-60 cursor-not-allowed'
                     : isClosed
-                      ? 'border-rose-200/80 bg-rose-50/40 text-rose-700'
-                      : 'border-dashed border-slate-300 bg-white/70 text-slate-500'
+                      ? 'border-[#F0D3D7] bg-[#FEF2F2]/60 text-[#991B1B]'
+                      : 'border-dashed border-[#D5D0C5] bg-white/75 text-[#717889]'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
-                  className={`w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 tabular-nums ${
+                  className={`w-7 h-7 rounded-lg font-mono font-bold text-xs flex items-center justify-center shrink-0 tabular-nums ${
                     isValidEmptyTarget
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-[#15694B] text-white'
                       : isClosed
-                        ? 'bg-rose-100 text-rose-700'
-                        : 'bg-slate-200 text-slate-600'
+                        ? 'bg-[#FBF0F1] text-[#B91C1C]'
+                        : 'bg-[#F0EFEA] text-[#5A6275]'
                   }`}
                 >
                   {periodNum}
                 </span>
                 <div className="min-w-0">
                   <div
-                    className={`text-xs font-bold truncate ${
+                    className={`text-xs font-semibold truncate ${
                       isValidEmptyTarget
-                        ? 'text-emerald-900'
+                        ? 'text-[#14432E]'
                         : isClosed
-                          ? 'text-rose-800'
-                          : 'text-slate-600'
+                          ? 'text-[#991B1B]'
+                          : 'text-[#5A6275]'
                     }`}
                   >
                     {isValidEmptyTarget
@@ -628,26 +620,212 @@ export const MobileTimelineView: React.FC<MobileTimelineViewProps> = ({
                           ? `${periodNum}. Ders Kapalı (Kısıtlı)`
                           : `${periodNum}. Ders Boş`}
                   </div>
-                  {timeSlot && <div className="text-[10px] text-slate-400 tabular-nums">{timeSlot}</div>}
+                  {timeSlot && <div className="text-[10.5px] font-mono text-[#8B91A1] tabular-nums">{timeSlot}</div>}
                 </div>
               </div>
 
               {isValidEmptyTarget ? (
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-xs shrink-0 inline-flex items-center gap-1">
+                <span className="px-3 py-1.5 rounded-xl bg-[#15694B] text-white font-semibold text-xs shrink-0 inline-flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Yerleştir
                 </span>
               ) : isClosed ? (
-                <span className="text-[11px] font-semibold text-rose-600 inline-flex items-center gap-1 shrink-0">
+                <span className="text-[11px] font-semibold text-[#B91C1C] inline-flex items-center gap-1 shrink-0">
                   <Ban className="w-3.5 h-3.5" /> Kapalı
                 </span>
               ) : (
-                <span className="text-[11px] font-medium text-slate-400 shrink-0">Boş</span>
+                <span className="text-[11px] font-medium text-[#949BAA] shrink-0">Boş</span>
               )}
             </div>
           );
         })}
       </div>
+
+      {/* Thumb-Zone Floating Move Bar (anchored at bottom natural reach zone) */}
+      <AnimatePresence>
+        {movingCard && (
+          <motion.div
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 24, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute bottom-2.5 left-3 right-3 z-30 bg-[#141926] text-white px-3.5 py-2.5 rounded-2xl shadow-xl border border-white/10 flex items-center justify-between gap-2.5"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-[#26356B] text-white flex items-center justify-center shrink-0">
+                <ArrowLeftRight className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold truncate">
+                  {movingCard.cardData.subject}{' '}
+                  <span className="font-mono text-white/70">({movingCard.cardData.hours || 1}s)</span>
+                </div>
+                <div className="text-[10.5px] text-white/70 truncate">
+                  Yeşil boş saate veya kehribar takasa dokunun
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onCancelMove}
+              className="min-h-[38px] px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs shrink-0 transition-colors cursor-pointer"
+            >
+              İptal
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Searchable Entity Picker Bottom Sheet */}
+      <AnimatePresence>
+        {entitySheetOpen && (
+          <div className="fixed inset-0 z-[260] flex items-end justify-center bg-[#141926]/45 backdrop-blur-xs">
+            <div className="absolute inset-0" onClick={() => setEntitySheetOpen(false)} />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="relative w-full max-w-lg bg-white rounded-t-3xl shadow-2xl border-t border-[#E6E3DC] overflow-hidden flex flex-col max-h-[82vh] z-10"
+            >
+              <div className="w-10 h-1 bg-[#D5D0C5] rounded-full mx-auto mt-2.5 mb-1 shrink-0" />
+              <div className="px-4 py-3 border-b border-[#ECE9E2] flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#141926]">{entityLabel} Seçin</h3>
+                <button
+                  type="button"
+                  onClick={() => setEntitySheetOpen(false)}
+                  className="w-9 h-9 rounded-xl hover:bg-[#F7F6F2] text-[#717889] flex items-center justify-center cursor-pointer"
+                  aria-label="Kapat"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-3 bg-[#F7F6F2] border-b border-[#ECE9E2]">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-[#717889] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={`${entityLabel} ara...`}
+                    autoFocus
+                    className="w-full h-11 pl-9 pr-9 rounded-xl bg-white border border-[#E2DED5] focus:border-[#26356B] outline-none text-xs text-[#141926]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#717889]"
+                      aria-label="Temizle"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-[#F0EFEA] pb-safe">
+                {filteredEntities.map((ent) => {
+                  const isSel = ent === selectedEntity;
+                  const hrs = countEntityWeeklyHours(ent);
+                  return (
+                    <button
+                      key={ent}
+                      type="button"
+                      onClick={() => {
+                        setSelectedEntity(ent);
+                        if (movingCard && ent !== movingCard.entityName) {
+                          onCancelMove();
+                        }
+                        setEntitySheetOpen(false);
+                      }}
+                      className={`w-full min-h-[48px] px-4 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                        isSel ? 'bg-[#EDF0FA] text-[#26356B] font-bold' : 'text-[#141926] hover:bg-[#F7F6F2] font-medium'
+                      }`}
+                    >
+                      <span className="truncate">{ent}</span>
+                      <span className="flex items-center gap-2 shrink-0">
+                        <span className="text-[11px] font-mono tabular-nums text-[#717889]">{hrs}s</span>
+                        {isSel && <Check className="w-4 h-4 text-[#26356B]" />}
+                      </span>
+                    </button>
+                  );
+                })}
+                {filteredEntities.length === 0 && (
+                  <div className="py-10 text-center text-xs text-[#717889]">Sonuç bulunamadı.</div>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile Unplaced Pool Drawer */}
+      <AnimatePresence>
+        {poolSheetOpen && (
+          <div className="fixed inset-0 z-[260] flex items-end justify-center bg-[#141926]/45 backdrop-blur-xs">
+            <div className="absolute inset-0" onClick={() => setPoolSheetOpen(false)} />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="relative w-full max-w-lg bg-white rounded-t-3xl shadow-2xl border-t border-[#E6E3DC] overflow-hidden flex flex-col max-h-[82vh] z-10"
+            >
+              <div className="w-10 h-1 bg-[#D5D0C5] rounded-full mx-auto mt-2.5 mb-1 shrink-0" />
+              <div className="px-4 py-3 border-b border-[#ECE9E2] flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#141926]">
+                    Dağıtım Havuzu <span className="font-mono text-[#26356B]">({unplacedCourses.length})</span>
+                  </h3>
+                  <p className="text-[11px] text-[#717889]">Yerleşmeyi bekleyen ders blokları</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPoolSheetOpen(false)}
+                  className="w-9 h-9 rounded-xl hover:bg-[#F7F6F2] text-[#717889] flex items-center justify-center cursor-pointer"
+                  aria-label="Kapat"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2 bg-[#F7F6F2]">
+                {unplacedCourses.map((card: any) => {
+                  const spec = getSubjectColorSpec(card.subject, card.isElective);
+                  return (
+                    <div key={card.id} className={`rounded-2xl border p-3 ${spec.cardClass}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold truncate">{card.subject}</span>
+                        <span className={`text-[10.5px] font-mono font-bold px-1.5 py-0.5 rounded-md tabular-nums shrink-0 ${spec.metaChipClass}`}>
+                          {card.hours || 1}s
+                        </span>
+                      </div>
+                      <div className={`text-[11px] mt-1 font-medium ${spec.subTextClass}`}>
+                        {(card.teachers || []).join(', ') || 'Öğretmen yok'} · {(card.classes || []).join(', ') || 'Sınıf yok'}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {onAutoDistribute && unplacedCourses.length > 0 && (
+                <div className="p-3 bg-white border-t border-[#ECE9E2] pb-safe">
+                  <button
+                    type="button"
+                    disabled={isDistributing}
+                    onClick={() => {
+                      setPoolSheetOpen(false);
+                      onAutoDistribute();
+                    }}
+                    className="btn-tactile w-full min-h-[46px] rounded-xl bg-[#26356B] hover:bg-[#1B2652] disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Wand2 className={`w-4 h-4 ${isDistributing ? 'animate-spin' : ''}`} />
+                    <span>{isDistributing ? 'Dağıtılıyor...' : 'Otomatik Dağıtımı Başlat'}</span>
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

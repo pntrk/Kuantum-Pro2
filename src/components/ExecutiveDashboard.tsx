@@ -160,15 +160,17 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   };
 
   return (
-    <div className="h-full overflow-y-auto custom-scrollbar bg-slate-50/50 p-4 sm:p-6">
+    <div className="h-full overflow-y-auto custom-scrollbar bg-[#F7F6F2] p-4 sm:p-6">
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Clean Institutional Welcome Strip */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+        {/* Editorial Institutional Welcome Strip */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E6E3DC]">
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-indigo-700">
-              {SCHOOL_TYPE_LABELS[activeSchool.type]} • {activeSchool.academicYear || 'Eğitim Öğretim Yılı'}
+            <div className="text-xs font-semibold text-[#26356B] flex items-center gap-1.5 flex-wrap">
+              <span>{SCHOOL_TYPE_LABELS[activeSchool.type]}</span>
+              <span className="text-[#C7D0EE]" aria-hidden="true">·</span>
+              <span>{activeSchool.academicYear || 'Eğitim Öğretim Yılı'}</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate mt-0.5">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#141926] tracking-tight truncate mt-1">
               {activeSchool.name}
             </h2>
           </div>
@@ -176,15 +178,15 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <button
               type="button"
               onClick={onOpenWizard}
-              className="h-9 px-3.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="btn-tactile min-h-[42px] sm:min-h-0 sm:h-9 px-3.5 rounded-lg bg-white hover:bg-[#F0EFEA] border border-[#E6E3DC] hover:border-[#D5D0C5] text-[#353C4D] text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5 text-slate-500" />
-              Yeni Okul / Şablon
+              <Plus className="w-3.5 h-3.5 text-[#717889]" />
+              <span>Yeni Okul / Şablon</span>
             </button>
             <button
               type="button"
               onClick={onNavigateMatrix}
-              className="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="btn-tactile min-h-[42px] sm:min-h-0 sm:h-9 px-4 rounded-lg bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <span>Dağıtım Motoruna Geç</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -194,15 +196,13 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
 
         {/* Zero-State Onboarding Banner if empty */}
         {isEmptySchool && (
-          <div className="p-5 sm:p-6 rounded-2xl bg-indigo-50/80 border border-indigo-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="p-5 sm:p-6 rounded-2xl bg-[#EDF0FA]/90 border border-[#C7D0EE] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="text-xs font-bold text-indigo-700 uppercase tracking-wider">
-                Hızlı Başlangıç
-              </div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+              <div className="text-xs font-semibold text-[#26356B]">Hızlı Başlangıç</div>
+              <h3 className="text-base sm:text-lg font-bold text-[#141926]">
                 Okulunuzu 4 Adımlı Kurulum Sihirbazı ile Hazırlayın
               </h3>
-              <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+              <p className="text-xs text-[#4B5263] max-w-xl leading-relaxed">
                 İlkokul, Ortaokul veya Lise örnek şablonu yükleyerek tüm sistemi hemen inceleyebilir ya da aSc XML, Bilsa ve e-Okul Excel dosyalarınızı içeri aktarabilirsiniz.
               </p>
             </div>
@@ -210,18 +210,18 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
               <button
                 type="button"
                 onClick={onOpenWizard}
-                className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="btn-tactile h-10 px-4 rounded-xl bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Sparkles className="w-4 h-4" />
-                Kurulum Sihirbazı
+                <span>Kurulum Sihirbazı</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenImportHub}
-                className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="btn-tactile h-10 px-4 rounded-xl bg-white hover:bg-[#F7F6F2] border border-[#D5D0C5] text-[#141926] text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                Excel / aSc Aktar
+                <FileSpreadsheet className="w-4 h-4 text-[#15694B]" />
+                <span>Excel / aSc Aktar</span>
               </button>
             </div>
           </div>
@@ -232,20 +232,20 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <button
             type="button"
             onClick={onNavigateMatrix}
-            className="p-5 rounded-xl bg-white border border-slate-200/90 hover:border-indigo-300 text-left transition-colors cursor-pointer group"
+            className="btn-tactile p-5 rounded-2xl bg-white border border-[#E6E3DC] hover:border-[#C7D0EE] text-left cursor-pointer group"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Program Yerleşimi</span>
-              <span className="text-xs font-mono tabular-nums text-slate-500">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#5A6275]">Program Yerleşimi</span>
+              <span className="text-xs font-mono tabular-nums text-[#717889]">
                 {quality.placedHours}/{quality.totalHours} sa
               </span>
             </div>
-            <div className="mt-2.5 text-3xl font-extrabold text-slate-900 font-mono tabular-nums">
+            <div className="mt-2.5 text-3xl font-extrabold text-[#141926] font-mono tabular-nums tracking-tight">
               %{quality.placementRate}
             </div>
-            <div className="mt-3.5 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+            <div className="mt-3.5 h-1.5 rounded-full bg-[#F0EFEA] overflow-hidden">
               <div
-                className="h-full bg-indigo-600 rounded-full transition-all"
+                className="h-full bg-[#26356B] rounded-full transition-all duration-300"
                 style={{ width: `${quality.placementRate}%` }}
               />
             </div>
@@ -254,39 +254,39 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <button
             type="button"
             onClick={() => onOpenQualityModal('quality')}
-            className="p-5 rounded-xl bg-white border border-slate-200/90 hover:border-indigo-300 text-left transition-colors cursor-pointer"
+            className="btn-tactile p-5 rounded-2xl bg-white border border-[#E6E3DC] hover:border-[#C7D0EE] text-left cursor-pointer"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Program Kalite Puanı</span>
-              <span className="text-xs font-bold text-indigo-700">{quality.gradeLabel}</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#5A6275]">Program Kalite Puanı</span>
+              <span className="text-xs font-semibold text-[#26356B]">{quality.gradeLabel}</span>
             </div>
             <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="text-3xl font-extrabold text-indigo-700 font-mono tabular-nums">
+              <span className="text-3xl font-extrabold text-[#26356B] font-mono tabular-nums tracking-tight">
                 {quality.overallScore}
               </span>
-              <span className="text-xs font-semibold text-slate-400 font-mono">/100</span>
+              <span className="text-xs font-semibold text-[#949BAA] font-mono">/100</span>
             </div>
-            <div className="mt-3 text-[11px] text-slate-500 tabular-nums">
-              Ort. {quality.avgTeacherGaps} pencere • {quality.teachersWithFreeDay} öğretmende boş gün
+            <div className="mt-3 text-[11.5px] text-[#717889] tabular-nums">
+              Ort. {quality.avgTeacherGaps} pencere · {quality.teachersWithFreeDay} öğretmende boş gün
             </div>
           </button>
 
           <button
             type="button"
             onClick={onNavigateDuty}
-            className="p-5 rounded-xl bg-white border border-slate-200/90 hover:border-indigo-300 text-left transition-colors cursor-pointer"
+            className="btn-tactile p-5 rounded-2xl bg-white border border-[#E6E3DC] hover:border-[#C7D0EE] text-left cursor-pointer"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Bugünkü Vekalet &amp; Tebliğ</span>
-              <span className="text-xs font-semibold text-emerald-700">Canlı</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#5A6275]">Bugünkü Vekalet &amp; Tebliğ</span>
+              <span className="text-xs font-semibold text-[#15694B]">Anlık Takip</span>
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-slate-900 font-mono tabular-nums">
+              <span className="text-3xl font-extrabold text-[#141926] font-mono tabular-nums tracking-tight">
                 {confirmedCount}/{todayCovers.length}
               </span>
-              <span className="text-xs text-slate-500">onaylandı</span>
+              <span className="text-xs text-[#717889]">onaylandı</span>
             </div>
-            <div className="mt-3 text-[11px] text-slate-500">
+            <div className="mt-3 text-[11.5px] text-[#717889]">
               {todayCovers.length === 0
                 ? 'Bugün kayıtlı vekalet dersi yok'
                 : `${todayCovers.length - confirmedCount} ders öğretmen onayı bekliyor`}
@@ -296,37 +296,35 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           <button
             type="button"
             onClick={onOpenWorkspaceModal}
-            className="p-5 rounded-xl bg-white border border-slate-200/90 hover:border-indigo-300 text-left transition-colors cursor-pointer"
+            className="btn-tactile p-5 rounded-2xl bg-white border border-[#E6E3DC] hover:border-[#C7D0EE] text-left cursor-pointer"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Kadro &amp; Kurum</span>
-              <span className="text-xs font-mono tabular-nums text-slate-500">{daysLeft} gün</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#5A6275]">Kadro &amp; Kurum</span>
+              <span className="text-xs font-mono tabular-nums text-[#717889]">{daysLeft} gün</span>
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-slate-900 font-mono tabular-nums">
+              <span className="text-3xl font-extrabold text-[#141926] font-mono tabular-nums tracking-tight">
                 {teachers.length}
               </span>
-              <span className="text-xs text-slate-500">öğretmen</span>
-              <span className="text-slate-300">•</span>
-              <span className="text-lg font-bold text-slate-800 font-mono tabular-nums">
+              <span className="text-xs text-[#717889]">öğretmen</span>
+              <span className="text-[#D5D0C5]" aria-hidden="true">·</span>
+              <span className="text-lg font-bold text-[#353C4D] font-mono tabular-nums">
                 {classes.length}
               </span>
-              <span className="text-xs text-slate-500">şube</span>
+              <span className="text-xs text-[#717889]">şube</span>
             </div>
-            <div className="mt-3 text-[11px] text-slate-500 truncate">
-              {LICENSE_PLAN_DETAILS[activeSchool.license.plan].name} • Çalışma alanını yönet
+            <div className="mt-3 text-[11.5px] text-[#717889] truncate">
+              {LICENSE_PLAN_DETAILS[activeSchool.license.plan].name} · Çalışma alanını yönet
             </div>
           </button>
         </div>
 
         {/* Unified Clean Quick Operations Row */}
-        <div className="bg-white rounded-xl border border-slate-200/90 p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Hızlı İşlemler
-            </h3>
-            <span className="text-[11px] text-slate-400 hidden sm:inline">
-              Sık kullanılan okul modüllerine tek tıkla erişin
+        <div className="bg-white rounded-2xl border border-[#E6E3DC] p-4 sm:p-5 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-[#4B5263]">Hızlı İşlemler</h3>
+            <span className="text-[11.5px] text-[#717889] hidden sm:inline">
+              Sık kullanılan okul modüllerine tek dokunuşla erişin
             </span>
           </div>
 
@@ -337,42 +335,42 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 desc: 'Haftalık matris',
                 icon: LayoutGrid,
                 onClick: onNavigateMatrix,
-                accent: 'text-indigo-700 bg-indigo-50',
+                accent: 'text-[#26356B] bg-[#EDF0FA]',
               },
               {
                 label: 'Kalite & Senaryo',
                 desc: 'Kıyasla ve ölç',
                 icon: GitCompare,
                 onClick: () => onOpenQualityModal('scenarios'),
-                accent: 'text-indigo-700 bg-indigo-50',
+                accent: 'text-[#26356B] bg-[#EDF0FA]',
               },
               {
                 label: 'Veri Aktarımı',
                 desc: 'aSc / Bilsa / Excel',
                 icon: FileSpreadsheet,
                 onClick: onOpenImportHub,
-                accent: 'text-emerald-700 bg-emerald-50',
+                accent: 'text-[#15694B] bg-[#EDF6F0]',
               },
               {
                 label: 'Ek Ders Puantajı',
                 desc: 'MEB aylık cetvel',
                 icon: Award,
                 onClick: onOpenEkDers,
-                accent: 'text-amber-700 bg-amber-50',
+                accent: 'text-[#B45309] bg-[#FBF4E8]',
               },
               {
                 label: 'Çarşaf Liste',
                 desc: 'PDF / A3 Yazdır',
                 icon: Printer,
                 onClick: onOpenExportModal,
-                accent: 'text-slate-700 bg-slate-100',
+                accent: 'text-[#353C4D] bg-[#F0EFEA]',
               },
               {
                 label: 'Öğretmen Portalı',
                 desc: 'Mobil tebliğ',
                 icon: Smartphone,
                 onClick: onOpenTeacherPortal,
-                accent: 'text-emerald-700 bg-emerald-50',
+                accent: 'text-[#15694B] bg-[#EDF6F0]',
               },
             ].map((btn) => {
               const Icon = btn.icon;
@@ -381,14 +379,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   key={btn.label}
                   type="button"
                   onClick={btn.onClick}
-                  className="p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 hover:border-indigo-300 text-left flex flex-col justify-between gap-3 transition-colors cursor-pointer"
+                  className="btn-tactile p-3.5 rounded-xl bg-[#FCFBF9] hover:bg-[#F7F6F2] border border-[#EAE7DF] hover:border-[#C7D0EE] text-left flex flex-col justify-between gap-3 cursor-pointer"
                 >
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${btn.accent}`}>
                     <Icon className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-slate-900 leading-snug">{btn.label}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 truncate">{btn.desc}</div>
+                    <div className="text-xs font-bold text-[#141926] leading-snug">{btn.label}</div>
+                    <div className="text-[11px] text-[#717889] mt-0.5 truncate">{btn.desc}</div>
                   </div>
                 </button>
               );
@@ -399,16 +397,16 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         {/* Bottom 2-Column Live Operations */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Live Cover Tebliğ Tracker */}
-          <div className="bg-white rounded-xl border border-slate-200/90 overflow-hidden flex flex-col">
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-[#E6E3DC] overflow-hidden flex flex-col">
+            <div className="px-5 py-3.5 border-b border-[#F0EFEA] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ClipboardCheck className="w-4 h-4 text-indigo-600" />
-                <h3 className="text-sm font-bold text-slate-900">Bugünkü Vekalet Tebliğleri</h3>
+                <ClipboardCheck className="w-4 h-4 text-[#26356B]" />
+                <h3 className="text-sm font-bold text-[#141926]">Bugünkü Vekalet Tebliğleri</h3>
               </div>
               <button
                 type="button"
                 onClick={onNavigateDuty}
-                className="text-xs font-semibold text-indigo-700 hover:text-indigo-800 hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#26356B] hover:text-[#1B2652] hover:underline cursor-pointer whitespace-nowrap"
               >
                 Nöbet &amp; Vekalet&apos;e Git
               </button>
@@ -416,28 +414,28 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             <div className="p-4 flex-1">
               {todayCovers.length === 0 ? (
                 <div className="py-10 text-center space-y-2">
-                  <div className="text-xs font-semibold text-slate-700">
+                  <div className="text-xs font-semibold text-[#353C4D]">
                     Bugün ({todayDateKey}) için vekalet kaydı bulunmuyor
                   </div>
-                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                  <p className="text-xs text-[#717889] max-w-sm mx-auto leading-relaxed">
                     Nöbet &amp; Vekalet bölümünden devamsız öğretmen eklediğinizde tebliğ onayları burada anlık görünür.
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-[#F0EFEA]">
                   {todayCovers.map((c) => (
                     <div key={c.slotKey} className="py-2.5 flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
-                        <div className="font-semibold text-slate-900 truncate">
-                          <span className="font-mono tabular-nums text-indigo-700 mr-1.5">{c.period}. Ders</span>
+                        <div className="font-semibold text-[#141926] truncate">
+                          <span className="font-mono tabular-nums text-[#26356B] mr-1.5">{c.period}. Ders</span>
                           {c.coverTeacher}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                        <div className="text-[11px] text-[#717889] truncate mt-0.5">
                           Devamsız: {c.absentTeacher}
                         </div>
                       </div>
                       {c.acknowledgedAt ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold shrink-0 font-mono tabular-nums">
+                        <span className="inline-flex items-center gap-1 text-[#15694B] font-semibold shrink-0 font-mono tabular-nums">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           {new Date(c.acknowledgedAt).toLocaleTimeString('tr-TR', {
                             hour: '2-digit',
@@ -445,7 +443,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                           })}
                         </span>
                       ) : (
-                        <span className="text-amber-700 font-semibold shrink-0">Onay Bekliyor</span>
+                        <span className="text-[#B45309] font-semibold shrink-0">Onay Bekliyor</span>
                       )}
                     </div>
                   ))}
@@ -455,38 +453,38 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           </div>
 
           {/* School Announcements Manager */}
-          <div className="bg-white rounded-xl border border-slate-200/90 overflow-hidden flex flex-col">
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-[#E6E3DC] overflow-hidden flex flex-col">
+            <div className="px-5 py-3.5 border-b border-[#F0EFEA] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Megaphone className="w-4 h-4 text-indigo-600" />
-                <h3 className="text-sm font-bold text-slate-900">Okul Duyuru Panosu</h3>
+                <Megaphone className="w-4 h-4 text-[#26356B]" />
+                <h3 className="text-sm font-bold text-[#141926]">Okul Duyuru Panosu</h3>
               </div>
-              <span className="text-xs text-slate-500 font-mono tabular-nums">
+              <span className="text-xs text-[#717889] font-mono tabular-nums">
                 {announcements.length} kayıt
               </span>
             </div>
 
-            <form onSubmit={handleCreateAnnouncement} className="p-4 bg-slate-50/70 border-b border-slate-100 space-y-2.5">
+            <form onSubmit={handleCreateAnnouncement} className="p-4 bg-[#F7F6F2]/75 border-b border-[#ECE9E2] space-y-2.5">
               <input
                 type="text"
                 value={annTitle}
                 onChange={(e) => setAnnTitle(e.target.value)}
                 placeholder="Duyuru başlığı (Örn: Zümre toplantısı saat 15:30)"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none bg-white text-xs text-slate-900"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2DED5] focus:border-[#26356B] outline-none bg-white text-xs text-[#141926] placeholder-[#949BAA]"
               />
               <textarea
                 rows={2}
                 value={annBody}
                 onChange={(e) => setAnnBody(e.target.value)}
                 placeholder="Öğretmen mobil portalında görünecek açıklama..."
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none bg-white text-xs text-slate-900 resize-none"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2DED5] focus:border-[#26356B] outline-none bg-white text-xs text-[#141926] placeholder-[#949BAA] resize-none"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <select
                     value={annAudience}
                     onChange={(e) => setAnnAudience(e.target.value as 'all' | 'duty')}
-                    className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 outline-none focus:border-indigo-500"
+                    className="h-9 px-2.5 rounded-lg border border-[#E2DED5] bg-white text-xs font-medium text-[#353C4D] outline-none focus:border-[#26356B]"
                   >
                     <option value="all">Tüm Öğretmenler</option>
                     <option value="duty">Sadece Nöbetçiler</option>
@@ -494,7 +492,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                   <select
                     value={annPriority}
                     onChange={(e) => setAnnPriority(e.target.value as 'normal' | 'urgent')}
-                    className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 outline-none focus:border-indigo-500"
+                    className="h-9 px-2.5 rounded-lg border border-[#E2DED5] bg-white text-xs font-medium text-[#353C4D] outline-none focus:border-[#26356B]"
                   >
                     <option value="normal">Normal</option>
                     <option value="urgent">Acil</option>
@@ -503,42 +501,43 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                 <button
                   type="submit"
                   disabled={!annTitle.trim() || !annBody.trim()}
-                  className="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="btn-tactile h-9 px-4 rounded-lg bg-[#26356B] hover:bg-[#1B2652] disabled:bg-[#C9C5BC] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  Yayınla
+                  <span>Yayınla</span>
                 </button>
               </div>
             </form>
 
-            <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto custom-scrollbar p-2">
+            <div className="divide-y divide-[#F0EFEA] max-h-56 overflow-y-auto custom-scrollbar p-2">
               {announcements.map((a) => (
                 <div key={a.id} className="p-2.5 flex items-start justify-between gap-2 text-xs">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       {a.priority === 'urgent' && (
-                        <span className="text-[10px] font-bold text-rose-700 uppercase">Acil</span>
+                        <span className="text-[10.5px] font-bold text-[#B91C1C]">Acil ·</span>
                       )}
-                      <span className="font-semibold text-slate-900 truncate">{a.title}</span>
+                      <span className="font-semibold text-[#141926] truncate">{a.title}</span>
                     </div>
-                    <p className="text-[11px] text-slate-600 line-clamp-2 mt-0.5">{a.body}</p>
-                    <div className="text-[10px] text-slate-400 mt-1 tabular-nums">
-                      {a.audience === 'duty' ? 'Nöbetçiler' : 'Tüm Öğretmenler'} •{' '}
+                    <p className="text-[11.5px] text-[#4B5263] line-clamp-2 mt-0.5 leading-relaxed">{a.body}</p>
+                    <div className="text-[10.5px] text-[#717889] mt-1 tabular-nums">
+                      {a.audience === 'duty' ? 'Nöbetçiler' : 'Tüm Öğretmenler'} ·{' '}
                       {a.readBy.length}/{Math.max(1, teachers.length)} okudu
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onDeleteAnnouncement(a.id)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0 transition-colors"
+                    className="p-1.5 rounded-lg text-[#717889] hover:text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer shrink-0 transition-colors"
                     title="Duyuruyu Sil"
+                    aria-label="Duyuruyu Sil"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ))}
               {announcements.length === 0 && (
-                <div className="py-8 text-center text-xs text-slate-400">
+                <div className="py-8 text-center text-xs text-[#717889]">
                   Henüz yayınlanmış okul duyurusu yok.
                 </div>
               )}
@@ -547,14 +546,14 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         </div>
 
         {/* Quiet Footer Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#717889] pt-1">
           <div className="flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5" />
+            <Building2 className="w-3.5 h-3.5 text-[#949BAA]" />
             <span>
-              Aktif Kurum: <strong className="text-slate-600 font-semibold">{activeSchool.name}</strong>
+              Aktif Kurum: <strong className="text-[#4B5263] font-semibold">{activeSchool.name}</strong>
             </span>
           </div>
-          <span>Kuantum Pro • Okul Programı, Nöbet ve Vekalet Yönetimi</span>
+          <span>Kuantum Pro · Okul Programı, Nöbet ve Vekalet Yönetimi</span>
         </div>
       </div>
     </div>

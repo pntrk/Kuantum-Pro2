@@ -262,49 +262,43 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-[320] flex items-end md:items-start justify-center pt-0 md:pt-20 p-0 md:p-4 animate-fadeIn"
+      className="fixed inset-0 bg-[#141926]/55 backdrop-blur-xs z-[320] flex items-end md:items-start justify-center pt-0 md:pt-20 p-0 md:p-4 animate-fadeIn"
       onClick={onClose}
     >
       <div 
-        className="bg-white rounded-t-2xl md:rounded-2xl shadow-2xl border-t md:border border-slate-200/90 w-full h-[90vh] md:h-auto max-w-2xl overflow-hidden flex flex-col max-h-[92vh] md:max-h-[82vh] animate-scaleUp"
+        className="bg-white rounded-t-3xl md:rounded-2xl shadow-2xl border-t md:border border-[#E6E3DC] w-full h-[88vh] md:h-auto max-w-2xl overflow-hidden flex flex-col max-h-[90vh] md:max-h-[82vh] animate-scaleUp pb-safe md:pb-0"
         onClick={e => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
         {/* Mobile Drag Handle & Header bar */}
         <div 
-          className="flex md:hidden items-center justify-between px-4 py-2.5 bg-slate-100/90 border-b border-slate-200/80 shrink-0 touch-none"
+          className="flex md:hidden flex-col items-center px-4 pt-2.5 pb-2 bg-white border-b border-[#E6E3DC] shrink-0 touch-none"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
-          {/* Visual Indicator */}
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
-            <span className="text-xs font-black text-slate-700 tracking-tight">Hızlı Arama & Komutlar</span>
+          <div className="w-10 h-1 bg-[#D5D0C5] rounded-full mb-2" />
+          <div className="w-full flex items-center justify-between">
+            <span className="text-xs font-bold text-[#141926] tracking-tight">Hızlı Arama & Komutlar</span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-2.5 py-1 bg-[#F0EFEA] hover:bg-[#E6E3DC] text-[#4B5263] font-semibold text-xs rounded-lg transition-colors flex items-center gap-1 touch-manipulation"
+              aria-label="Kapat"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Kapat</span>
+            </button>
           </div>
-
-          {/* Swipe indicator in center */}
-          <div className="w-10 h-1 bg-slate-300 rounded-full" />
-
-          {/* Mobile Close Button */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 active:bg-rose-100 active:text-rose-700 text-slate-700 font-bold text-xs rounded-lg transition-all active:scale-95 flex items-center gap-1 touch-manipulation shadow-2xs"
-            aria-label="Kapat"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Kapat</span>
-          </button>
         </div>
 
         {/* Search Header Bar */}
-        <div className="p-3 sm:p-4 border-b border-slate-100 flex items-center gap-2 sm:gap-3 bg-slate-50/80 shrink-0">
-          <Search className="w-5 h-5 text-indigo-600 shrink-0" />
+        <div className="p-3 sm:p-4 border-b border-[#E6E3DC] flex items-center gap-2.5 sm:gap-3 bg-[#F7F6F2]/70 shrink-0">
+          <Search className="w-5 h-5 text-[#26356B] shrink-0" />
           <input
             ref={inputRef}
             type="text"
-            className="w-full bg-transparent text-sm sm:text-base md:text-lg font-bold text-slate-800 placeholder:text-slate-400 outline-none"
-            placeholder="Öğretmen, sınıf, derslik veya komut arayın... (Örn: Matematik, 8-A, Ahmet)"
+            className="w-full bg-transparent text-sm sm:text-base font-semibold text-[#141926] placeholder:text-[#717889] outline-none"
+            placeholder="Öğretmen, sınıf, derslik veya komut arayın..."
             value={query}
             onChange={e => {
               setQuery(e.target.value);
@@ -315,32 +309,31 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
             <button 
               type="button"
               onClick={() => { setQuery(''); inputRef.current?.focus(); }}
-              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 active:scale-95 transition-all shrink-0"
+              className="p-1.5 text-[#717889] hover:text-[#141926] rounded-lg hover:bg-[#E6E3DC]/60 transition-colors shrink-0 cursor-pointer"
               title="Aramayı Temizle"
             >
               <X className="w-4 h-4" />
             </button>
           )}
           
-          {/* Desktop ESC badge */}
-          <div className="hidden sm:flex items-center gap-1 text-[10px] font-black text-slate-400 bg-slate-200/60 px-2 py-1 rounded-md border border-slate-300/40 shrink-0">
-            <span>ESC</span>
-          </div>
+          {/* Desktop ESC hint */}
+          <kbd className="hidden sm:inline-flex items-center text-[10px] font-mono font-semibold text-[#717889] bg-white px-2 py-0.5 rounded-md border border-[#E6E3DC] shrink-0">
+            ESC
+          </kbd>
 
-          {/* Dedicated Close Button in Header Bar */}
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 sm:p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-200/80 active:bg-slate-300 rounded-xl transition-all active:scale-95 touch-manipulation flex items-center justify-center shrink-0 min-w-[36px] h-9"
+            className="hidden md:flex p-1.5 text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] rounded-lg transition-colors items-center justify-center shrink-0 w-8 h-8 cursor-pointer"
             title="Pencereyi Kapat (Esc)"
             aria-label="Kapat"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Category Filter Chips */}
-        <div className="px-3 sm:px-4 py-2 border-b border-slate-100 bg-white flex items-center gap-1.5 overflow-x-auto custom-scrollbar shrink-0">
+        {/* Category Filter Tabs */}
+        <div className="px-3 sm:px-4 py-2 border-b border-[#E6E3DC] bg-white flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
           {categories.map(cat => (
             <button
               key={cat.key}
@@ -349,10 +342,10 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
                 setSelectedIndex(0);
                 inputRef.current?.focus();
               }}
-              className={`px-3 py-1 rounded-full text-xs font-black transition-all whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 activeCategory === cat.key
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-[#26356B] text-white'
+                  : 'text-[#4B5263] hover:bg-[#F0EFEA] hover:text-[#141926]'
               }`}
             >
               {cat.label}
@@ -363,32 +356,32 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
         {/* Results List */}
         <div 
           ref={listRef}
-          className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar md:max-h-[55vh] min-h-0"
+          className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar md:max-h-[55vh] min-h-0 bg-white"
         >
           {filteredItems.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">
-              <Search className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
-              <p className="text-sm font-bold text-slate-600">Eşleşen sonuç bulunamadı</p>
-              <p className="text-xs text-slate-400 mt-1">Farklı bir arama terimi veya kategori seçebilirsiniz.</p>
+            <div className="py-12 text-center text-[#717889]">
+              <Search className="w-8 h-8 mx-auto mb-2 opacity-35" />
+              <p className="text-sm font-semibold text-[#141926]">Eşleşen sonuç bulunamadı</p>
+              <p className="text-xs text-[#717889] mt-1">Farklı bir arama terimi veya kategori seçebilirsiniz.</p>
             </div>
           ) : (
             filteredItems.map((item, idx) => {
               const isSelected = idx === selectedIndex;
               
               let Icon = User;
-              let iconBg = 'bg-blue-100 text-blue-700';
+              let iconBg = 'bg-[#EDF0FA] text-[#26356B]';
               if (item.type === 'class') {
                 Icon = Users;
-                iconBg = 'bg-emerald-100 text-emerald-700';
+                iconBg = 'bg-[#EDF6F0] text-[#15694B]';
               } else if (item.type === 'room') {
                 Icon = MapPin;
-                iconBg = 'bg-amber-100 text-amber-700';
+                iconBg = 'bg-[#FEF7EC] text-[#B45309]';
               } else if (item.type === 'subject') {
                 Icon = BookOpen;
-                iconBg = 'bg-purple-100 text-purple-700';
+                iconBg = 'bg-[#F5EEF8] text-[#6B2D8C]';
               } else if (item.type === 'action') {
                 Icon = Sparkles;
-                iconBg = 'bg-indigo-100 text-indigo-700';
+                iconBg = 'bg-[#EDF0FA] text-[#26356B]';
               }
 
               return (
@@ -397,35 +390,29 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
                   data-index={idx}
                   onClick={() => executeItem(item)}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`px-3 py-2.5 rounded-xl flex items-center justify-between cursor-pointer transition-all ${
+                  className={`px-3 py-2.5 rounded-xl flex items-center justify-between cursor-pointer transition-colors min-h-[52px] ${
                     isSelected 
-                      ? 'bg-indigo-50/80 border border-indigo-200 text-indigo-950 shadow-xs' 
-                      : 'hover:bg-slate-50 text-slate-700 border border-transparent'
+                      ? 'bg-[#EDF0FA]/75 border border-[#C7D0EE] text-[#141926]' 
+                      : 'hover:bg-[#F7F6F2] text-[#4B5263] border border-transparent'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 font-bold ${iconBg}`}>
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${iconBg}`}>
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-sm truncate text-slate-900">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-sm truncate text-[#141926]">
                           {item.title}
                         </span>
                         {item.badge && (
-                          <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-md ${
-                            item.type === 'teacher' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                            item.type === 'class' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                            item.type === 'room' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                            item.type === 'action' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' :
-                            'bg-purple-50 text-purple-700 border border-purple-200'
-                          }`}>
-                            {item.badge}
+                          <span className="text-[11px] font-medium text-[#717889] shrink-0">
+                            · {item.badge}
                           </span>
                         )}
                       </div>
                       {item.subtitle && (
-                        <p className="text-xs text-slate-500 truncate mt-0.5 font-medium">
+                        <p className="text-xs text-[#717889] truncate mt-0.5">
                           {item.subtitle}
                         </p>
                       )}
@@ -433,7 +420,6 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    {/* Quick secondary actions on hover/select */}
                     {isSelected && item.type !== 'action' && (
                       <div className="hidden sm:flex items-center gap-1">
                         {onOpenSplitCompare && (item.type === 'teacher' || item.type === 'class' || item.type === 'room') && (
@@ -444,10 +430,10 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
                               onClose();
                             }}
                             title="Karşılaştırma Modunda Aç"
-                            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 hover:border-indigo-300 text-xs font-bold flex items-center gap-1 shadow-2xs transition-colors"
+                            className="px-2 py-1 rounded-lg bg-white border border-[#E6E3DC] text-[#4B5263] hover:text-[#26356B] hover:border-[#C7D0EE] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                           >
                             <SplitSquareVertical className="w-3.5 h-3.5" />
-                            <span className="text-[10px]">Karşılaştır</span>
+                            <span>Karşılaştır</span>
                           </button>
                         )}
                         {onOpenConstraintModal && (
@@ -458,21 +444,16 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
                               onClose();
                             }}
                             title="Kısıtlamaları ve İzinli Saatleri Düzenle"
-                            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 hover:border-indigo-300 text-xs font-bold flex items-center gap-1 shadow-2xs transition-colors"
+                            className="px-2 py-1 rounded-lg bg-white border border-[#E6E3DC] text-[#4B5263] hover:text-[#26356B] hover:border-[#C7D0EE] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                           >
                             <Sliders className="w-3.5 h-3.5" />
-                            <span className="text-[10px]">Kısıtlar</span>
+                            <span>Kısıtlar</span>
                           </button>
                         )}
                       </div>
                     )}
 
-                    <div className="flex items-center gap-1 text-slate-400">
-                      <span className="text-[10px] font-bold text-slate-400 hidden md:inline">
-                        {item.type === 'teacher' || item.type === 'class' ? 'Programı Aç' : 'Seç'}
-                      </span>
-                      <ArrowRight className="w-4 h-4 text-indigo-500" />
-                    </div>
+                    <ArrowRight className={`w-4 h-4 transition-transform ${isSelected ? 'text-[#26356B] translate-x-0.5' : 'text-[#C8C3B8]'}`} />
                   </div>
                 </div>
               );
@@ -480,35 +461,23 @@ export const SpotlightPaletteModal: React.FC<SpotlightPaletteModalProps> = ({
           )}
         </div>
 
-        {/* Footer shortcuts helper & mobile touch close action */}
-        <div className="p-2.5 sm:p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium shrink-0">
+        {/* Footer shortcuts helper */}
+        <div className="p-2.5 sm:p-3 bg-[#F7F6F2] border-t border-[#E6E3DC] flex items-center justify-between text-xs text-[#717889] font-medium shrink-0">
           <div className="hidden sm:flex items-center gap-3">
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px] shadow-2xs">↑</kbd>
-              <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px] shadow-2xs">↓</kbd> Gezin
+              <kbd className="px-1.5 py-0.5 bg-white border border-[#E6E3DC] rounded font-mono text-[10px]">↑</kbd>
+              <kbd className="px-1.5 py-0.5 bg-white border border-[#E6E3DC] rounded font-mono text-[10px]">↓</kbd> Gezin
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px] shadow-2xs">Enter</kbd> Git
+              <kbd className="px-1.5 py-0.5 bg-white border border-[#E6E3DC] rounded font-mono text-[10px]">Enter</kbd> Aç
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px] shadow-2xs">Ctrl + K</kbd> Aç/Kapat
+              <kbd className="px-1.5 py-0.5 bg-white border border-[#E6E3DC] rounded font-mono text-[10px]">Ctrl+K</kbd> Komut
             </span>
           </div>
 
-          {/* Mobile Bottom Close Button */}
-          <div className="flex sm:hidden items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-700 font-bold text-xs rounded-xl active:scale-95 transition-all flex items-center gap-1.5 touch-manipulation shadow-2xs"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Kapat</span>
-            </button>
-          </div>
-
-          <span className="text-indigo-600 font-bold text-[11px]">
-            {filteredItems.length} Sonuç
+          <span className="text-[#26356B] font-semibold text-[11px] tabular-nums ml-auto">
+            {filteredItems.length} sonuç
           </span>
         </div>
       </div>

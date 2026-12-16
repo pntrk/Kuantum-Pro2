@@ -33,6 +33,7 @@ import { MobileQuickActionSheet, MobileQuickActionTarget } from './components/Mo
 import { SwapSimulationModal } from './components/SwapSimulationModal';
 import { EntityScheduleModal } from './components/EntityScheduleModal';
 import { processUploadedLogoFile, resolveSchoolLogoUrl, SchoolInfoData } from './utils/schoolLogoUtils';
+import { getSubjectCardClasses, getSubjectColorSpec } from './utils/subjectColors';
 import {
   CoverAcknowledgement,
   LicensePlan,
@@ -141,46 +142,8 @@ const DEFAULT_SETTINGS = {
   }))
 };
 
-const SUBJECT_PALETTES = [
-  { bg: 'bg-emerald-50/90', border: 'border-emerald-200/80', text: 'text-emerald-950', accent: 'border-l-emerald-500', tag: 'bg-emerald-100 text-emerald-800' },
-  { bg: 'bg-sky-50/90', border: 'border-sky-200/80', text: 'text-sky-950', accent: 'border-l-sky-500', tag: 'bg-sky-100 text-sky-800' },
-  { bg: 'bg-indigo-50/90', border: 'border-indigo-200/80', text: 'text-indigo-950', accent: 'border-l-indigo-500', tag: 'bg-indigo-100 text-indigo-800' },
-  { bg: 'bg-amber-50/90', border: 'border-amber-200/80', text: 'text-amber-950', accent: 'border-l-amber-500', tag: 'bg-amber-100 text-amber-800' },
-  { bg: 'bg-purple-50/90', border: 'border-purple-200/80', text: 'text-purple-950', accent: 'border-l-purple-500', tag: 'bg-purple-100 text-purple-800' },
-  { bg: 'bg-rose-50/90', border: 'border-rose-200/80', text: 'text-rose-950', accent: 'border-l-rose-500', tag: 'bg-rose-100 text-rose-800' },
-  { bg: 'bg-teal-50/90', border: 'border-teal-200/80', text: 'text-teal-950', accent: 'border-l-teal-500', tag: 'bg-teal-100 text-teal-800' },
-  { bg: 'bg-cyan-50/90', border: 'border-cyan-200/80', text: 'text-cyan-950', accent: 'border-l-cyan-500', tag: 'bg-cyan-100 text-cyan-800' },
-  { bg: 'bg-violet-50/90', border: 'border-violet-200/80', text: 'text-violet-950', accent: 'border-l-violet-500', tag: 'bg-violet-100 text-violet-800' },
-  { bg: 'bg-fuchsia-50/90', border: 'border-fuchsia-200/80', text: 'text-fuchsia-950', accent: 'border-l-fuchsia-500', tag: 'bg-fuchsia-100 text-fuchsia-800' },
-  { bg: 'bg-blue-50/90', border: 'border-blue-200/80', text: 'text-blue-950', accent: 'border-l-blue-500', tag: 'bg-blue-100 text-blue-800' },
-  { bg: 'bg-orange-50/90', border: 'border-orange-200/80', text: 'text-orange-950', accent: 'border-l-orange-500', tag: 'bg-orange-100 text-orange-800' },
-  { bg: 'bg-lime-50/90', border: 'border-lime-200/80', text: 'text-lime-950', accent: 'border-l-lime-500', tag: 'bg-lime-100 text-lime-800' }
-];
-
 const getColorForSubject = (subjectName: string, isElective?: boolean) => {
-  if (isElective) {
-    return 'bg-amber-50/90 border-amber-300 text-amber-950 border-l-amber-500';
-  }
-  if (!subjectName) return 'bg-slate-50 border-slate-200 text-slate-800 border-l-slate-400';
-  
-  const norm = subjectName.toLowerCase().trim();
-  // Semantic Department Color Matches
-  if (norm.includes('matematik') || norm.includes('mat')) return 'bg-sky-50/95 border-sky-200 text-sky-950 border-l-sky-500';
-  if (norm.includes('türkçe') || norm.includes('edebiyat')) return 'bg-rose-50/95 border-rose-200 text-rose-950 border-l-rose-500';
-  if (norm.includes('fen') || norm.includes('fizik') || norm.includes('kimya') || norm.includes('biyoloji')) return 'bg-emerald-50/95 border-emerald-200 text-emerald-950 border-l-emerald-500';
-  if (norm.includes('sosyal') || norm.includes('tarih') || norm.includes('coğrafya') || norm.includes('inkılap')) return 'bg-amber-50/95 border-amber-200 text-amber-950 border-l-amber-500';
-  if (norm.includes('ingilizce') || norm.includes('yabancı') || norm.includes('almanca')) return 'bg-purple-50/95 border-purple-200 text-purple-950 border-l-purple-500';
-  if (norm.includes('din') || norm.includes('ahlak')) return 'bg-teal-50/95 border-teal-200 text-teal-950 border-l-teal-500';
-  if (norm.includes('beden') || norm.includes('spor')) return 'bg-lime-50/95 border-lime-200 text-lime-950 border-l-lime-500';
-  if (norm.includes('müzik') || norm.includes('görsel') || norm.includes('resim') || norm.includes('sanat')) return 'bg-fuchsia-50/95 border-fuchsia-200 text-fuchsia-950 border-l-fuchsia-500';
-  if (norm.includes('bilişim') || norm.includes('kodlama') || norm.includes('teknoloji')) return 'bg-indigo-50/95 border-indigo-200 text-indigo-950 border-l-indigo-500';
-
-  let hash = 0;
-  for (let i = 0; i < subjectName.length; i++) {
-      hash = subjectName.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const pal = SUBJECT_PALETTES[Math.abs(hash) % SUBJECT_PALETTES.length];
-  return `${pal.bg} ${pal.border} ${pal.text} ${pal.accent}`;
+  return getSubjectCardClasses(subjectName, isElective);
 };
 
 const parseCellData = (valStr) => {
@@ -557,6 +520,25 @@ function App() {
     };
   }, [viewMenuOpen, displayMenuOpen, actionsMenuOpen]);
   const [isTimetableExpanded, setIsTimetableExpanded] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const toggleFocusMode = () => {
+    setFocusMode((prev) => {
+      const next = !prev;
+      setIsTimetableExpanded(next);
+      return next;
+    });
+  };
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFocusMode(false);
+        setIsTimetableExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode]);
   const [schoolSettings, setSchoolSettings] = useState(initialWs?.schoolSettings || DEFAULT_SETTINGS);
   const [workspaceKey, setWorkspaceKey] = useState(0);
   
@@ -1003,7 +985,22 @@ function App() {
   }>>([]);
   const [tableZoom, setTableZoom] = useState(100);
   const [timetableSearchQuery, setTimetableSearchQuery] = useState('');
-  const [timetableDensity, setTimetableDensity] = useState<'compact' | 'normal' | 'spacious'>('normal');
+  const [timetableDensity, setTimetableDensity] = useState<'compact' | 'normal' | 'spacious'>(() => {
+    try {
+      const saved = localStorage.getItem('kuantum_matrix_density_v1');
+      if (saved === 'compact' || saved === 'normal' || saved === 'spacious') return saved;
+    } catch {
+      // ignore
+    }
+    return 'normal';
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('kuantum_matrix_density_v1', timetableDensity);
+    } catch {
+      // ignore
+    }
+  }, [timetableDensity]);
   const [hoveredCardSubject, setHoveredCardSubject] = useState<string | null>(null);
   const [showMiniMatrix, setShowMiniMatrix] = useState<boolean>(true);
   const [deepLearningActive, setDeepLearningActive] = useState(false);
@@ -2397,7 +2394,7 @@ function App() {
         border: 'rgba(239, 68, 68, 0.9)',
         glow: 'shadow-[inset_0_0_12px_rgba(239,68,68,0.5)] ring-1 ring-red-400',
         text: 'text-red-950',
-        badgeBg: 'bg-red-600 text-white border-red-700 font-black animate-pulse',
+        badgeBg: 'bg-[#B91C1C] text-white border-[#991B1B] font-bold',
         label: 'Tepe / Aşırı Yük (%86-100)'
       };
     }
@@ -2421,8 +2418,8 @@ function App() {
         riskScore: 100,
         validSlotsCount: 0,
         badgeLabel: '%100 Tıkanma (0 Slot)',
-        badgeClass: 'bg-red-600 text-white ring-2 ring-red-400/80 animate-pulse shadow-md',
-        cardBorderClass: 'border-red-500 ring-2 ring-red-400/70 bg-red-50/70',
+        badgeClass: 'bg-[#B91C1C] text-white ring-1 ring-[#FCA5A5]',
+        cardBorderClass: 'border-[#B91C1C] ring-1 ring-[#B91C1C]/40 bg-[#FEF2F2]',
         reason,
         details: cardHeatmap?.riskDetails || 'Öğretmen kapalı saatleri veya kilitli dersler sebebiyle bu kart için uygun yer kalmamıştır.',
         suggestedAction: cardHeatmap?.suggestedAction || 'Kısıtlamaları açın veya çakışan dersleri inceleyin.'
@@ -7704,7 +7701,7 @@ const handleModalCreatePoolCard = () => {
                        </p>
                      </div>
                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                       <label className="inline-flex items-center justify-center gap-2 px-3.5 h-9 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors touch-manipulation">
+                       <label className="inline-flex items-center justify-center gap-2 px-3.5 h-9 rounded-lg bg-[#26356B] hover:bg-[#1B2652] text-white text-xs font-semibold cursor-pointer transition-colors btn-tactile touch-manipulation">
                          <Upload className="w-3.5 h-3.5 shrink-0" />
                          <span>{schoolInfo.logo ? 'Logoyu Değiştir' : 'Logo Yükle'}</span>
                          <input
@@ -8344,15 +8341,15 @@ const handleModalCreatePoolCard = () => {
               </p>
 
               <div className="w-full mt-6">
-                <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
+                <div className="flex items-center justify-between text-xs text-[#717889] mb-2">
                   <span>Google Drive &amp; Çalışma Alanı</span>
-                  <span className="font-mono tabular-nums font-bold text-indigo-700">
+                  <span className="font-mono tabular-nums font-bold text-[#26356B]">
                     %{Math.min(100, Math.max(0, Math.round(bootProgress)))}
                   </span>
                 </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/80">
+                <div className="w-full h-2 bg-[#F0EFEA] rounded-full overflow-hidden border border-[#E6E3DC]">
                   <div
-                    className="h-full bg-indigo-600 transition-all duration-150 ease-out rounded-full"
+                    className="h-full bg-[#26356B] transition-all duration-150 ease-out rounded-full"
                     style={{ width: `${Math.min(100, Math.max(0, bootProgress))}%` }}
                   />
                 </div>
@@ -8406,7 +8403,13 @@ const handleModalCreatePoolCard = () => {
       ) : (
         <AppShell
           mainTab={mainTab as MainTabKey}
-          onSelectMainTab={(tab) => setMainTab(tab)}
+          onSelectMainTab={(tab) => {
+            if (tab !== 'matrix' && focusMode) {
+              setFocusMode(false);
+              setIsTimetableExpanded(false);
+            }
+            setMainTab(tab);
+          }}
           activeSchoolProfile={activeSchoolProfile}
           schoolDisplayName={schoolInfo?.name || ''}
           activeRole={activeRole}
@@ -8414,6 +8417,8 @@ const handleModalCreatePoolCard = () => {
           classCount={classes.length}
           unplacedCount={unplacedCourses.length}
           qualityScore={liveQualitySummary.overallScore}
+          focusMode={focusMode}
+          onToggleFocusMode={toggleFocusMode}
           driveUser={driveUser}
           driveToken={driveToken}
           isReconnectingDrive={isReconnectingDrive}
@@ -8436,7 +8441,7 @@ const handleModalCreatePoolCard = () => {
           onExportXmlData={exportXMLData}
         >
         {mainTab === 'overview' ? (
-          <div className="h-full bg-white rounded-none sm:rounded-xl border-0 sm:border border-slate-200/90 overflow-hidden">
+          <div className="h-full bg-[#F7F6F2] rounded-none sm:rounded-2xl border-0 sm:border border-[#E6E3DC] overflow-hidden">
             <ExecutiveDashboard
               activeSchool={activeSchoolProfile}
               activeRole={activeRole}
@@ -8479,6 +8484,9 @@ const handleModalCreatePoolCard = () => {
                   roomSchedules={roomSchedules}
                   schoolSettings={schoolSettings}
                   lockedCells={lockedCells}
+                  unplacedCourses={unplacedCourses}
+                  isDistributing={distributeState.isRunning}
+                  onAutoDistribute={autoDistributePro}
                   constraints={constraints as any}
                   evaluateDropTarget={evaluateDropTarget}
                   onToggleLock={handleMobileToggleLock}
@@ -8488,21 +8496,21 @@ const handleModalCreatePoolCard = () => {
                   onExecuteMoveToSlot={handleExecuteMobileMoveToSlot}
                 />
              </div>
-             <div className={`${isTimetableExpanded ? 'hidden' : 'w-72 xl:w-80 shrink-0 bg-white rounded-xl border border-slate-200/90 flex flex-col h-full hidden md:flex overflow-hidden'}`}>
-                <div className="bg-white px-3.5 py-2.5 border-b border-slate-200/80 shrink-0">
+             <div className={`${isTimetableExpanded ? 'hidden' : 'w-72 xl:w-80 shrink-0 bg-white rounded-2xl border border-[#E6E3DC] flex flex-col h-full hidden md:flex overflow-hidden'}`}>
+                <div className="bg-white px-3.5 py-2.5 border-b border-[#ECE9E2] shrink-0">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200/80 text-indigo-700 flex items-center justify-center shrink-0">
+                      <div className="w-7 h-7 rounded-lg bg-[#EDF0FA] border border-[#C7D0EE]/80 text-[#26356B] flex items-center justify-center shrink-0">
                         <LayoutList className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h3 className="font-bold text-xs text-slate-900 tracking-tight leading-none">Dağıtım Havuzu</h3>
-                          <span className="text-[11px] font-mono tabular-nums font-bold text-indigo-700 leading-none">
+                          <h3 className="font-bold text-xs text-[#141926] tracking-tight leading-none">Dağıtım Havuzu</h3>
+                          <span className="text-[11px] font-mono tabular-nums font-bold text-[#26356B] leading-none">
                             ({unplacedCourses.length})
                           </span>
                         </div>
-                        <p className="text-[10px] text-slate-500 leading-tight mt-0.5 truncate">Bekleyen ders blokları</p>
+                        <p className="text-[10.5px] text-[#717889] leading-tight mt-0.5 truncate">Bekleyen ders blokları</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -8511,7 +8519,7 @@ const handleModalCreatePoolCard = () => {
                           setPoolForm({ teachers: [], classes: [], rooms: [], subject: subjects[0] || '', format: '2', editingId: null });
                           setPoolMenuOpen(true);
                         }} 
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
+                        className="btn-tactile bg-[#26356B] hover:bg-[#1B2652] text-white h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
                         title="Yeni Dağıtım Kartı Ekle"
                       >
                         <Plus className="w-3.5 h-3.5" /> <span>Ekle</span>
@@ -8519,76 +8527,77 @@ const handleModalCreatePoolCard = () => {
                       <button
                         type="button"
                         onClick={() => setIsTimetableExpanded(true)}
-                        className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-7 h-7 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] flex items-center justify-center transition-colors cursor-pointer"
                         title="Havuzu Gizle ve Tabloyu Genişlet"
+                        aria-label="Havuzu Gizle ve Tabloyu Genişlet"
                       >
                         <Maximize2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
                   {poolMenuOpen && (
-                     <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-slate-900/40 p-0 md:p-4" onClick={() => setPoolMenuOpen(false)}>
-                        <div className="bg-white rounded-t-2xl md:rounded-xl shadow-2xl w-full max-w-md flex flex-col max-h-[90vh] relative" onClick={e => e.stopPropagation()}>
+                     <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-[#141926]/55 backdrop-blur-xs p-0 md:p-4" onClick={() => setPoolMenuOpen(false)}>
+                        <div className="bg-white rounded-t-3xl md:rounded-2xl shadow-2xl border border-[#E6E3DC] w-full max-w-md flex flex-col max-h-[90vh] relative pb-safe md:pb-0" onClick={e => e.stopPropagation()}>
                            {/* Drag handle for mobile */}
-                           <div className="w-full flex justify-center pt-3 pb-2 md:hidden shrink-0 touch-none">
-                              <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
+                           <div className="w-full flex justify-center pt-3 pb-1.5 md:hidden shrink-0 touch-none">
+                              <div className="w-10 h-1 bg-[#D5D0C5] rounded-full"></div>
                            </div>
                            
                            {/* Header */}
-                           <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 md:rounded-t-xl shrink-0 sticky top-0 z-10">
-                              <h3 className="font-bold text-slate-800 flex items-center gap-2"><Plus className="w-5 h-5 text-indigo-600"/> Kart Düzenle</h3>
-                              <button onClick={() => setPoolMenuOpen(false)} className="p-1.5 hover:bg-slate-200 rounded-full text-slate-500 transition-colors">
-                                <X className="w-5 h-5" />
+                           <div className="px-4 py-3.5 border-b border-[#E6E3DC] flex justify-between items-center bg-white md:rounded-t-2xl shrink-0 sticky top-0 z-10">
+                              <h3 className="font-bold text-[#141926] flex items-center gap-2 text-sm"><Plus className="w-4 h-4 text-[#26356B]"/> Kart Düzenle</h3>
+                              <button onClick={() => setPoolMenuOpen(false)} className="w-8 h-8 flex items-center justify-center hover:bg-[#F0EFEA] rounded-lg text-[#717889] hover:text-[#141926] transition-colors cursor-pointer" aria-label="Kapat">
+                                <X className="w-4 h-4" />
                               </button>
                            </div>
 
                            <div className="p-4 space-y-4 overflow-y-auto custom-scrollbar flex-1 pb-24 md:pb-4">
                            <div>
-                              <div className="text-sm font-extrabold text-slate-800 mb-1.5 flex justify-between items-center">
+                              <div className="text-xs font-bold text-[#141926] mb-1.5 flex justify-between items-center">
                                   <span>Öğretmenler *</span>
                                   <div className="flex items-center gap-1.5">
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, teachers: [...teachers] }))} className="text-xs font-bold text-indigo-600 hover:text-indigo-800 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 transition-colors cursor-pointer">Tümünü Seç</button>
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, teachers: [] }))} className="text-xs font-bold text-slate-500 hover:text-slate-700 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">Temizle</button>
+                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, teachers: [...teachers] }))} className="text-[11px] font-semibold text-[#26356B] hover:bg-[#EDF0FA] px-2 py-0.5 rounded transition-colors cursor-pointer">Tümünü Seç</button>
+                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, teachers: [] }))} className="text-[11px] font-semibold text-[#717889] hover:bg-[#F0EFEA] px-2 py-0.5 rounded transition-colors cursor-pointer">Temizle</button>
                                   </div>
                               </div>
-                              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar border border-slate-200 p-2 rounded-xl bg-slate-50">
+                              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar border border-[#E6E3DC] p-2 rounded-xl bg-[#F7F6F2]">
                                  {teachers.map(t => (
-                                     <button key={t} type="button" onClick={() => toggleMultiSelect('teachers', t)} className={`px-3 py-1.5 text-xs rounded-lg font-extrabold transition-all shadow-2xs cursor-pointer ${poolForm.teachers.includes(t) ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-300 hover:bg-indigo-50 text-slate-800 font-bold'}`}>
+                                     <button key={t} type="button" onClick={() => toggleMultiSelect('teachers', t)} className={`px-2.5 py-1.5 text-xs rounded-lg font-semibold transition-colors cursor-pointer ${poolForm.teachers.includes(t) ? 'bg-[#26356B] text-white' : 'bg-white border border-[#E6E3DC] hover:bg-[#EDF0FA] text-[#4B5263]'}`}>
                                          {t}
                                      </button>
                                  ))}
                               </div>
                            </div>
                            <div>
-                              <div className="text-sm font-extrabold text-slate-800 mb-1.5 flex justify-between items-center">
+                              <div className="text-xs font-bold text-[#141926] mb-1.5 flex justify-between items-center">
                                   <span>Sınıflar *</span>
                                   <div className="flex items-center gap-1.5">
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, classes: [...classes] }))} className="text-xs font-bold text-indigo-600 hover:text-indigo-800 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 transition-colors cursor-pointer">Tümünü Seç</button>
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, classes: [] }))} className="text-xs font-bold text-slate-500 hover:text-slate-700 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">Temizle</button>
+                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, classes: [...classes] }))} className="text-[11px] font-semibold text-[#26356B] hover:bg-[#EDF0FA] px-2 py-0.5 rounded transition-colors cursor-pointer">Tümünü Seç</button>
+                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, classes: [] }))} className="text-[11px] font-semibold text-[#717889] hover:bg-[#F0EFEA] px-2 py-0.5 rounded transition-colors cursor-pointer">Temizle</button>
                                   </div>
                               </div>
-                              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar border border-slate-200 p-2 rounded-xl bg-slate-50">
+                              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar border border-[#E6E3DC] p-2 rounded-xl bg-[#F7F6F2]">
                                  {classes.map(c => (
-                                     <button key={c} type="button" onClick={() => toggleMultiSelect('classes', c)} className={`px-3 py-1.5 text-xs rounded-lg font-extrabold transition-all shadow-2xs cursor-pointer ${poolForm.classes.includes(c) ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-300 hover:bg-indigo-50 text-slate-800 font-bold'}`}>
+                                     <button key={c} type="button" onClick={() => toggleMultiSelect('classes', c)} className={`px-2.5 py-1.5 text-xs rounded-lg font-semibold transition-colors cursor-pointer ${poolForm.classes.includes(c) ? 'bg-[#26356B] text-white' : 'bg-white border border-[#E6E3DC] hover:bg-[#EDF0FA] text-[#4B5263]'}`}>
                                          {c}
                                      </button>
                                  ))}
                               </div>
                            </div>
                            <div>
-                              <div className="text-sm font-extrabold text-slate-800 mb-1.5 flex justify-between items-center">
+                              <div className="text-xs font-bold text-[#141926] mb-1.5 flex justify-between items-center">
                                   <span>Derslikler (Toplu Seçilebilir)</span>
                                   <div className="flex items-center gap-1.5">
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, rooms: [...rooms] }))} className="text-xs font-bold text-indigo-600 hover:text-indigo-800 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 transition-colors cursor-pointer">Tümünü Seç</button>
-                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, rooms: [] }))} className="text-xs font-bold text-slate-500 hover:text-slate-700 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">Temizle</button>
+                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, rooms: [...rooms] }))} className="text-[11px] font-semibold text-[#26356B] hover:bg-[#EDF0FA] px-2 py-0.5 rounded transition-colors cursor-pointer">Tümünü Seç</button>
+                                      <button type="button" onClick={() => setPoolForm(prev => ({ ...prev, rooms: [] }))} className="text-[11px] font-semibold text-[#717889] hover:bg-[#F0EFEA] px-2 py-0.5 rounded transition-colors cursor-pointer">Temizle</button>
                                   </div>
                               </div>
-                              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar border border-slate-200 p-2 rounded-xl bg-slate-50">
+                              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar border border-[#E6E3DC] p-2 rounded-xl bg-[#F7F6F2]">
                                  {rooms.length === 0 ? (
-                                     <span className="text-xs text-slate-400 p-1 italic">Tanımlı derslik bulunmuyor</span>
+                                     <span className="text-xs text-[#717889] p-1 italic">Tanımlı derslik bulunmuyor</span>
                                  ) : (
                                      rooms.map(r => (
-                                         <button key={r} type="button" onClick={() => toggleMultiSelect('rooms', r)} className={`px-3 py-1.5 text-xs rounded-lg font-extrabold transition-all shadow-2xs cursor-pointer ${poolForm.rooms.includes(r) ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-300 hover:bg-indigo-50 text-slate-800 font-bold'}`}>
+                                         <button key={r} type="button" onClick={() => toggleMultiSelect('rooms', r)} className={`px-2.5 py-1.5 text-xs rounded-lg font-semibold transition-colors cursor-pointer ${poolForm.rooms.includes(r) ? 'bg-[#26356B] text-white' : 'bg-white border border-[#E6E3DC] hover:bg-[#EDF0FA] text-[#4B5263]'}`}>
                                              {r}
                                          </button>
                                      ))
@@ -8597,23 +8606,23 @@ const handleModalCreatePoolCard = () => {
                            </div>
                            <div className="flex gap-3">
                                <div className="flex-1">
-                                  <div className="text-xs font-extrabold text-slate-800 mb-1">Ders *</div>
-                                  <select className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-bold text-slate-800 outline-none focus:border-indigo-500 bg-white shadow-2xs" value={poolForm.subject} onChange={e => setPoolForm({...poolForm, subject: e.target.value})}>
+                                  <div className="text-xs font-bold text-[#141926] mb-1">Ders *</div>
+                                  <select className="w-full border border-[#E6E3DC] rounded-xl p-2.5 text-sm font-semibold text-[#141926] outline-none focus:border-[#26356B] bg-[#F7F6F2] focus:bg-white" value={poolForm.subject} onChange={e => setPoolForm({...poolForm, subject: e.target.value})}>
                                       <option value="">Seçiniz</option>
                                       {subjects.map(s => <option key={s} value={s}>{s}</option>)}
                                   </select>
                                </div>
                                <div className="w-32">
-                                  <div className="text-xs font-extrabold text-slate-800 mb-1">Dağılım *</div>
-                                  <input type="text" className="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-black text-center text-slate-800 outline-none focus:border-indigo-500 bg-slate-50 shadow-2xs" placeholder="Örn: 2+1" value={poolForm.format} onChange={e => setPoolForm({...poolForm, format: e.target.value})} />
+                                  <div className="text-xs font-bold text-[#141926] mb-1">Dağılım *</div>
+                                  <input type="text" className="w-full border border-[#E6E3DC] rounded-xl p-2.5 text-sm font-bold text-center text-[#141926] outline-none focus:border-[#26356B] bg-[#F7F6F2] focus:bg-white font-mono" placeholder="Örn: 2+1" value={poolForm.format} onChange={e => setPoolForm({...poolForm, format: e.target.value})} />
                                </div>
                            </div>
                            </div>
                            
                            {/* Footer */}
-                           <div className="p-4 border-t border-slate-200 bg-slate-50 flex gap-3 shrink-0 sticky bottom-0 z-10 w-full md:rounded-b-xl">
-                               <button type="button" onClick={() => {setPoolForm({ teachers: [], classes: [], rooms: [], subject: '', format: '2', editingId: null }); setPoolMenuOpen(false);}} className="flex-1 py-3 px-4 text-sm font-bold text-slate-600 hover:bg-slate-200 bg-slate-100 rounded-xl transition-colors min-h-[48px] cursor-pointer">İptal</button>
-                               <button type="button" onClick={handleCreatePoolCard} className="flex-[2] bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl py-3 px-5 text-sm font-black tracking-wide transition-all shadow-md hover:shadow-lg focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 min-h-[48px] active:scale-95 cursor-pointer flex items-center justify-center">{poolForm.editingId ? 'Güncelle' : 'Karta Çevir'}</button>
+                           <div className="p-4 border-t border-[#E6E3DC] bg-[#F7F6F2] flex gap-2.5 shrink-0 sticky bottom-0 z-10 w-full md:rounded-b-2xl">
+                               <button type="button" onClick={() => {setPoolForm({ teachers: [], classes: [], rooms: [], subject: '', format: '2', editingId: null }); setPoolMenuOpen(false);}} className="flex-1 py-2.5 px-4 text-xs sm:text-sm font-semibold text-[#4B5263] hover:bg-[#E6E3DC] bg-white border border-[#E6E3DC] rounded-xl transition-colors min-h-[44px] cursor-pointer">İptal</button>
+                               <button type="button" onClick={handleCreatePoolCard} className="btn-tactile flex-[2] bg-[#26356B] hover:bg-[#1B2652] text-white rounded-xl py-2.5 px-5 text-xs sm:text-sm font-semibold transition-colors min-h-[44px] cursor-pointer flex items-center justify-center">{poolForm.editingId ? 'Güncelle' : 'Karta Çevir'}</button>
                            </div>
                         </div>
                      </div>
@@ -8621,25 +8630,25 @@ const handleModalCreatePoolCard = () => {
                 </div>
 
                 {/* Engine Operations & Diagnostic Controls */}
-                <div className="p-3 bg-white border-b border-slate-200/80 shrink-0 space-y-2.5">
-                  {/* Primary Action: Cores & AI Quantum Engine */}
+                <div className="p-3 bg-white border-b border-[#E6E3DC] shrink-0 space-y-2">
+                  {/* Primary Action: Cores & Auto Distribute Engine */}
                   <div className="flex items-center gap-1.5">
                     <div className="relative shrink-0" title="Kullanılacak İşlemci Çekirdeği">
                       <select 
                         disabled={distributeState.isRunning} 
                         value={selectedCoreCount} 
                         onChange={e => setSelectedCoreCount(Number(e.target.value))} 
-                        className="h-8 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 outline-none focus:border-indigo-500 shadow-2xs cursor-pointer px-2 pr-6 appearance-none"
+                        className="h-8 bg-[#F7F6F2] hover:bg-[#F0EFEA] border border-[#E6E3DC] rounded-lg text-xs font-semibold text-[#141926] outline-none focus:border-[#26356B] cursor-pointer px-2 pr-6 appearance-none tabular-nums"
                       >
                         {[1,2,3,4,6,8,12,16].map(c => <option key={c} value={c}>{c} Çekirdek</option>)}
                       </select>
-                      <Cpu className="w-3.5 h-3.5 text-slate-400 absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Cpu className="w-3.5 h-3.5 text-[#717889] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
 
                     <button 
                       onClick={autoDistributePro} 
                       disabled={distributeState.isRunning || unplacedCourses.length === 0} 
-                      className="flex-1 h-8 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white rounded-lg font-bold text-xs shadow-2xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                      className="btn-tactile flex-1 h-8 bg-[#26356B] hover:bg-[#1B2652] text-white rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                       title="Çok Çekirdekli Otomatik Dağıtım Motorunu Başlat"
                     >
                       <Wand2 className={`w-3.5 h-3.5 shrink-0 ${distributeState.isRunning ? 'animate-spin' : ''}`} />
@@ -8651,18 +8660,18 @@ const handleModalCreatePoolCard = () => {
                   <div className="grid grid-cols-2 gap-1.5">
                     <button 
                       onClick={() => setShowRulesModal(true)} 
-                      className="h-7 px-2 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 border border-slate-200 hover:border-slate-300 text-slate-700 rounded-lg font-bold text-[11px] flex items-center justify-center gap-1.5 transition-all shadow-2xs truncate cursor-pointer"
+                      className="h-7 px-2 bg-[#F7F6F2] hover:bg-[#F0EFEA] border border-[#E6E3DC] text-[#4B5263] hover:text-[#141926] rounded-lg font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors truncate cursor-pointer"
                       title="Kısıtlamaları ve Dağıtım Kurallarını Düzenle"
                     >
-                      <Settings2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      <Settings2 className="w-3.5 h-3.5 text-[#717889] shrink-0" />
                       <span className="truncate">Şartlar / Kurallar</span>
                     </button>
                     <button 
                       onClick={analyzeConflicts} 
-                      className="h-7 px-2 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 border border-slate-200 hover:border-slate-300 text-slate-700 rounded-lg font-bold text-[11px] flex items-center justify-center gap-1.5 transition-all shadow-2xs truncate cursor-pointer"
+                      className="h-7 px-2 bg-[#F7F6F2] hover:bg-[#F0EFEA] border border-[#E6E3DC] text-[#4B5263] hover:text-[#141926] rounded-lg font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors truncate cursor-pointer"
                       title="Çakışma ve Yerleşim Uygunluk Analizi Yap"
                     >
-                      <Activity className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <Activity className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
                       <span className="truncate">Ön Analiz</span>
                     </button>
                   </div>
@@ -8671,14 +8680,14 @@ const handleModalCreatePoolCard = () => {
                   <button
                     type="button"
                     onClick={() => setQualityModalState({ open: true, tab: 'quality' })}
-                    className="w-full h-8 px-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-900 text-[11px] font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                    className="w-full h-8 px-2.5 rounded-lg border border-[#C7D0EE] bg-[#EDF0FA]/75 hover:bg-[#E1E7F8] text-[#26356B] text-[11px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer"
                     title="Program Kalite Karnesi, Pedagojik Kısıtlar ve 3 Senaryo Karşılaştırma"
                   >
                     <span className="flex items-center gap-1.5 truncate">
-                      <GitCompare className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <GitCompare className="w-3.5 h-3.5 shrink-0" />
                       Kalite & Senaryolar ({scenarios.length}/3)
                     </span>
-                    <span className="font-mono tabular-nums font-black text-indigo-700 shrink-0">
+                    <span className="font-mono tabular-nums font-bold shrink-0">
                       {liveQualitySummary.overallScore}/100
                     </span>
                   </button>
@@ -8689,35 +8698,35 @@ const handleModalCreatePoolCard = () => {
                       setIsDeepModalOpen(true);
                       handleForceDeepRun();
                     }}
-                    className={`flex items-center justify-between p-2 rounded-lg border cursor-pointer transition-all shadow-2xs select-none group ${
-                      deepLearningActive ? 'bg-indigo-50/70 border-indigo-200 text-indigo-950 hover:bg-indigo-50' : 'bg-slate-50/70 border-slate-200 hover:bg-slate-100/70 text-slate-700'
+                    className={`flex items-center justify-between p-2 rounded-lg border cursor-pointer transition-colors select-none group ${
+                      deepLearningActive ? 'bg-[#EDF0FA]/60 border-[#C7D0EE] text-[#141926]' : 'bg-[#F7F6F2] border-[#E6E3DC] hover:bg-[#F0EFEA] text-[#4B5263]'
                     }`}
                     title="Derin Kestirimsel Analizi İncele & Simülasyon Çalıştır"
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <Brain className={`w-3.5 h-3.5 shrink-0 transition-transform group-hover:scale-110 ${
-                        isRunningDeepAnalysis ? 'text-indigo-600 animate-spin' :
-                        deepLearningActive ? 'text-indigo-600' : 'text-slate-400'
+                      <Brain className={`w-3.5 h-3.5 shrink-0 ${
+                        isRunningDeepAnalysis ? 'text-[#26356B] animate-spin' :
+                        deepLearningActive ? 'text-[#26356B]' : 'text-[#717889]'
                       }`} />
-                      <span className="text-[11px] font-bold truncate">Derin Öğrenme / Analiz</span>
+                      <span className="text-[11px] font-semibold truncate">Derin Analiz</span>
                       {shadowAnalysis && (
-                        <span className={`text-[9px] font-black px-1.5 py-0.2 rounded-full border shrink-0 ${
-                          shadowAnalysis.feasibilityScore >= 80 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                          shadowAnalysis.feasibilityScore >= 50 ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                          'bg-rose-50 text-rose-700 border-rose-200'
+                        <span className={`text-[10px] font-bold tabular-nums shrink-0 ${
+                          shadowAnalysis.feasibilityScore >= 80 ? 'text-[#15694B]' :
+                          shadowAnalysis.feasibilityScore >= 50 ? 'text-[#B45309]' :
+                          'text-[#B91C1C]'
                         }`}>
-                          %{shadowAnalysis.feasibilityScore}
+                          · %{shadowAnalysis.feasibilityScore}
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[9.5px] text-slate-400 group-hover:text-indigo-600 font-semibold transition-colors">Rapor</span>
+                      <span className="text-[10px] text-[#717889] group-hover:text-[#26356B] font-medium transition-colors">Rapor</span>
                       <div 
                         onClick={(e) => {
                           e.stopPropagation();
                           setDeepLearningActive(!deepLearningActive);
                         }}
-                        className={`w-7 h-4 rounded-full transition-colors relative cursor-pointer ${deepLearningActive ? 'bg-indigo-600' : 'bg-slate-300'}`}
+                        className={`w-7 h-4 rounded-full transition-colors relative cursor-pointer ${deepLearningActive ? 'bg-[#26356B]' : 'bg-[#D5D0C5]'}`}
                         title={deepLearningActive ? 'Otomatik Kestirimsel Havuz Sıralamasını Kapat' : 'Otomatik Kestirimsel Havuz Sıralamasını Aç'}
                       >
                         <div className={`absolute top-0.5 bottom-0.5 w-3 rounded-full bg-white transition-all shadow-xs ${deepLearningActive ? 'left-[14px]' : 'left-0.5'}`}></div>
@@ -8888,7 +8897,7 @@ const handleModalCreatePoolCard = () => {
                     ) : (
                         <div className="space-y-2 pb-16">
                             {filteredAndSortedPoolCards.map((card) => {
-                                const cClass = getColorForSubject(card.subject, card.isElective);
+                                const spec = getSubjectColorSpec(card.subject, card.isElective);
                                 const status = getCardBottleneckStatus(card);
                                 return (
                                    <div 
@@ -8902,15 +8911,15 @@ const handleModalCreatePoolCard = () => {
                                         })
                                       }
                                       onClick={() => { editPoolCard(card); setPoolMenuOpen(true); }}
-                                      className={`group relative rounded-lg bg-white border border-slate-200 hover:border-indigo-300 transition-colors select-none cursor-grab active:cursor-grabbing p-2.5 flex flex-col gap-1.5 ${cClass} ${status.cardBorderClass}`}
+                                      className={`group relative rounded-xl border transition-all duration-150 select-none cursor-grab active:cursor-grabbing p-2.5 flex flex-col gap-1.5 hover:shadow-xs ${spec.cardClass} ${status.cardBorderClass}`}
                                    >
                                       {/* Desktop Overlay Action Toolbar */}
-                                      <div className="absolute top-2 right-2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10 bg-white/95 p-0.5 rounded-md border border-slate-200">
+                                      <div className="absolute top-2 right-2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10 bg-white/95 p-0.5 rounded-lg border border-[#E6E3DC] shadow-2xs">
                                           <button 
                                               type="button"
                                               onClick={(e) => { e.stopPropagation(); setInspectingCard(card); }} 
                                               title="Çakışma Analizörünü Aç" 
-                                              className="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors cursor-pointer"
+                                              className="p-1 text-[#5A6275] hover:text-[#26356B] hover:bg-[#EDF0FA] rounded transition-colors cursor-pointer"
                                           >
                                               <Search className="w-3 h-3"/>
                                           </button>
@@ -8918,7 +8927,7 @@ const handleModalCreatePoolCard = () => {
                                               type="button"
                                               onClick={(e) => { e.stopPropagation(); editPoolCard(card); setPoolMenuOpen(true); }} 
                                               title="Kartı Düzenle" 
-                                              className="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors cursor-pointer"
+                                              className="p-1 text-[#5A6275] hover:text-[#26356B] hover:bg-[#EDF0FA] rounded transition-colors cursor-pointer"
                                           >
                                               <Edit2 className="w-3 h-3"/>
                                           </button>
@@ -8926,7 +8935,7 @@ const handleModalCreatePoolCard = () => {
                                               type="button"
                                               onClick={(e) => { e.stopPropagation(); handleDeletePoolCard(card.id); }} 
                                               title="Kartı Sil" 
-                                              className="p-1 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer"
+                                              className="p-1 text-[#5A6275] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded transition-colors cursor-pointer"
                                           >
                                               <Trash2 className="w-3 h-3"/>
                                           </button>
@@ -8935,14 +8944,14 @@ const handleModalCreatePoolCard = () => {
                                       {/* Bottleneck Warning Header */}
                                       {status.category !== 'optimal' && (
                                          <div className="flex items-center justify-between gap-1 pr-14">
-                                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold tracking-tight ${status.badgeClass}`}>
+                                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold tracking-tight ${status.badgeClass}`}>
                                                {status.category === 'dead_end' ? <ShieldAlert className="w-3 h-3 shrink-0" /> : <AlertTriangle className="w-3 h-3 shrink-0" />}
                                                <span className="truncate">{status.badgeLabel}</span>
                                             </span>
                                             <button
                                                onPointerDown={(e) => { e.stopPropagation(); setInspectingCard(card); }} 
                                                onClick={(e) => e.stopPropagation()}
-                                               className="text-[9.5px] font-semibold text-indigo-700 hover:text-indigo-900 bg-white px-1.5 py-0.5 rounded border border-indigo-200 flex items-center gap-0.5 shrink-0 cursor-pointer"
+                                               className="text-[9.5px] font-semibold text-[#26356B] hover:text-[#1B2652] bg-white/90 px-1.5 py-0.5 rounded-md border border-[#C7D0EE] flex items-center gap-0.5 shrink-0 cursor-pointer"
                                                title="Kart Çakışma Analizörünü Aç"
                                             >
                                                <Search className="w-2.5 h-2.5" /> İncele
@@ -8951,38 +8960,38 @@ const handleModalCreatePoolCard = () => {
                                       )}
 
                                       {/* Teacher Name Row */}
-                                      <div className="flex items-center gap-1 pr-14 min-w-0">
-                                         <GripVertical className="w-3 h-3 text-slate-300 group-hover:text-slate-500 shrink-0 -ml-0.5" />
-                                         <span className="font-bold text-xs text-slate-900 leading-snug truncate">
+                                      <div className="flex items-center gap-1.5 pr-14 min-w-0">
+                                         <GripVertical className="w-3 h-3 opacity-35 group-hover:opacity-75 shrink-0 -ml-0.5 transition-opacity" />
+                                         <span className="font-bold text-xs leading-snug truncate">
                                             {card.teachers.join(', ') || 'Öğretmen Belirtilmedi'}
                                          </span>
                                       </div>
 
                                       {/* Class & Room Metadata */}
-                                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-                                         <span className="font-semibold text-slate-800">
+                                      <div className={`flex flex-wrap items-center gap-1.5 text-[11px] ${spec.subTextClass}`}>
+                                         <span className="font-semibold">
                                             {card.classes.join(', ') || 'Sınıf Yok'}
                                          </span>
                                          {card.rooms?.length > 0 && (
-                                            <span className="text-amber-800 font-medium flex items-center gap-0.5">
-                                               • <MapPin className="w-2.5 h-2.5 text-amber-700" />
+                                            <span className="font-medium flex items-center gap-0.5">
+                                               · <MapPin className="w-2.5 h-2.5 opacity-80" />
                                                {card.rooms.join(', ')}
                                             </span>
                                          )}
                                          {card.isElective && (
-                                            <span className="text-[10px] text-indigo-700 font-semibold">
-                                               • Seçmeli
+                                            <span className="text-[10px] font-semibold">
+                                               · Seçmeli
                                             </span>
                                          )}
                                       </div>
 
                                       {/* Subject & Hours Footer */}
-                                      <div className="flex justify-between items-center pt-1.5 border-t border-slate-200/70">
-                                         <span className="text-xs font-semibold text-slate-800 truncate">
+                                      <div className="flex justify-between items-center pt-1.5 border-t border-black/[0.06]">
+                                         <span className="text-xs font-semibold truncate">
                                             {card.subject}
                                          </span>
-                                         <span className="text-[11px] font-mono tabular-nums font-bold text-indigo-700 shrink-0">
-                                            {card.hours}s Blok
+                                         <span className={`text-[10.5px] font-mono tabular-nums font-bold px-1.5 py-0.5 rounded-md shrink-0 ${spec.metaChipClass}`}>
+                                            {card.hours}s
                                          </span>
                                       </div>
                                    </div>
@@ -8993,25 +9002,32 @@ const handleModalCreatePoolCard = () => {
                 </div>
              </div>
 
-              <div className="flex-1 bg-white rounded-xl border border-slate-200/90 flex-col overflow-hidden relative hidden md:flex">
+              <div className="flex-1 bg-white rounded-2xl border border-[#E6E3DC] flex-col overflow-hidden relative hidden md:flex">
                 {/* Grouped Practical Timetable Toolbar */}
-                <div ref={toolbarMenusRef} id="timetable-top-toolbar" className="relative z-[60] bg-white px-3 py-2 border-b border-slate-200/90 flex items-center justify-between gap-2 shrink-0 overflow-visible min-h-[48px]">
+                <div ref={toolbarMenusRef} id="timetable-top-toolbar" className="relative z-[60] bg-white px-3 py-2 border-b border-[#E6E3DC] flex items-center justify-between gap-2 shrink-0 overflow-visible min-h-[48px]">
                     {/* Group 1: Pool Toggle + View Switcher + Search Filter */}
                     <div className="flex items-center gap-2 shrink-0">
                         <button
                             type="button"
-                            onClick={() => setIsTimetableExpanded((prev) => !prev)}
-                            className={`h-[34px] px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                            onClick={() => {
+                              if (focusMode) {
+                                setFocusMode(false);
+                                setIsTimetableExpanded(false);
+                              } else {
+                                setIsTimetableExpanded((prev) => !prev);
+                              }
+                            }}
+                            className={`btn-tactile h-[34px] px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                               isTimetableExpanded
-                                ? 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                ? 'bg-[#EDF0FA] border-[#C7D0EE] text-[#26356B] hover:bg-[#DFE4F7]'
+                                : 'bg-[#F7F6F2] border-[#E6E3DC] text-[#353C4D] hover:bg-[#F0EFEA]'
                             }`}
                             title={isTimetableExpanded ? 'Dağıtım Havuzunu Göster' : 'Havuzu Gizle ve Tabloyu Genişlet'}
                         >
-                            {isTimetableExpanded ? <Minimize2 className="w-3.5 h-3.5 text-indigo-600" /> : <Maximize2 className="w-3.5 h-3.5 text-slate-500" />}
-                            <span>{isTimetableExpanded ? 'Havuzu Aç' : 'Genişlet'}</span>
+                            {isTimetableExpanded ? <Minimize2 className="w-3.5 h-3.5 text-[#26356B]" /> : <Maximize2 className="w-3.5 h-3.5 text-[#717889]" />}
+                            <span>{isTimetableExpanded ? 'Havuzu Aç' : 'Havuzu Gizle'}</span>
                             {isTimetableExpanded && unplacedCourses.length > 0 && (
-                              <span className="font-mono tabular-nums text-[10px] font-bold text-indigo-700">
+                              <span className="font-mono tabular-nums text-[10.5px] font-bold text-[#26356B]">
                                 ({unplacedCourses.length})
                               </span>
                             )}
@@ -9023,19 +9039,19 @@ const handleModalCreatePoolCard = () => {
                                 id="btn-timetable-view-dropdown"
                                 type="button"
                                 onClick={() => { setViewMenuOpen(!viewMenuOpen); setDisplayMenuOpen(false); setActionsMenuOpen(false); setLockMenuOpen(false); }}
-                                className="bg-white hover:bg-slate-50 border border-slate-200 hover:border-indigo-300 text-slate-800 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-2 transition-colors h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
+                                className="btn-tactile bg-white hover:bg-[#F7F6F2] border border-[#E6E3DC] hover:border-[#C7D0EE] text-[#141926] px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-2 h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
                                 title="Program Görünümünü Seçin"
                             >
-                                <span className="p-1 rounded-md bg-indigo-50 text-indigo-700">
+                                <span className="p-1 rounded-md bg-[#EDF0FA] text-[#26356B]">
                                     {previewType === 'teacher' && <Users className="w-3.5 h-3.5 shrink-0" />}
                                     {previewType === 'class' && <Presentation className="w-3.5 h-3.5 shrink-0" />}
                                     {previewType === 'room' && <MapPin className="w-3.5 h-3.5 shrink-0" />}
                                     {previewType === 'subject' && <Book className="w-3.5 h-3.5 shrink-0" />}
                                 </span>
-                                <span className="font-semibold text-slate-800">
+                                <span className="font-semibold text-[#141926]">
                                     {previewType === 'teacher' ? 'Öğretmenler' : previewType === 'class' ? 'Sınıflar' : previewType === 'room' ? 'Derslikler' : 'Dersler'}
                                 </span>
-                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${viewMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
+                                <ChevronDown className={`w-3.5 h-3.5 text-[#717889] transition-transform duration-150 ${viewMenuOpen ? 'rotate-180 text-[#26356B]' : ''}`} />
                             </button>
 
                             {viewMenuOpen && (
@@ -9135,14 +9151,61 @@ const handleModalCreatePoolCard = () => {
                         </div>
                     </div>
 
-                    {/* Group 2 & 3: Quick Distribute (when expanded) + Undo + Compare + Display + Actions */}
+                    {/* Group 2 & 3: 1-Click Density + Focus Mode + Quick Distribute + Undo + Compare + Display + Actions */}
                     <div className="flex items-center gap-1.5 shrink-0">
+                        {/* 1-Click Segmented Density Control */}
+                        <div
+                            className="hidden lg:inline-flex items-center p-0.5 rounded-lg bg-[#F0EFEA] border border-[#E6E3DC] h-[34px] shrink-0"
+                            role="group"
+                            aria-label="Tablo Yoğunluğu"
+                        >
+                            {(
+                              [
+                                { id: 'compact', label: 'Sıkı' },
+                                { id: 'normal', label: 'Dengeli' },
+                                { id: 'spacious', label: 'Geniş' },
+                              ] as const
+                            ).map((d) => {
+                              const active = timetableDensity === d.id;
+                              return (
+                                <button
+                                  key={d.id}
+                                  type="button"
+                                  onClick={() => setTimetableDensity(d.id)}
+                                  className={`h-[28px] px-2.5 rounded-md text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                                    active
+                                      ? 'bg-white text-[#26356B] font-bold shadow-2xs'
+                                      : 'text-[#5A6275] hover:text-[#141926] font-medium'
+                                  }`}
+                                  title={`Hücre yoğunluğu: ${d.label}`}
+                                >
+                                  {d.label}
+                                </button>
+                              );
+                            })}
+                        </div>
+
+                        {/* 1-Click Focus Mode Toggle (Collapses Sidebar + Pool together) */}
+                        <button
+                            type="button"
+                            onClick={toggleFocusMode}
+                            className={`btn-tactile h-[34px] px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                              focusMode
+                                ? 'bg-[#26356B] border-[#26356B] text-white hover:bg-[#1B2652]'
+                                : 'bg-white border-[#E6E3DC] text-[#353C4D] hover:bg-[#F7F6F2] hover:border-[#D5D0C5]'
+                            }`}
+                            title={focusMode ? 'Odak Modundan Çık (Esc)' : 'Odak Modu: Sol menü ve havuzu tek tıkla gizle'}
+                        >
+                            {focusMode ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 text-[#26356B] shrink-0" />}
+                            <span>{focusMode ? 'Odak Açık' : 'Odak Modu'}</span>
+                        </button>
+
                         {isTimetableExpanded && (
                             <button
                                 type="button"
                                 onClick={autoDistributePro}
                                 disabled={distributeState.isRunning || unplacedCourses.length === 0}
-                                className="h-[34px] px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                                className="btn-tactile h-[34px] px-3 rounded-lg bg-[#26356B] hover:bg-[#1B2652] disabled:opacity-45 text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                 title="Otomatik Dağıtımı Başlat"
                             >
                                 <Wand2 className={`w-3.5 h-3.5 shrink-0 ${distributeState.isRunning ? 'animate-spin' : ''}`} />
@@ -9154,38 +9217,35 @@ const handleModalCreatePoolCard = () => {
                                 id="btn-timetable-undo"
                                 type="button"
                                 onClick={undoLastManualChange}
-                                className="bg-white hover:bg-slate-50 border border-slate-200 hover:border-indigo-300 text-slate-700 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors h-[34px] cursor-pointer whitespace-nowrap"
+                                className="btn-tactile bg-white hover:bg-[#F7F6F2] border border-[#E6E3DC] hover:border-[#C7D0EE] text-[#353C4D] px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 h-[34px] cursor-pointer whitespace-nowrap"
                                 title={`Geri Al: ${manualHistory[manualHistory.length - 1]?.label || ''} (Ctrl+Z)`}
                             >
-                                <Undo2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                <Undo2 className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
                                 <span>Geri Al</span>
-                                <span className="text-[10px] font-mono text-slate-400 tabular-nums">({manualHistory.length})</span>
+                                <span className="text-[10.5px] font-mono text-[#717889] tabular-nums">({manualHistory.length})</span>
                             </button>
                         )}
                         <button
                             type="button"
                             onClick={() => setIsSplitCompareOpen(true)}
-                            className="bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors h-[34px] cursor-pointer whitespace-nowrap"
+                            className="btn-tactile bg-white hover:bg-[#F7F6F2] border border-[#E6E3DC] hover:border-[#D5D0C5] text-[#353C4D] px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 h-[34px] cursor-pointer whitespace-nowrap"
                             title="İki Öğretmen veya Sınıfı Yan Yana Karşılaştır"
                         >
-                            <ArrowLeftRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                            <span className="hidden xl:inline">Karşılaştır</span>
+                            <ArrowLeftRight className="w-3.5 h-3.5 text-[#717889] shrink-0" />
+                            <span className="hidden 2xl:inline">Karşılaştır</span>
                         </button>
-                        {/* Display & Density Settings Dropdown */}
+                        {/* Display & Zoom Settings Dropdown */}
                         <div className="relative">
                             <button 
                                 id="btn-timetable-display-dropdown"
                                 type="button"
                                 onClick={() => { setDisplayMenuOpen(!displayMenuOpen); setViewMenuOpen(false); setActionsMenuOpen(false); setLockMenuOpen(false); }}
-                                className="bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
-                                title="Tablo Görünümü ve Boyut Ayarları"
+                                className="btn-tactile bg-white hover:bg-[#F7F6F2] border border-[#E6E3DC] hover:border-[#D5D0C5] text-[#353C4D] px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
+                                title="Tablo Ölçeği ve Görünüm Ayarları"
                             >
-                                <Layers className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                <Layers className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
                                 <span>Görünüm</span>
-                                <span className="text-[10px] text-slate-500 font-medium">
-                                    {timetableDensity === 'compact' ? 'Sıkışık' : timetableDensity === 'normal' ? 'Standart' : 'Geniş'}
-                                </span>
-                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${displayMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
+                                <ChevronDown className={`w-3.5 h-3.5 text-[#717889] transition-transform duration-150 ${displayMenuOpen ? 'rotate-180 text-[#26356B]' : ''}`} />
                             </button>
 
                             {displayMenuOpen && (
@@ -9264,17 +9324,17 @@ const handleModalCreatePoolCard = () => {
                                     </div>
 
                                     {/* Toggle Options */}
-                                    <div className="border-t border-slate-100 pt-2.5 space-y-1.5">
+                                    <div className="border-t border-[#E6E3DC] pt-2.5 space-y-1.5">
                                         <button
                                             type="button"
                                             onClick={() => setShowMiniMatrix(!showMiniMatrix)}
-                                            className={`w-full flex items-center justify-between p-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${showMiniMatrix ? 'bg-indigo-50/80 text-indigo-700' : 'hover:bg-slate-50 text-slate-700'}`}
+                                            className={`w-full flex items-center justify-between p-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${showMiniMatrix ? 'bg-[#EDF0FA] text-[#26356B]' : 'hover:bg-[#F7F6F2] text-[#4B5263]'}`}
                                         >
                                             <div className="flex items-center gap-2">
-                                                <Grid className={`w-4 h-4 ${showMiniMatrix ? 'text-indigo-600' : 'text-slate-400'}`} />
+                                                <Grid className={`w-4 h-4 ${showMiniMatrix ? 'text-[#26356B]' : 'text-[#717889]'}`} />
                                                 <span>Mini Doluluk Matrisi</span>
                                             </div>
-                                            <div className={`w-7 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${showMiniMatrix ? 'bg-indigo-600 justify-end' : 'bg-slate-300 justify-start'}`}>
+                                            <div className={`w-7 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${showMiniMatrix ? 'bg-[#26356B] justify-end' : 'bg-[#D5D0C5] justify-start'}`}>
                                                 <div className="w-3 h-3 rounded-full bg-white shadow-xs"></div>
                                             </div>
                                         </button>
@@ -9282,13 +9342,13 @@ const handleModalCreatePoolCard = () => {
                                         <button
                                             type="button"
                                             onClick={() => setIsTimetableExpanded(!isTimetableExpanded)}
-                                            className={`w-full flex items-center justify-between p-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isTimetableExpanded ? 'bg-indigo-50/80 text-indigo-700' : 'hover:bg-slate-50 text-slate-700'}`}
+                                            className={`w-full flex items-center justify-between p-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isTimetableExpanded ? 'bg-[#EDF0FA] text-[#26356B]' : 'hover:bg-[#F7F6F2] text-[#4B5263]'}`}
                                         >
                                             <div className="flex items-center gap-2">
-                                                {isTimetableExpanded ? <Minimize2 className="w-4 h-4 text-indigo-600" /> : <Maximize2 className="w-4 h-4 text-slate-400" />}
+                                                {isTimetableExpanded ? <Minimize2 className="w-4 h-4 text-[#26356B]" /> : <Maximize2 className="w-4 h-4 text-[#717889]" />}
                                                 <span>Tam Genişlik (Havuzu Gizle)</span>
                                             </div>
-                                            <div className={`w-7 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${isTimetableExpanded ? 'bg-indigo-600 justify-end' : 'bg-slate-300 justify-start'}`}>
+                                            <div className={`w-7 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${isTimetableExpanded ? 'bg-[#26356B] justify-end' : 'bg-[#D5D0C5] justify-start'}`}>
                                                 <div className="w-3 h-3 rounded-full bg-white shadow-xs"></div>
                                             </div>
                                         </button>
@@ -9383,49 +9443,52 @@ const handleModalCreatePoolCard = () => {
 
                 <div 
                   ref={matrixScrollRef}
-                  className="flex-1 overflow-auto bg-slate-100/80 p-1.5 md:p-2 custom-scrollbar select-none relative"
+                  className="flex-1 overflow-auto bg-[#F7F6F2] p-2 custom-scrollbar select-none relative"
                 >
-                   {/* Floating Drag Ghost Card (60fps, zero layout shift) */}
-                   {activeDragging && (
-                     <div
-                       ref={matrixDragGhostRef}
-                       style={{
-                         transform: `translate3d(${matrixPointerPosRef.current.x + 14}px, ${matrixPointerPosRef.current.y + 14}px, 0)`,
-                       }}
-                       className="fixed top-0 left-0 z-[9999] pointer-events-none select-none bg-white/95 backdrop-blur-sm border-2 border-indigo-500 shadow-2xl rounded-xl px-3 py-2 min-w-[130px] max-w-[220px]"
-                     >
-                       <div className="flex items-center justify-between gap-2">
-                         <span className="font-bold text-xs text-slate-900 truncate">
-                           {activeDragging.subject || 'Ders'}
-                         </span>
-                         <span className="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
-                           {activeDragging.hours}s
-                         </span>
+                   {/* Floating Drag Ghost Card (60fps, warm porcelain tactile lift) */}
+                   {activeDragging && (() => {
+                     const ghostSpec = getSubjectColorSpec(activeDragging.subject, activeDragging.cardData?.isElective);
+                     return (
+                       <div
+                         ref={matrixDragGhostRef}
+                         style={{
+                           transform: `translate3d(${matrixPointerPosRef.current.x + 14}px, ${matrixPointerPosRef.current.y + 14}px, 0)`,
+                         }}
+                         className={`fixed top-0 left-0 z-[9999] pointer-events-none select-none backdrop-blur-xs border shadow-xl rounded-xl px-3 py-2 min-w-[136px] max-w-[224px] ring-1 ring-[#26356B]/25 ${ghostSpec.cardClass}`}
+                       >
+                         <div className="flex items-center justify-between gap-2">
+                           <span className="font-bold text-xs truncate">
+                             {activeDragging.subject || 'Ders'}
+                           </span>
+                           <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums ${ghostSpec.metaChipClass}`}>
+                             {activeDragging.hours}s
+                           </span>
+                         </div>
+                         <div className={`text-[10.5px] truncate mt-0.5 font-medium ${ghostSpec.subTextClass}`}>
+                           {previewType === 'teacher'
+                             ? (activeDragging.cardData?.classes || []).join(', ')
+                             : (activeDragging.cardData?.teachers || []).join(', ')}
+                         </div>
                        </div>
-                       <div className="text-[10px] text-slate-600 truncate mt-0.5">
-                         {previewType === 'teacher'
-                           ? (activeDragging.cardData?.classes || []).join(', ')
-                           : (activeDragging.cardData?.teachers || []).join(', ')}
-                       </div>
-                     </div>
-                   )}
+                     );
+                   })()}
 
-                   {/* Floating Zero-Layout-Shift Drag Guide Bar */}
+                   {/* Floating Zero-Layout-Shift Editorial Drag Guide Bar */}
                    {activeDragging && (
-                     <div className="fixed bottom-5 left-1/2 -translate-x-1/2 max-w-[92vw] bg-slate-900/95 backdrop-blur-md text-white px-4 py-2.5 rounded-xl shadow-2xl border border-slate-700 flex flex-wrap items-center justify-center gap-3 text-xs z-[140] pointer-events-none">
+                     <div className="fixed bottom-5 left-1/2 -translate-x-1/2 max-w-[92vw] bg-[#141926]/95 backdrop-blur-md text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-white/10 flex flex-wrap items-center justify-center gap-3 text-xs z-[140] pointer-events-none">
                        <div className="flex items-center gap-2 flex-wrap">
-                         <span className="font-semibold text-slate-400">Taşınan:</span>
+                         <span className="font-medium text-white/60">Taşınan:</span>
                          <span className="font-bold text-white">{activeDragging.subject || 'Ders'}</span>
-                         <span className="text-slate-300 tabular-nums">
-                           ({activeDragging.hours}s
+                         <span className="text-white/75 tabular-nums font-mono text-[11px]">
+                           {activeDragging.hours}s
                            {activeDragging.cardData?.classes?.length > 0 ? ` · ${activeDragging.cardData.classes.join(', ')}` : ''}
-                           {activeDragging.cardData?.teachers?.length > 0 ? ` · ${activeDragging.cardData.teachers.join(', ')}` : ''})
+                           {activeDragging.cardData?.teachers?.length > 0 ? ` · ${activeDragging.cardData.teachers.join(', ')}` : ''}
                          </span>
                        </div>
 
                        {hoveredDropTarget ? (
-                         <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 rounded-lg border border-slate-700">
-                           <span className="font-semibold text-slate-200 tabular-nums">
+                         <div className="flex items-center gap-2 bg-white/10 px-3 py-1 rounded-xl border border-white/15">
+                           <span className="font-semibold text-white/90 tabular-nums">
                              {hoveredDropTarget.rowKey} · {schoolSettings.weekDays[hoveredDropTarget.dIdx]?.name} {hoveredDropTarget.pIdx + 1}. Ders
                            </span>
                            {hoveredDropTarget.evaluation.status === 'valid' && (
@@ -9452,62 +9515,62 @@ const handleModalCreatePoolCard = () => {
                            Bırakarak dağıtım havuzuna aktar
                          </span>
                        ) : (
-                         <span className="text-[11px] text-slate-300">
-                           Yalnızca kendi satırında · Yeşil: Uygun · Sarı: Takas / Havuza Al · Esc: İptal
+                         <span className="text-[11px] text-white/75">
+                           Yeşil: Uygun · Kehribar: Takas / Havuza Al · Esc: İptal
                          </span>
                        )}
                      </div>
                    )}
 
-                   <table id="timetable-matrix" className="w-full border-collapse bg-white shadow-sm ring-1 ring-slate-200 rounded-lg origin-top-left hidden md:table" style={tableZoom !== 100 ? { zoom: tableZoom / 100 } : undefined}>
-                      <thead className="sticky top-0 z-40 bg-slate-100 text-slate-700 shadow-sm ring-1 ring-slate-200/60 backdrop-blur-sm">
-                         <tr className="transition-colors hover:bg-slate-50/80">
-                            <th rowSpan="2" className="sticky left-0 z-50 border-r-2 border-b-2 border-slate-300 py-2 px-2.5 w-32 md:w-44 text-left font-black bg-slate-100 uppercase tracking-wider text-xs shadow-xs">
+                   <table id="timetable-matrix" className="w-full border-collapse bg-white border border-[#E6E3DC] rounded-xl overflow-hidden origin-top-left hidden md:table" style={tableZoom !== 100 ? { zoom: tableZoom / 100 } : undefined}>
+                      <thead className="sticky top-0 z-40 bg-[#F7F6F2] text-[#353C4D]">
+                         <tr>
+                            <th rowSpan="2" className="sticky left-0 z-50 border-r border-b border-[#DCD7CC] py-2 px-3 w-36 md:w-44 text-left font-bold bg-[#F0EFEA] text-[#141926] text-xs">
                                <div className="flex items-center justify-between">
-                                  <span>{previewType === 'teacher' ? 'ÖĞRETMEN' : previewType === 'class' ? 'SINIF' : previewType === 'room' ? 'DERSLİK' : 'DERS'}</span>
+                                  <span>{previewType === 'teacher' ? 'Öğretmen' : previewType === 'class' ? 'Sınıf' : previewType === 'room' ? 'Derslik' : 'Ders'}</span>
                                </div>
                             </th>
                             {schoolSettings.weekDays.filter(d=>d.active).map((d, dIndex) => {
-                               const dayThemes = [
-                                 'border-t-indigo-500 bg-indigo-50/70 text-indigo-950',
-                                 'border-t-emerald-500 bg-emerald-50/70 text-emerald-950',
-                                 'border-t-sky-500 bg-sky-50/70 text-sky-950',
-                                 'border-t-amber-500 bg-amber-50/70 text-amber-950',
-                                 'border-t-purple-500 bg-purple-50/70 text-purple-950',
-                                 'border-t-teal-500 bg-teal-50/70 text-teal-950',
-                                 'border-t-rose-500 bg-rose-50/70 text-rose-950',
+                               const dayTints = [
+                                 'bg-[#EDF0FA]/70 text-[#1D2A59]',
+                                 'bg-[#EDF6F0]/75 text-[#14432E]',
+                                 'bg-[#FBF4E8]/80 text-[#593310]',
+                                 'bg-[#F3F0FA]/75 text-[#352363]',
+                                 'bg-[#ECF6F6]/75 text-[#134447]',
+                                 'bg-[#FBF0F1]/75 text-[#5C1A26]',
+                                 'bg-[#F3F7EC]/75 text-[#2F4414]',
                                ];
-                               const theme = dayThemes[dIndex % dayThemes.length];
+                               const theme = dayTints[dIndex % dayTints.length];
                                return (
                                  <th 
                                    key={d.id} 
                                    colSpan={d.periods} 
-                                   className={`border-r-2 border-b-2 border-slate-300 py-1.5 px-2 font-black text-center ${theme} border-t-2 backdrop-blur-md text-xs md:text-sm`}
+                                   className={`border-r border-b border-[#DCD7CC] py-1.5 px-2 font-bold text-center ${theme} text-xs`}
                                  >
                                    <div className="flex items-center justify-center gap-1.5">
                                       <span>{d.name}</span>
-                                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-white/80 text-slate-700 border border-slate-200/60">
-                                         {d.periods} Saat
+                                      <span className="text-[10px] font-mono tabular-nums font-medium opacity-70">
+                                         · {d.periods}s
                                       </span>
                                    </div>
                                  </th>
                                );
                             })}
                          </tr>
-                         <tr className="transition-colors hover:bg-slate-50/80">
+                         <tr>
                             {schoolSettings.weekDays.filter(d=>d.active).map((d) => 
                                Array.from({length: d.periods}).map((_, i) => {
                                  const isLastPeriodOfDay = i === d.periods - 1;
                                  return (
                                    <th 
                                      key={`${d.id}-${i}`} 
-                                     className={`border-b border-slate-200 py-1 px-1 text-[10px] md:text-xs font-bold text-center bg-slate-50 text-slate-500 min-w-[56px] md:min-w-[72px] ${
-                                       isLastPeriodOfDay ? 'border-r-2 border-slate-300' : 'border-r border-slate-200'
+                                     className={`border-b border-[#E2DED5] py-1 px-1 text-[10px] font-semibold text-center bg-[#FAF9F6] text-[#717889] min-w-[54px] md:min-w-[68px] tabular-nums ${
+                                       isLastPeriodOfDay ? 'border-r border-[#CFCAC0]' : 'border-r border-[#ECE9E2]'
                                      }`}
                                    >
-                                     <span className="font-extrabold text-slate-700">{(i+1)}</span>
+                                     <span className="font-mono font-bold text-[#353C4D]">{(i+1)}</span>
                                      <br/>
-                                     <span className="text-[8px] font-normal text-slate-400">{schoolSettings.lessonTimes[i]?.start}</span>
+                                     <span className="text-[8.5px] font-mono font-normal text-[#8B91A1]">{schoolSettings.lessonTimes[i]?.start}</span>
                                    </th>
                                  );
                                })
@@ -9611,36 +9674,36 @@ const handleModalCreatePoolCard = () => {
                                  <tr 
                                    key={rowKey} 
                                    id={`row-${previewType}-${rowKey}`}
-                                   className={`border-b border-slate-200 hover:bg-indigo-50/20 group transition-all duration-200 ${isHighlighted ? 'bg-indigo-100/70 ring-2 ring-indigo-500' : ''}`}
+                                   className={`border-b border-[#EAE7DF] hover:bg-[#EDF0FA]/25 group transition-colors duration-150 ${isHighlighted ? 'bg-[#EDF0FA]/70 ring-1 ring-[#26356B]' : ''}`}
                                  >
-                                    <td className={`border-r-2 border-slate-300 ${densityConfig.rowHeaderPadding} font-bold text-slate-800 bg-white sticky left-0 z-30 group-hover:bg-indigo-50/80 relative cursor-pointer transition-colors shadow-xs`} onClick={() => { setConstraintTargets([]); setShowConstraintTargets(false); setConstraintModal({ type: previewType === 'subject' ? 'subjects' : previewType, name: rowKey }); setModalPoolForm({ editingBlock: null, teachers: previewType === 'teacher' ? [rowKey] : [], classes: previewType === 'class' ? [rowKey] : [], rooms: previewType === 'room' ? [rowKey] : [], subject: previewType === 'subject' ? rowKey : '', format: '2', editingId: null }); }}>
+                                    <td className={`border-r border-[#DCD7CC] ${densityConfig.rowHeaderPadding} font-bold text-[#141926] bg-white sticky left-0 z-30 group-hover:bg-[#FAF9F6] relative cursor-pointer transition-colors`} onClick={() => { setConstraintTargets([]); setShowConstraintTargets(false); setConstraintModal({ type: previewType === 'subject' ? 'subjects' : previewType, name: rowKey }); setModalPoolForm({ editingBlock: null, teachers: previewType === 'teacher' ? [rowKey] : [], classes: previewType === 'class' ? [rowKey] : [], rooms: previewType === 'room' ? [rowKey] : [], subject: previewType === 'subject' ? rowKey : '', format: '2', editingId: null }); }}>
                                         <div className="flex flex-col gap-1">
                                            <div className="flex justify-between items-center">
-                                              <span className="truncate pr-5 flex items-center gap-1.5 text-indigo-700 group-hover:text-indigo-600 font-extrabold text-xs">
+                                              <span className="truncate pr-5 flex items-center gap-1.5 text-[#1D2A59] group-hover:text-[#26356B] font-bold text-xs">
                                                   {rowKey}
                                                   {unplacedCount > 0 && (
-                                                      <span className="bg-rose-500 text-white text-[8.5px] font-black px-1.5 py-0.2 rounded-full shadow-2xs shrink-0" title={`Havuzda bekleyen ${unplacedCount} kart (${unplacedHours} saat)`}>
+                                                      <span className="text-[#B91C1C] font-mono tabular-nums text-[10px] font-bold shrink-0" title={`Havuzda bekleyen ${unplacedCount} kart (${unplacedHours} saat)`}>
                                                         +{unplacedCount}
                                                       </span>
                                                   )}
-                                                  <Plus className="w-3 h-3 text-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" title="Kart oluştur / Koşullar" />
+                                                  <Plus className="w-3 h-3 text-[#26356B]/50 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" title="Kart oluştur / Koşullar" />
                                               </span>
                                               <div className="absolute right-1 top-0 bottom-0 flex items-center opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-l from-white via-white to-transparent pl-4" onClick={e => e.stopPropagation()}>
-                                                  <button onClick={() => toggleRowLock(rowKey)} className="p-1 hover:bg-slate-200 rounded text-slate-400 hover:text-slate-700 cursor-pointer" title="Satırdaki dersleri kilitle/aç"><Lock className="w-3 h-3"/></button>
-                                                  <button onClick={() => clearRowToPool(rowKey)} className="p-1 hover:bg-red-100 rounded text-slate-400 hover:text-red-600 cursor-pointer" title="Kilitli olmayanları havuza aktar"><Eraser className="w-3 h-3"/></button>
+                                                  <button onClick={() => toggleRowLock(rowKey)} className="p-1 hover:bg-[#F0EFEA] rounded text-[#717889] hover:text-[#141926] cursor-pointer" title="Satırdaki dersleri kilitle/aç"><Lock className="w-3 h-3"/></button>
+                                                  <button onClick={() => clearRowToPool(rowKey)} className="p-1 hover:bg-[#FEF2F2] rounded text-[#717889] hover:text-[#B91C1C] cursor-pointer" title="Kilitli olmayanları havuza aktar"><Eraser className="w-3 h-3"/></button>
                                               </div>
                                            </div>
 
-                                           {/* Workload Progress Badge */}
+                                           {/* Workload Progress Indicator */}
                                            {totalHours > 0 && (
                                              <div className="flex items-center gap-1.5 mt-0.5" title={`Haftalık Doluluk: ${placedHours} / ${totalHours} saat (%${pct})`}>
-                                                <div className="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden shrink-0">
+                                                <div className="w-14 h-1 bg-[#EAE7DF] rounded-full overflow-hidden shrink-0">
                                                    <div 
-                                                     className={`h-full rounded-full transition-all duration-300 ${pct === 100 ? 'bg-emerald-500' : pct > 75 ? 'bg-indigo-500' : 'bg-amber-500'}`} 
+                                                     className={`h-full rounded-full transition-all duration-300 ${pct === 100 ? 'bg-[#15694B]' : pct > 75 ? 'bg-[#26356B]' : 'bg-[#B45309]'}`} 
                                                      style={{ width: `${pct}%` }}
                                                    ></div>
                                                 </div>
-                                                <span className="text-[8.5px] font-extrabold text-slate-500 shrink-0">
+                                                <span className="text-[9.5px] font-mono tabular-nums font-semibold text-[#717889] shrink-0">
                                                    {placedHours}/{totalHours}s
                                                 </span>
                                              </div>
@@ -9793,6 +9856,9 @@ const handleModalCreatePoolCard = () => {
                                                  ? 'cell-compat-invalid'
                                                  : '';
 
+                                               const cellSpec = getSubjectColorSpec(cData.subject, cData.isElectiveGroup);
+                                               const isLastOfDay = pIdx + blockSize >= day.periods;
+
                                                cells.push(
                                                     <td key={`${rowKey}-${absDIdx}-${pIdx}`} colSpan={blockSize}
                                                         data-matrix-drop-zone="cell"
@@ -9800,7 +9866,7 @@ const handleModalCreatePoolCard = () => {
                                                         data-day-idx={absDIdx}
                                                         data-period-idx={pIdx}
                                                         data-block-size={blockSize}
-                                                        className={`border-r border-slate-200/80 p-0 relative transition-colors duration-150 ${dragCellClass}`}
+                                                        className={`${isLastOfDay ? 'border-r border-[#CFCAC0]' : 'border-r border-[#ECE9E2]'} p-[2px] relative transition-colors duration-150 ${dragCellClass}`}
                                                         style={heatmapOverlayActive && hColor ? { backgroundColor: hColor.bg } : {}}
                                                         onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, cellVal, blockSize, isClosed)}
                                                         onMouseEnter={() => { if (heatmapOverlayActive) setHighlightedHeatmapPeriod({ dayId: absDIdx, pIdx }); }}>
@@ -9818,53 +9884,53 @@ const handleModalCreatePoolCard = () => {
                                                               });
                                                             }}
                                                             title={conflictTooltip || (isLocked ? 'Kilitli ders' : 'Taşımak için sürükleyin')}
-                                                            className={`h-full w-full min-h-[46px] md:min-h-[54px] p-1 flex flex-col justify-between items-center relative group/cell transition-all select-none outline-none ${cClass} border-l-[3.5px] ${blockSize >= 2 ? "rounded-lg shadow-sm" : "rounded-[3px]"} ${hasConflict ? "ring-2 ring-red-500 ring-inset border-2 border-red-600 shadow-md shadow-red-200/60 bg-red-50/95" : ""} ${isLocked ? "ring-1 ring-amber-400/80 ring-inset cursor-not-allowed" : "cursor-grab active:cursor-grabbing"} ${isSelectedForSwap ? 'ring-2 ring-blue-500 shadow-blue-200 bg-blue-50/50' : ''} hover:shadow-md hover:brightness-[0.98]`}>
+                                                            className={`h-full w-full ${densityConfig.cellMinH} ${densityConfig.cellPadding} flex flex-col justify-between items-center relative group/cell transition-all duration-150 select-none outline-none border rounded-lg ${cellSpec.cardClass} ${hasConflict ? "ring-1 ring-[#B91C1C]/80 border-[#DC2626]/75 bg-[#FEF2F2]" : ""} ${isLocked ? "ring-1 ring-[#B45309]/45 ring-inset cursor-not-allowed" : "cursor-grab active:cursor-grabbing"} ${isSelectedForSwap ? 'ring-2 ring-[#26356B] bg-[#EDF0FA]' : ''} hover:brightness-[0.975]`}>
                                                           
-                                                          {/* Top Badges / Indicators */}
+                                                          {/* Top Quiet Indicators */}
                                                            <div className="w-full flex items-center justify-between gap-1 leading-none px-0.5 pointer-events-none">
                                                               {hasConflict ? (
-                                                                 <span className="bg-red-600 text-white rounded-full p-0.5 shadow-sm flex items-center justify-center shrink-0" title={conflictTooltip}>
+                                                                 <span className="bg-[#B91C1C] text-white rounded-md p-0.5 flex items-center justify-center shrink-0" title={conflictTooltip}>
                                                                     <AlertTriangle className="w-2.5 h-2.5" />
                                                                  </span>
                                                               ) : isLocked ? (
-                                                                 <span className="bg-amber-100/90 text-amber-800 rounded px-1 py-0.5 text-[8px] font-bold flex items-center gap-0.5 shadow-2xs shrink-0" title="Kilitli Kart">
+                                                                 <span className="text-[#92400E] flex items-center gap-0.5 shrink-0" title="Kilitli Kart">
                                                                     <Lock className="w-2.5 h-2.5" />
                                                                  </span>
                                                               ) : (
-                                                                 <GripVertical className="w-2.5 h-2.5 text-slate-400/70 opacity-0 group-hover/cell:opacity-100 transition-opacity shrink-0" />
+                                                                 <GripVertical className="w-2.5 h-2.5 opacity-0 group-hover/cell:opacity-45 transition-opacity shrink-0" />
                                                               )}
 
                                                               {blockSize >= 2 && (
-                                                                 <span className="text-[8px] font-extrabold bg-slate-900/10 text-slate-800 px-1 py-0.2 rounded tracking-tight tabular-nums shrink-0">
+                                                                 <span className={`font-mono font-bold rounded tracking-tight tabular-nums shrink-0 ${densityConfig.badgeSize} ${cellSpec.metaChipClass}`}>
                                                                     {blockSize}s
                                                                  </span>
                                                               )}
                                                            </div>
 
-                                                           {/* Main Subject & Class/Teacher Typography */}
+                                                           {/* Sharp Subject & Class/Teacher Typography */}
                                                            <div className="w-full flex flex-col items-center justify-center my-auto text-center px-0.5 pointer-events-none">
-                                                              <span className={`font-black tracking-tight text-slate-900 leading-tight truncate w-full ${blockSize >= 2 ? "text-[11px] md:text-xs" : "text-[9.5px] md:text-[11px]"}`} title={topText}>
+                                                              <span className={`font-bold tracking-tight truncate w-full ${densityConfig.topText}`} title={topText}>
                                                                  {topText}
                                                               </span>
-                                                              <span className="font-semibold text-[8.5px] md:text-[9.5px] text-slate-700 mt-0.5 truncate w-full tracking-tight opacity-90" title={bottomText}>
+                                                              <span className={`font-medium mt-0.5 truncate w-full tracking-tight ${densityConfig.bottomText} ${cellSpec.subTextClass}`} title={bottomText}>
                                                                  {bottomText}
                                                               </span>
                                                            </div>
 
-                                                           {/* Subtext / Room Badge */}
+                                                           {/* Quiet Room Metadata */}
                                                            {subText && (
                                                               <div className="w-full flex justify-center mt-0.5 pointer-events-none">
-                                                                 <span className="text-[7.5px] md:text-[8px] font-bold bg-white/80 backdrop-blur-xs text-slate-500 px-1 py-0.2 rounded border border-slate-300/40 truncate max-w-full">
+                                                                 <span className={`font-medium opacity-75 truncate max-w-full ${densityConfig.subText}`}>
                                                                     {subText}
                                                                  </span>
                                                               </div>
                                                            )}
                                                            
-                                                           {/* Compact Top-Right Corner Quick Actions (leaves center completely free to grab & drag!) */}
-                                                           <div className={`absolute top-0.5 right-0.5 flex items-center gap-0.5 bg-white/95 border border-slate-200/90 rounded-md p-0.5 shadow-sm z-20 transition-opacity ${activeDragging ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover/cell:opacity-100'}`}>
-                                                               <button type="button" className="p-0.5 rounded text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer" title="Kartı Düzenle" onClick={(e) => { e.stopPropagation(); editPoolCard({...cData, hours: blockSize}); setPoolMenuOpen(true); }}><Edit2 className="w-2.5 h-2.5"/></button>
-                                                               <button type="button" className="p-0.5 rounded text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer" title="Takas Analizi" onClick={(e) => { e.stopPropagation(); setSwapSimulationModal({ isOpen: true, cardA: {...cData, hours: blockSize}, slotA: { entity: rowKey, dIdx: absDIdx, pIdx, hours: blockSize }, cardB: null, slotB: null as any, entityType: previewType as any }); }}><ArrowLeftRight className="w-2.5 h-2.5"/></button>
-                                                               <button type="button" className={`p-0.5 rounded ${isLocked ? "text-amber-600 hover:text-slate-700" : "text-slate-600 hover:text-amber-600"} hover:bg-amber-50 transition-colors cursor-pointer`} title={isLocked ? "Kilidi Aç" : "Kilitle"} onClick={(e) => { e.stopPropagation(); toggleLock(e, lockEntity, absDIdx, pIdx, blockSize); }}>
+                                                           {/* Compact Top-Right Corner Quick Actions */}
+                                                           <div className={`absolute top-0.5 right-0.5 flex items-center gap-0.5 bg-white/95 border border-[#E6E3DC] rounded-md p-0.5 shadow-xs z-20 transition-opacity ${activeDragging ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover/cell:opacity-100'}`}>
+                                                               <button type="button" className="p-0.5 rounded text-[#5A6275] hover:text-[#26356B] hover:bg-[#EDF0FA] transition-colors cursor-pointer" title="Kartı Düzenle" onClick={(e) => { e.stopPropagation(); editPoolCard({...cData, hours: blockSize}); setPoolMenuOpen(true); }}><Edit2 className="w-2.5 h-2.5"/></button>
+                                                               <button type="button" className="p-0.5 rounded text-[#5A6275] hover:text-[#26356B] hover:bg-[#EDF0FA] transition-colors cursor-pointer" title="Takas Analizi" onClick={(e) => { e.stopPropagation(); setSwapSimulationModal({ isOpen: true, cardA: {...cData, hours: blockSize}, slotA: { entity: rowKey, dIdx: absDIdx, pIdx, hours: blockSize }, cardB: null, slotB: null as any, entityType: previewType as any }); }}><ArrowLeftRight className="w-2.5 h-2.5"/></button>
+                                                               <button type="button" className={`p-0.5 rounded ${isLocked ? "text-[#B45309] hover:text-[#141926]" : "text-[#5A6275] hover:text-[#B45309]"} hover:bg-[#FEF7EC] transition-colors cursor-pointer`} title={isLocked ? "Kilidi Aç" : "Kilitle"} onClick={(e) => { e.stopPropagation(); toggleLock(e, lockEntity, absDIdx, pIdx, blockSize); }}>
                                                                   {isLocked ? <Unlock className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5"/>}
                                                                </button>
                                                            </div>
@@ -9887,6 +9953,7 @@ const handleModalCreatePoolCard = () => {
                                                  )
                                                );
                                                const compatStatus = isRelevantRow ? getCellCompatibility(rowKey, absDIdx, pIdx, 1, "") : null;
+                                               const isLastEmptyOfDay = pIdx === day.periods - 1;
                                                const emptyDragClass = isHoveredDropCell
                                                  ? hoveredDropTarget?.evaluation.status === 'valid'
                                                    ? 'droppable-valid'
@@ -9900,8 +9967,8 @@ const handleModalCreatePoolCard = () => {
                                                  : compatStatus === 'invalid'
                                                  ? 'cell-compat-invalid'
                                                  : isClosed
-                                                 ? 'bg-red-50'
-                                                 : 'bg-white hover:bg-slate-50';
+                                                 ? 'bg-[#FEF2F2]/80'
+                                                 : 'bg-white hover:bg-[#FAF9F6]';
 
                                                cells.push(
                                                     <td key={`${rowKey}-${absDIdx}-${pIdx}`} 
@@ -9910,7 +9977,7 @@ const handleModalCreatePoolCard = () => {
                                                         data-day-idx={absDIdx}
                                                         data-period-idx={pIdx}
                                                         data-block-size={1}
-                                                        className={`border-r border-slate-200 p-0 relative transition-colors duration-150 ${emptyDragClass}`}
+                                                        className={`${isLastEmptyOfDay ? 'border-r border-[#CFCAC0]' : 'border-r border-[#ECE9E2]'} p-0 relative transition-colors duration-150 ${emptyDragClass}`}
                                                         style={heatmapOverlayActive && !isClosed && !activeDragging && hColor ? { backgroundColor: hColor.bg } : {}}
                                                         onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, "", 1, isClosed)}
                                                         onMouseEnter={() => { if (heatmapOverlayActive) setHighlightedHeatmapPeriod({ dayId: absDIdx, pIdx }); }}
@@ -9919,13 +9986,13 @@ const handleModalCreatePoolCard = () => {
                                                               setHighlightedHeatmapPeriod(null);
                                                            }
                                                         }}>
-                                                      <div className="h-full w-full min-h-[44px] md:min-h-[52px] flex flex-col items-center justify-center text-slate-300 relative group/empty pointer-events-none">
-                                                          {isClosed ? <Ban className="w-4 h-4 text-red-300"/> : compatStatus === 'valid' ? <span className="text-[10px] font-semibold text-emerald-700">Uygun</span> : compatStatus === 'swap' ? <span className="text-[9.5px] font-semibold text-amber-700">Havuza Al</span> : "·"}
+                                                      <div className={`h-full w-full ${densityConfig.emptyMinH} flex flex-col items-center justify-center text-[#D5D0C5] relative group/empty pointer-events-none`}>
+                                                          {isClosed ? <Ban className="w-3.5 h-3.5 text-[#DC2626]/45"/> : compatStatus === 'valid' ? <span className="text-[10px] font-semibold text-[#15694B]">Uygun</span> : compatStatus === 'swap' ? <span className="text-[9.5px] font-semibold text-[#B45309]">Havuza Al</span> : "·"}
                                                           
                                                           {/* Heatmap Cell Tooltip */}
                                                           {heatmapOverlayActive && !isClosed && hData && (
                                                              <div className="absolute top-0 right-0 p-0.5 opacity-60">
-                                                                <span className={`text-[8px] font-black ${hColor?.text}`}>{hData.activeIntensity}%</span>
+                                                                <span className={`text-[8px] font-mono font-bold ${hColor?.text}`}>{hData.activeIntensity}%</span>
                                                              </div>
                                                           )}
                                                       </div>
@@ -9949,10 +10016,10 @@ const handleModalCreatePoolCard = () => {
                                <button
                                    key={d.id}
                                    onClick={() => setMobileSelectedDay(d.id)}
-                                   className={`snap-center shrink-0 min-h-[40px] px-4 py-2 rounded-xl font-bold text-xs sm:text-sm shadow-2xs transition-all active:scale-95 touch-manipulation ${
+                                   className={`snap-center shrink-0 min-h-[44px] px-4 py-2 rounded-xl font-semibold text-xs sm:text-sm transition-colors touch-manipulation ${
                                        (mobileSelectedDay || schoolSettings.weekDays.filter(day => day.active)[0]?.id) === d.id
-                                           ? 'bg-indigo-600 text-white ring-2 ring-indigo-400/40 shadow-sm'
-                                           : 'bg-white text-slate-600 border border-slate-200/90 hover:bg-slate-50'
+                                           ? 'bg-[#26356B] text-white'
+                                           : 'bg-white text-[#4B5263] border border-[#E6E3DC] hover:bg-[#F7F6F2]'
                                    }`}
                                >
                                    {d.name}
@@ -9982,18 +10049,18 @@ const handleModalCreatePoolCard = () => {
                                    return (
                                        <div 
                                            key={rowKey} 
-                                           className={`bg-white rounded-2xl shadow-xs border overflow-hidden flex flex-col transition-all mb-1 ${isHighlighted ? 'border-indigo-500 ring-2 ring-indigo-500/50' : 'border-slate-200/90'}`}
+                                           className={`bg-white rounded-2xl border overflow-hidden flex flex-col transition-all mb-1 ${isHighlighted ? 'border-[#26356B] ring-2 ring-[#26356B]/30' : 'border-[#E6E3DC]'}`}
                                            onClick={() => { setConstraintTargets([]); setShowConstraintTargets(false); setConstraintModal({ type: previewType === 'subject' ? 'subjects' : previewType, name: rowKey }); setModalPoolForm({ editingBlock: null, teachers: previewType === 'teacher' ? [rowKey] : [], classes: previewType === 'class' ? [rowKey] : [], rooms: previewType === 'room' ? [rowKey] : [], subject: previewType === 'subject' ? rowKey : '', format: '2', editingId: null }); }}
                                        >
-                                           <div className="bg-slate-50/95 backdrop-blur-xs border-b border-slate-200/80 px-3.5 py-2.5 flex justify-between items-center sticky top-0 z-10">
-                                               <span className="font-extrabold text-indigo-800 text-sm tracking-tight">{rowKey}</span>
+                                           <div className="bg-[#F7F6F2] border-b border-[#E6E3DC] px-3.5 py-2.5 flex justify-between items-center sticky top-0 z-10">
+                                               <span className="font-bold text-[#141926] text-sm tracking-tight">{rowKey}</span>
                                                {unplacedCount > 0 && (
-                                                   <span className="bg-rose-50 text-rose-700 border border-rose-200/80 px-2 py-0.5 rounded-full text-[10px] font-bold shadow-2xs">
-                                                       {unplacedCount} Bekleyen
+                                                   <span className="text-[#B91C1C] text-[11px] font-semibold tabular-nums">
+                                                       {unplacedCount} bekleyen
                                                    </span>
                                                )}
                                            </div>
-                                           <div className="flex flex-col divide-y divide-slate-100">
+                                           <div className="flex flex-col divide-y divide-[#EFECE6]">
                                                {(() => {
                                                    let pIdx = 0;
                                                    const cells = [];
@@ -10059,18 +10126,19 @@ const handleModalCreatePoolCard = () => {
                                                            }
 
                                                            const isSelectedForSwap = mobileSelectedForSwap && mobileSelectedForSwap.sourceEntity === rowKey && mobileSelectedForSwap.sourceDIdx === absDIdx && mobileSelectedForSwap.sourcePIdx === pIdx;
+                                                           const pastelSpec = getSubjectColorSpec(cData.subject);
                                                            cells.push(
-                                                               <div key={pIdx} className={`flex min-h-[64px] cursor-pointer transition-all active:bg-slate-50 touch-manipulation ${isSelectedForSwap ? 'bg-indigo-50/70' : ''}`} onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, cellVal, blockSize, isClosed)}>
-                                                                   <div className="w-14 shrink-0 bg-slate-50/80 flex flex-col items-center justify-center text-[11px] font-bold text-slate-500 border-r border-slate-100 py-2 gap-0.5">
-                                                                       <span className="bg-white shadow-2xs px-1.5 rounded-md border border-slate-200 text-slate-700">{pIdx+1}</span>
-                                                                       {blockSize > 1 && <span className="text-[9px] text-slate-400">-{pIdx+blockSize-1}</span>}
-                                                                       <span className="text-[9px] font-normal mt-0.5 text-slate-400">{schoolSettings.lessonTimes?.[pIdx]?.start || ""}</span>
+                                                               <div key={pIdx} className={`flex min-h-[64px] cursor-pointer transition-colors active:bg-[#F7F6F2] touch-manipulation ${isSelectedForSwap ? 'bg-[#EDF0FA]/70' : ''}`} onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, cellVal, blockSize, isClosed)}>
+                                                                   <div className="w-14 shrink-0 bg-[#F7F6F2] flex flex-col items-center justify-center text-[11px] font-bold text-[#717889] border-r border-[#EFECE6] py-2 gap-0.5 tabular-nums">
+                                                                       <span className="bg-white px-1.5 rounded-md border border-[#E6E3DC] text-[#141926]">{pIdx+1}</span>
+                                                                       {blockSize > 1 && <span className="text-[9px] text-[#717889]">-{pIdx+blockSize}</span>}
+                                                                       <span className="text-[9px] font-normal mt-0.5 text-[#717889]">{schoolSettings.lessonTimes?.[pIdx]?.start || ""}</span>
                                                                    </div>
                                                                    <div className="flex-1 p-2 flex">
-                                                                       <div className={`w-full rounded-xl p-2.5 flex flex-col justify-center border-l-[3.5px] bg-white ring-1 ring-slate-200/80 transition-all ${isClosed ? 'border-l-rose-500' : 'border-l-indigo-600'} ${isSelectedForSwap ? 'ring-2 ring-indigo-500 shadow-md shadow-indigo-100 bg-indigo-50/40 animate-pulse' : 'shadow-2xs'}`}>
-                                                                           <div className="font-bold text-indigo-900 text-xs leading-tight mb-0.5">{topText}</div>
-                                                                           <div className="text-[11px] font-semibold text-slate-600 truncate">{bottomText}</div>
-                                                                           {subText && <div className="text-[10px] text-slate-400 mt-1 truncate">{subText}</div>}
+                                                                       <div className={`w-full rounded-xl p-2.5 flex flex-col justify-center border transition-all ${pastelSpec.cardClass} ${isClosed ? 'ring-1 ring-[#B91C1C]' : ''} ${isSelectedForSwap ? 'ring-2 ring-[#26356B] shadow-md' : ''}`}>
+                                                                           <div className="font-bold text-xs leading-tight mb-0.5">{topText}</div>
+                                                                           <div className={`text-[11px] font-semibold truncate ${pastelSpec.subTextClass}`}>{bottomText}</div>
+                                                                           {subText && <div className="text-[10px] opacity-75 mt-1 truncate">{subText}</div>}
                                                                        </div>
                                                                    </div>
                                                                </div>
@@ -10079,15 +10147,15 @@ const handleModalCreatePoolCard = () => {
                                                        } else {
                                                            cells.push(
                                                                <div key={pIdx} className="flex min-h-[48px] cursor-pointer touch-manipulation" onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, "", 1, isClosed)}>
-                                                                   <div className="w-14 shrink-0 bg-slate-50/80 flex flex-col items-center justify-center text-[11px] font-bold text-slate-400 border-r border-slate-100 py-1">
+                                                                   <div className="w-14 shrink-0 bg-[#F7F6F2] flex flex-col items-center justify-center text-[11px] font-bold text-[#717889] border-r border-[#EFECE6] py-1 tabular-nums">
                                                                        <span>{pIdx+1}</span>
-                                                                       <span className="text-[8px] font-normal text-slate-400">{schoolSettings.lessonTimes[pIdx].start}</span>
+                                                                       <span className="text-[8px] font-normal text-[#717889]">{schoolSettings.lessonTimes[pIdx]?.start || ''}</span>
                                                                    </div>
                                                                    <div className="flex-1 p-1.5 flex items-center justify-center">
                                                                        {isClosed ? (
-                                                                           <div className="w-full h-full min-h-[38px] rounded-xl border border-rose-200/80 bg-rose-50/70 flex items-center justify-center text-rose-500 text-[10px] font-bold">Kapalı (Kısıt)</div>
+                                                                           <div className="w-full h-full min-h-[38px] rounded-xl border border-[#FECACA] bg-[#FEF2F2] flex items-center justify-center text-[#B91C1C] text-[10px] font-semibold">Kapalı (Kısıt)</div>
                                                                        ) : (
-                                                                           <div className="w-full h-full min-h-[38px] rounded-xl border border-dashed border-slate-200 bg-slate-50/40 flex items-center justify-center text-slate-400 text-[11px] font-medium hover:bg-indigo-50/50 active:bg-indigo-100/50 transition-colors">Boş</div>
+                                                                           <div className="w-full h-full min-h-[38px] rounded-xl border border-dashed border-[#E6E3DC] bg-[#F7F6F2]/50 flex items-center justify-center text-[#717889] text-[11px] font-medium hover:bg-[#EDF0FA]/50 transition-colors">Boş</div>
                                                                        )}
                                                                    </div>
                                                                </div>
