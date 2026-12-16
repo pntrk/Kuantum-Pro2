@@ -609,11 +609,43 @@ async function runQuantumDistribution(payload: StartDistributionMessage['payload
     return getConflicts(c, d, p, true);
   };
 
+  const countMaskGapsAndBits = (maskVal: number): { bits: number; gaps: number } => {
+    if (maskVal === 0) return { bits: 0, gaps: 0 };
+    let first = -1;
+    let last = -1;
+    let bits = 0;
+    for (let bit = 0; bit < 15; bit++) {
+      if ((maskVal & (1 << bit)) !== 0) {
+        if (first === -1) first = bit;
+        last = bit;
+        bits++;
+      }
+    }
+    const span = first === -1 ? 0 : last - first + 1;
+    return { bits, gaps: Math.max(0, span - bits) };
+  };
+
+  const isHeavySubjName = (subj: string): boolean => {
+    const s = (subj || '').toLowerCase();
+    return (
+      s.includes('matematik') ||
+      s.includes('türkçe') ||
+      s.includes('turkce') ||
+      s.includes('edebiyat') ||
+      s.includes('fen') ||
+      s.includes('fizik') ||
+      s.includes('kimya') ||
+      s.includes('biyoloji')
+    );
+  };
+
   // Soft Penalty Evaluation for a card at position (d, p)
   const calcCardSoftPenalty = (card: any, d: number, p: number): number => {
     if (d === -1 || p === -1) return 1000;
     let penalty = 0;
     const rules = (schoolSettings as any).distributionRules || { preventSameDay: true };
+    const softProfile = (schoolSettings as any).softProfile;
+    const cardMask = ((1 << card.hours) - 1) << p;
 
     if (card.mappedClasses && card.mappedClasses.length > 0 && card.mappedSubject !== -1) {
       for (let ci = 0; ci < card.mappedClasses.length; ci++) {
@@ -633,7 +665,7 @@ async function runQuantumDistribution(payload: StartDistributionMessage['payload
         }
 
         if (sameDayCards.length > 0) {
-          if (rules.preventSameDay) {
+          if (rules.preventSameDay || (softProfile && softProfile.preventSameDay)) {
             penalty += 100 * sameDayCards.length;
           }
 
@@ -656,6 +688,57 @@ async function runQuantumDistribution(payload: StartDistributionMessage['payload
             });
           }
         }
+
+        // Pedagogical soft constraint: avoid internal holes (delik) in class schedules
+        if (!softProfile || softProfile.zeroClassGaps !== false) {
+          const weight = softProfile ? (softProfile.classGapPenaltyWeight ?? 80) / 100 : 0.6;
+          if (weight > 0) {
+            const combinedClassMask = state_C[cl * 7 + d] | cardMask;
+            const { gaps: cGaps } = countMaskGapsAndBits(combinedClassMask);
+            if (cGaps > 0) {
+              penalty += Math.round(cGaps * 45 * weight);
+            }
+          }
+        }
+      }
+    }
+
+    // Pedagogical soft constraints for Teachers: gaps (pencere), daily max load, free day balance
+    if (card.mappedTeachers && card.mappedTeachers.length > 0) {
+      const gapWeight = softProfile
+        ? (softProfile.minimizeTeacherGaps ? (softProfile.gapPenaltyWeight ?? 70) / 100 : 0)
+        : 0.5;
+      const maxDaily = softProfile?.maxDailyTeacherHours ?? 7;
+
+      for (let ti = 0; ti < card.mappedTeachers.length; ti++) {
+        const t = card.mappedTeachers[ti];
+        const combinedTeacherMask = state_T[t * 7 + d] | cardMask;
+        const { bits: tDayBits, gaps: tGaps } = countMaskGapsAndBits(combinedTeacherMask);
+
+        if (gapWeight > 0 && tGaps > 0) {
+          penalty += Math.round(tGaps * 38 * gapWeight);
+        }
+        if (tDayBits > maxDaily) {
+          penalty += (tDayBits - maxDaily) * 32;
+        }
+        if (softProfile?.preferFreeDay && state_T[t * 7 + d] === 0) {
+          // Slight nudge to consolidate onto existing active days if teacher already has other active days
+          let otherDaysActive = 0;
+          for (let od = 0; od < 5; od++) {
+            if (od !== d && state_T[t * 7 + od] !== 0) otherDaysActive++;
+          }
+          if (otherDaysActive >= 4) {
+            penalty += Math.round(24 * ((softProfile.freeDayBonusWeight ?? 50) / 100));
+          }
+        }
+      }
+    }
+
+    // Pedagogical soft constraint: keep heavy subjects out of the last period when possible
+    if (softProfile?.heavySubjectsMorning && isHeavySubjName(card.subject)) {
+      const dayPeriods = schoolSettings.weekDays?.[d]?.periods || 7;
+      if (p + card.hours >= dayPeriods) {
+        penalty += Math.round(25 * ((softProfile.heavySubjectWeight ?? 45) / 100));
       }
     }
 

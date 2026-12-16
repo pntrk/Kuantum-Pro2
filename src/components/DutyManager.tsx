@@ -2073,7 +2073,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
     const formattedDate = getFormattedDate(selectedCoverDate);
     const schoolLogoUrl = resolveSchoolLogoUrl(schoolInfo?.logo);
-    const effectiveSchoolName = (schoolInfo?.name && schoolInfo.name !== 'Belirtilmedi' && schoolInfo.name.trim()) ? schoolInfo.name.trim() : 'Atatürk Ortaokulu';
+    const effectiveSchoolName = (schoolInfo?.name && schoolInfo.name !== 'Belirtilmedi' && schoolInfo.name.trim()) ? schoolInfo.name.trim() : 'Okul Müdürlüğü';
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -2316,7 +2316,7 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       : (printPageSize === 'A3' ? 420 : 297);
     const printableWidthMm = paperWidthMm - marginHorizontalMm;
     const schoolLogoUrl = resolveSchoolLogoUrl(schoolInfo?.logo);
-    const effectiveSchoolName = (schoolInfo?.name && schoolInfo.name !== 'Belirtilmedi' && schoolInfo.name.trim()) ? schoolInfo.name.trim() : 'Atatürk Ortaokulu';
+    const effectiveSchoolName = (schoolInfo?.name && schoolInfo.name !== 'Belirtilmedi' && schoolInfo.name.trim()) ? schoolInfo.name.trim() : 'Okul Müdürlüğü';
 
     let htmlContent = `
       <!DOCTYPE html>

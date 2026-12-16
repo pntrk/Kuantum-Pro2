@@ -4,6 +4,7 @@
  */
 
 import { DifficultyHeatmapMatrix } from './shadowAnalysisTypes';
+import { SoftConstraintProfile } from './saas';
 
 export interface SchoolWeekDay {
   id: number;
@@ -20,6 +21,7 @@ export interface LessonTime {
 export interface SchoolSettings {
   weekDays: SchoolWeekDay[];
   lessonTimes: LessonTime[];
+  softProfile?: SoftConstraintProfile;
 }
 
 export interface CourseCard {

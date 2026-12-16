@@ -1809,7 +1809,7 @@ export function ExportReportingModal({
   const generateExcel = async () => {
     const wb = new ExcelJS.Workbook();
     wb.creator = "Ders Programı & Nöbet Sistemi";
-    wb.lastModifiedBy = "Atatürk Ortaokulu";
+    wb.lastModifiedBy = (schoolInfo?.name && schoolInfo.name !== 'Belirtilmedi' ? schoolInfo.name : 'Kuantum Pro');
     wb.created = new Date();
     wb.modified = new Date();
 

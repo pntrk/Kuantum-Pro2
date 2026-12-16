@@ -21,7 +21,8 @@ import { Play,
   Search, Save, Wand2, Lock, Unlock, FileText, FolderOpen, FilePlus,
   Book, Settings2, Settings, Clock, AlertCircle, LayoutGrid, Eraser, Presentation, Upload, CheckCircle2, 
   Plus, Trash2, Edit2, X, ArrowRightLeft, ArrowLeftRight, LayoutList, Ban, ChevronDown, ListFilter, Activity, Info, Download, Layers, MapPin, ImageIcon, ZoomIn, ZoomOut,
-  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive, RefreshCw, Undo2, RotateCcw } from 'lucide-react';
+  Cpu, Brain, Paintbrush, Flame, ShieldAlert, Sparkles, TrendingUp, Gauge, Eye, EyeOff, Grid, Cloud, GripVertical, Maximize2, Minimize2, HardDrive, RefreshCw, Undo2, RotateCcw,
+  Award, Building2, Crown, GitCompare, Smartphone, LayoutDashboard } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { GoogleDriveSyncModal } from './components/GoogleDriveSyncModal';
 import { initDriveAuth, uploadDriveBackupFile, findDriveBackupFile, downloadDriveBackupFile, getStoredAccessToken, ensureValidAccessToken, isTokenValid, clearStoredAccessToken } from './services/googleDriveService';
@@ -32,6 +33,58 @@ import { MobileQuickActionSheet, MobileQuickActionTarget } from './components/Mo
 import { SwapSimulationModal } from './components/SwapSimulationModal';
 import { EntityScheduleModal } from './components/EntityScheduleModal';
 import { processUploadedLogoFile, resolveSchoolLogoUrl, SchoolInfoData } from './utils/schoolLogoUtils';
+import {
+  CoverAcknowledgement,
+  LicensePlan,
+  PayrollSettings,
+  ScheduleScenario,
+  SchoolAnnouncement,
+  SchoolProfile,
+  SoftConstraintProfile,
+  USER_ROLE_LABELS,
+  UserRole,
+} from './types/saas';
+import {
+  acknowledgeCoverAssignment,
+  addAnnouncement,
+  captureCurrentDutyStorage,
+  createDefaultLicense,
+  createSchoolProfile,
+  deleteAnnouncement,
+  deleteSchoolProfile,
+  ensureTenantRegistry,
+  getActivePortalTeacher,
+  getActiveUserRole,
+  loadAnnouncements,
+  loadCoverAcknowledgements,
+  loadPayrollSettings,
+  loadScenarios,
+  loadSchoolWorkspaceSnapshot,
+  loadSoftConstraintProfile,
+  markAnnouncementRead,
+  markOnboardingCompleted,
+  restoreSchoolDutyStorageSnapshot,
+  SAAS_LIVE_EVENTS,
+  savePayrollSettings,
+  saveScenarios,
+  saveSchoolDutyStorageSnapshot,
+  saveSchoolWorkspaceSnapshot,
+  saveSoftConstraintProfile,
+  setActivePortalTeacher,
+  setActiveSchoolId,
+  setActiveUserRole,
+  upsertSchoolProfile,
+} from './services/tenantService';
+import { generateSampleSchoolTemplate } from './utils/sampleSchoolTemplates';
+import { computeScheduleQualityReport } from './utils/scheduleQualityUtils';
+import { ParsedExternalWorkspace } from './utils/externalFormatUtils';
+import { SchoolOnboardingWizardModal } from './components/SchoolOnboardingWizardModal';
+import { SchoolWorkspaceModal } from './components/SchoolWorkspaceModal';
+import { QualityAndScenariosModal } from './components/QualityAndScenariosModal';
+import { DataImportHubModal } from './components/DataImportHubModal';
+import { EkDersPuantajModal } from './components/EkDersPuantajModal';
+import { TeacherMobilePortal } from './components/TeacherMobilePortal';
+import { ExecutiveDashboard } from './components/ExecutiveDashboard';
 
 export const normalizeTeacherName = (name: string, teachersList: string[] = [], shortNames: Record<string, string> = {}): string => {
   if (!name) return '';
@@ -430,6 +483,54 @@ function App() {
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const toolbarMenusRef = useRef<HTMLDivElement>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+
+  // ---- Commercial SaaS Multi-Tenant, Quality, Scenarios, Payroll & Portal State ----
+  const initialRegistry = useMemo(() => ensureTenantRegistry(), []);
+  const [schools, setSchools] = useState<SchoolProfile[]>(initialRegistry.schools);
+  const [activeSchoolId, setActiveSchoolIdState] = useState<string>(initialRegistry.activeSchoolId);
+  const [activeRole, setActiveRoleState] = useState<UserRole>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('portal') === 'teacher') return 'teacher';
+    }
+    return getActiveUserRole();
+  });
+  const [activePortalTeacher, setActivePortalTeacherState] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tParam = params.get('teacher');
+      if (tParam) return tParam;
+    }
+    return getActivePortalTeacher();
+  });
+  const [softProfile, setSoftProfile] = useState<SoftConstraintProfile>(() =>
+    loadSoftConstraintProfile(initialRegistry.activeSchoolId)
+  );
+  const [scenarios, setScenarios] = useState<ScheduleScenario[]>(() =>
+    loadScenarios(initialRegistry.activeSchoolId)
+  );
+  const [coverAcknowledgements, setCoverAcknowledgements] = useState<Record<string, CoverAcknowledgement>>(() =>
+    loadCoverAcknowledgements(initialRegistry.activeSchoolId)
+  );
+  const [announcements, setAnnouncements] = useState<SchoolAnnouncement[]>(() =>
+    loadAnnouncements(initialRegistry.activeSchoolId)
+  );
+  const [payrollSettings, setPayrollSettings] = useState<PayrollSettings>(() =>
+    loadPayrollSettings(initialRegistry.activeSchoolId)
+  );
+  const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [isWorkspaceModalOpen, setIsWorkspaceModalOpen] = useState(false);
+  const [qualityModalState, setQualityModalState] = useState<{
+    open: boolean;
+    tab: 'quality' | 'constraints' | 'scenarios';
+  }>({ open: false, tab: 'quality' });
+  const [isImportHubOpen, setIsImportHubOpen] = useState(false);
+  const [isEkDersOpen, setIsEkDersOpen] = useState(false);
+
+  const activeSchoolProfile = useMemo<SchoolProfile>(
+    () => schools.find((s) => s.id === activeSchoolId) || schools[0],
+    [schools, activeSchoolId]
+  );
 
   useEffect(() => {
     if (!viewMenuOpen && !displayMenuOpen && !actionsMenuOpen) return;
@@ -1505,8 +1606,340 @@ function App() {
     };
     if (!isWorkspaceDataEmpty(currentWorkspace)) {
       saveWorkspaceToLocalStorage(currentWorkspace);
+      saveSchoolWorkspaceSnapshot(activeSchoolId, currentWorkspace);
     }
-  }, [schedules, classSchedules, roomSchedules, teachers, classes, subjects, rooms, shortNames, classTeachers, unplacedCourses, schoolSettings, schoolInfo, constraints, lockedCells]);
+  }, [activeSchoolId, schedules, classSchedules, roomSchedules, teachers, classes, subjects, rooms, shortNames, classTeachers, unplacedCourses, schoolSettings, schoolInfo, constraints, lockedCells]);
+
+  // Keep activeSchoolProfile name/principal/year synchronized when schoolInfo changes
+  useEffect(() => {
+    if (!activeSchoolProfile || !schoolInfo?.name || schoolInfo.name === 'Belirtilmedi') return;
+    if (
+      activeSchoolProfile.name !== schoolInfo.name ||
+      activeSchoolProfile.principal !== (schoolInfo.principal || '') ||
+      activeSchoolProfile.year !== (schoolInfo.year || '2025-2026')
+    ) {
+      const nextList = upsertSchoolProfile({
+        ...activeSchoolProfile,
+        name: schoolInfo.name,
+        principal: schoolInfo.principal || '',
+        vicePrincipal: schoolInfo.vicePrincipal || '',
+        year: schoolInfo.year || '2025-2026',
+        logo: schoolInfo.logo || '',
+      });
+      setSchools(nextList);
+    }
+  }, [schoolInfo?.name, schoolInfo?.principal, schoolInfo?.vicePrincipal, schoolInfo?.year, schoolInfo?.logo]);
+
+  // Listen for live cover ack / announcement events across views
+  useEffect(() => {
+    const onAck = () => setCoverAcknowledgements(loadCoverAcknowledgements(activeSchoolId));
+    const onAnn = () => setAnnouncements(loadAnnouncements(activeSchoolId));
+    window.addEventListener(SAAS_LIVE_EVENTS.COVER_ACK_UPDATED, onAck);
+    window.addEventListener(SAAS_LIVE_EVENTS.ANNOUNCEMENTS_UPDATED, onAnn);
+    return () => {
+      window.removeEventListener(SAAS_LIVE_EVENTS.COVER_ACK_UPDATED, onAck);
+      window.removeEventListener(SAAS_LIVE_EVENTS.ANNOUNCEMENTS_UPDATED, onAnn);
+    };
+  }, [activeSchoolId]);
+
+  const liveQualitySummary = useMemo(
+    () =>
+      computeScheduleQualityReport({
+        teachers,
+        classes,
+        schedules,
+        classSchedules,
+        unplacedCourses,
+        schoolSettings,
+        softProfile,
+      }),
+    [teachers, classes, schedules, classSchedules, unplacedCourses, schoolSettings, softProfile]
+  );
+
+  const resetCurrentWorkspaceToBlank = (targetSchool: SchoolProfile, periodsPerDay = 7, activeDaysCount = 5) => {
+    const weekDays = DEFAULT_SETTINGS.weekDays.map((d, idx) => ({
+      ...d,
+      active: idx < activeDaysCount,
+      periods: idx < activeDaysCount ? periodsPerDay : 0,
+    }));
+    const nextSettings = { ...DEFAULT_SETTINGS, weekDays };
+    const nextInfo: SchoolInfoData = {
+      name: targetSchool.name,
+      year: targetSchool.year,
+      principal: targetSchool.principal,
+      vicePrincipal: targetSchool.vicePrincipal,
+      logo: targetSchool.logo,
+    };
+    setSchoolSettings(nextSettings);
+    setSchoolInfo(nextInfo);
+    setTeachers([]);
+    setClasses([]);
+    setSubjects([]);
+    setRooms([]);
+    setShortNames({});
+    setClassTeachers({});
+    setSchedules({});
+    setClassSchedules({});
+    setRoomSchedules({});
+    setLockedCells({});
+    setUnplacedCourses([]);
+    setConstraints({ teachers: {}, classes: {}, subjects: {}, rooms: {} });
+    setWorkspaceKey((prev) => prev + 1);
+  };
+
+  const handleSwitchSchool = (targetSchoolId: string) => {
+    if (targetSchoolId === activeSchoolId) return;
+    // Save current school's workspace & duty state before switching
+    saveSchoolWorkspaceSnapshot(activeSchoolId, getFullBackupData());
+    saveSchoolDutyStorageSnapshot(activeSchoolId, captureCurrentDutyStorage());
+
+    const targetProfile = schools.find((s) => s.id === targetSchoolId);
+    if (!targetProfile) return;
+
+    setActiveSchoolId(targetSchoolId);
+    setActiveSchoolIdState(targetSchoolId);
+    restoreSchoolDutyStorageSnapshot(targetSchoolId);
+
+    const targetWs = loadSchoolWorkspaceSnapshot(targetSchoolId);
+    if (targetWs && !isWorkspaceDataEmpty(targetWs)) {
+      applyFullBackupData(targetWs, true);
+    } else {
+      resetCurrentWorkspaceToBlank(targetProfile);
+    }
+
+    setSoftProfile(loadSoftConstraintProfile(targetSchoolId));
+    setScenarios(loadScenarios(targetSchoolId));
+    setCoverAcknowledgements(loadCoverAcknowledgements(targetSchoolId));
+    setAnnouncements(loadAnnouncements(targetSchoolId));
+    setPayrollSettings(loadPayrollSettings(targetSchoolId));
+    setWorkspaceKey((prev) => prev + 1);
+    showToast(`${targetProfile.name} çalışma alanına geçildi.`, 'success');
+  };
+
+  const handleWizardComplete = (result: {
+    profile: {
+      name: string;
+      mebCode: string;
+      city: string;
+      district: string;
+      type: any;
+      year: string;
+      principal: string;
+      vicePrincipal: string;
+      logo: string;
+      plan: LicensePlan;
+    };
+    periodsPerDay: number;
+    activeDaysCount: number;
+    startMode: 'sample_ilkokul' | 'sample_ortaokul' | 'sample_lise' | 'import_hub' | 'blank';
+  }) => {
+    // Persist current school first
+    saveSchoolWorkspaceSnapshot(activeSchoolId, getFullBackupData());
+    saveSchoolDutyStorageSnapshot(activeSchoolId, captureCurrentDutyStorage());
+
+    const newSchool = createSchoolProfile(result.profile);
+    const updatedSchools = upsertSchoolProfile(newSchool);
+    setSchools(updatedSchools);
+    setActiveSchoolId(newSchool.id);
+    setActiveSchoolIdState(newSchool.id);
+    markOnboardingCompleted();
+
+    restoreSchoolDutyStorageSnapshot(newSchool.id);
+    setSoftProfile(loadSoftConstraintProfile(newSchool.id));
+    setScenarios([]);
+    setCoverAcknowledgements({});
+    setAnnouncements([]);
+    setPayrollSettings(loadPayrollSettings(newSchool.id));
+
+    if (result.startMode.startsWith('sample_')) {
+      const tplType = result.startMode.replace('sample_', '') as 'ilkokul' | 'ortaokul' | 'lise';
+      const tpl = generateSampleSchoolTemplate(tplType);
+      const mergedSchoolInfo = {
+        ...tpl.schoolInfo,
+        name: result.profile.name || tpl.schoolInfo.name,
+        principal: result.profile.principal || tpl.schoolInfo.principal,
+        vicePrincipal: result.profile.vicePrincipal || tpl.schoolInfo.vicePrincipal,
+        year: result.profile.year || tpl.schoolInfo.year,
+        logo: result.profile.logo || tpl.schoolInfo.logo,
+      };
+      const payload = { ...tpl, schoolInfo: mergedSchoolInfo };
+      applyFullBackupData(payload, true);
+      saveSchoolWorkspaceSnapshot(newSchool.id, payload);
+      saveSchoolDutyStorageSnapshot(newSchool.id, captureCurrentDutyStorage());
+      setMainTab('overview');
+      showToast(`${mergedSchoolInfo.name} örnek verilerle hazırlandı!`, 'success');
+    } else {
+      resetCurrentWorkspaceToBlank(newSchool, result.periodsPerDay, result.activeDaysCount);
+      setMainTab('overview');
+      if (result.startMode === 'import_hub') {
+        setIsImportHubOpen(true);
+      }
+      showToast(`${newSchool.name} çalışma alanı oluşturuldu.`, 'success');
+    }
+  };
+
+  const handleDeleteSchool = (schoolId: string) => {
+    const { schools: nextList, nextActiveId } = deleteSchoolProfile(schoolId);
+    setSchools(nextList);
+    if (nextActiveId !== activeSchoolId) {
+      setActiveSchoolIdState(nextActiveId);
+      restoreSchoolDutyStorageSnapshot(nextActiveId);
+      const nextWs = loadSchoolWorkspaceSnapshot(nextActiveId);
+      const nextProfile = nextList.find((s) => s.id === nextActiveId);
+      if (nextWs && !isWorkspaceDataEmpty(nextWs)) {
+        applyFullBackupData(nextWs, true);
+      } else if (nextProfile) {
+        resetCurrentWorkspaceToBlank(nextProfile);
+      }
+      setSoftProfile(loadSoftConstraintProfile(nextActiveId));
+      setScenarios(loadScenarios(nextActiveId));
+      setCoverAcknowledgements(loadCoverAcknowledgements(nextActiveId));
+      setAnnouncements(loadAnnouncements(nextActiveId));
+      setPayrollSettings(loadPayrollSettings(nextActiveId));
+    }
+    showToast('Okul çalışma alanı silindi.', 'info');
+  };
+
+  const handleUpdateLicense = (schoolId: string, plan: LicensePlan) => {
+    const target = schools.find((s) => s.id === schoolId);
+    if (!target) return;
+    const nextList = upsertSchoolProfile({
+      ...target,
+      license: createDefaultLicense(plan),
+    });
+    setSchools(nextList);
+    showToast('Okul lisans planı güncellendi.', 'success');
+  };
+
+  const handleChangeRole = (role: UserRole) => {
+    setActiveUserRole(role);
+    setActiveRoleState(role);
+    if (role === 'teacher' && !activePortalTeacher && teachers.length > 0) {
+      setActivePortalTeacher(teachers[0]);
+      setActivePortalTeacherState(teachers[0]);
+    }
+    showToast(`Aktif görünüm: ${USER_ROLE_LABELS[role].label}`, 'info');
+  };
+
+  const handleUpdateSoftProfile = (profile: SoftConstraintProfile) => {
+    setSoftProfile(profile);
+    saveSoftConstraintProfile(activeSchoolId, profile);
+  };
+
+  const handleSaveScenario = (name: string, description: string) => {
+    const q = computeScheduleQualityReport({
+      teachers,
+      classes,
+      schedules,
+      classSchedules,
+      unplacedCourses,
+      schoolSettings,
+      softProfile,
+    });
+    const newScenario: ScheduleScenario = {
+      id: `scn_${Date.now().toString(36)}`,
+      name,
+      description,
+      createdAt: new Date().toISOString(),
+      published: scenarios.length === 0,
+      qualityScore: q.overallScore,
+      placementRate: q.placementRate,
+      avgTeacherGaps: q.avgTeacherGaps,
+      totalTeacherGaps: q.totalTeacherGaps,
+      freeDayTeachers: q.teachersWithFreeDay,
+      classGapCount: q.classGapCount,
+      softProfile: { ...softProfile },
+      snapshot: {
+        schedules: JSON.parse(JSON.stringify(schedules)),
+        classSchedules: JSON.parse(JSON.stringify(classSchedules)),
+        roomSchedules: JSON.parse(JSON.stringify(roomSchedules)),
+        unplacedCourses: JSON.parse(JSON.stringify(unplacedCourses)),
+        lockedCells: { ...lockedCells },
+        schoolSettings: JSON.parse(JSON.stringify(schoolSettings)),
+      },
+    };
+    const next = [...scenarios, newScenario].slice(0, 3);
+    setScenarios(next);
+    saveScenarios(activeSchoolId, next);
+    showToast(`"${name}" senaryosu kaydedildi (${q.overallScore}/100).`, 'success');
+  };
+
+  const handlePublishScenario = (scenarioId: string) => {
+    const target = scenarios.find((s) => s.id === scenarioId);
+    if (!target) return;
+    setSchedules(JSON.parse(JSON.stringify(target.snapshot.schedules)));
+    setClassSchedules(JSON.parse(JSON.stringify(target.snapshot.classSchedules)));
+    setRoomSchedules(JSON.parse(JSON.stringify(target.snapshot.roomSchedules)));
+    setUnplacedCourses(JSON.parse(JSON.stringify(target.snapshot.unplacedCourses)));
+    setLockedCells({ ...target.snapshot.lockedCells });
+    if (target.snapshot.schoolSettings) {
+      setSchoolSettings(JSON.parse(JSON.stringify(target.snapshot.schoolSettings)));
+    }
+    const next = scenarios.map((s) => ({ ...s, published: s.id === scenarioId }));
+    setScenarios(next);
+    saveScenarios(activeSchoolId, next);
+    setWorkspaceKey((prev) => prev + 1);
+    showToast(`"${target.name}" aktif program olarak yayınlandı.`, 'success');
+  };
+
+  const handleDeleteScenario = (scenarioId: string) => {
+    const next = scenarios.filter((s) => s.id !== scenarioId);
+    setScenarios(next);
+    saveScenarios(activeSchoolId, next);
+    showToast('Senaryo silindi.', 'info');
+  };
+
+  const handleApplyImportedWorkspace = (data: ParsedExternalWorkspace, mode: 'replace' | 'merge') => {
+    if (mode === 'replace') {
+      setTeachers(data.teachers);
+      setClasses(data.classes);
+      setSubjects(data.subjects);
+      setRooms(data.rooms);
+      setShortNames((prev) => ({ ...prev, ...data.shortNames }));
+      setSchedules(data.schedules);
+      setClassSchedules(data.classSchedules);
+      setRoomSchedules(data.roomSchedules);
+      setUnplacedCourses(data.unplacedCourses);
+      setLockedCells({});
+    } else {
+      setTeachers((prev) => Array.from(new Set([...prev, ...data.teachers])));
+      setClasses((prev) => Array.from(new Set([...prev, ...data.classes])));
+      setSubjects((prev) => Array.from(new Set([...prev, ...data.subjects])));
+      setRooms((prev) => Array.from(new Set([...prev, ...data.rooms])));
+      setShortNames((prev) => ({ ...prev, ...data.shortNames }));
+      setUnplacedCourses((prev) => [...prev, ...data.unplacedCourses]);
+    }
+    setWorkspaceKey((prev) => prev + 1);
+    setMainTab('matrix');
+  };
+
+  const handleAcknowledgeCover = (payload: Omit<CoverAcknowledgement, 'acknowledgedAt'>) => {
+    const next = acknowledgeCoverAssignment(activeSchoolId, payload);
+    setCoverAcknowledgements(next);
+    showToast('Vekalet tebliğ onayınız kaydedildi.', 'success');
+  };
+
+  const handlePublishAnnouncement = (item: Omit<SchoolAnnouncement, 'id' | 'createdAt' | 'readBy'>) => {
+    const next = addAnnouncement(activeSchoolId, item);
+    setAnnouncements(next);
+    showToast('Okul duyurusu öğretmen portalına yayınlandı.', 'success');
+  };
+
+  const handleMarkAnnouncementRead = (announcementId: string, teacherName: string) => {
+    const next = markAnnouncementRead(activeSchoolId, announcementId, teacherName);
+    setAnnouncements(next);
+  };
+
+  const handleDeleteAnnouncement = (announcementId: string) => {
+    const next = deleteAnnouncement(activeSchoolId, announcementId);
+    setAnnouncements(next);
+    showToast('Duyuru silindi.', 'info');
+  };
+
+  const handleUpdatePayrollSettings = (next: PayrollSettings) => {
+    setPayrollSettings(next);
+    savePayrollSettings(activeSchoolId, next);
+  };
 
   // Silent Startup Sequence with Percentage Progress Bar (Zero Popups)
   useEffect(() => {
@@ -3730,7 +4163,7 @@ function App() {
           fn: async () => {
             return await workerBridgeRef.current!.start({
               unplacedCourses: unplacedCourses as any,
-              schoolSettings: schoolSettings as any,
+              schoolSettings: { ...(schoolSettings as any), softProfile },
               schedules,
               classSchedules,
               roomSchedules,
@@ -8132,10 +8565,13 @@ const handleModalCreatePoolCard = () => {
 
                  {/* XML Formatı (Asc Timetables) */}
                  <div>
-                   <div className="bg-slate-50/80 px-3.5 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">XML Formatı (Asc Timetables)</div>
+                   <div className="bg-slate-50/80 px-3.5 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">aSc / Bilsa / e-Okul / Excel</div>
                    <div className="p-1">
+                     <button onClick={() => { setFileMenuOpen(false); setIsImportHubOpen(true); }} className="w-full text-left px-3 py-2.5 md:py-2 font-bold text-xs rounded-xl md:rounded-lg hover:bg-indigo-50 text-indigo-700 transition-colors flex items-center gap-2 mb-0.5 cursor-pointer touch-manipulation">
+                       <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0"/> Veri Aktarım Merkezi (aSc / Excel)
+                     </button>
                      <button onClick={() => { setFileMenuOpen(false); fileInputRef.current?.click(); }} className="w-full text-left px-3 py-2.5 md:py-2 font-medium text-xs rounded-xl md:rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-700 transition-colors flex items-center gap-2 mb-0.5 cursor-pointer touch-manipulation">
-                       <Upload className="w-3.5 h-3.5 text-amber-500 shrink-0"/> XML Yükle
+                       <Upload className="w-3.5 h-3.5 text-amber-500 shrink-0"/> Progmatic / Eski XML Yükle
                      </button>
                      <button onClick={() => { setFileMenuOpen(false); exportXMLData(); }} className="w-full text-left px-3 py-2.5 md:py-2 font-medium text-xs rounded-xl md:rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-700 transition-colors flex items-center gap-2 cursor-pointer touch-manipulation">
                        <Save className="w-3.5 h-3.5 text-indigo-500 shrink-0"/> XML Kaydet
@@ -8153,8 +8589,153 @@ const handleModalCreatePoolCard = () => {
         </div>
       </div>
 
+      {/* Kurumsal SaaS Operasyon ve Kurum Çubuğu */}
+      {activeRole !== 'teacher' && (
+        <div className="bg-white border-b border-slate-200/90 px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2 overflow-x-auto hide-scrollbar shrink-0 relative z-[140]">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsWorkspaceModalOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+              title="Okul Değiştir, Rol ve Lisans Yönetimi"
+            >
+              <Building2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+              <span className="max-w-[160px] sm:max-w-[220px] truncate">{activeSchoolProfile?.name || schoolInfo?.name || 'Okul Çalışma Alanı'}</span>
+              <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
+            </button>
+
+            <span className="h-4 w-px bg-slate-200 hidden sm:inline-block" />
+
+            <button
+              type="button"
+              onClick={() => setMainTab('overview')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+                mainTab === 'overview'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              <span>Özet Panel</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setQualityModalState({ open: true, tab: 'quality' })}
+              className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+              title="0–100 Kalite Karnesi, Ön Fizibilite Denetimi ve 3 Senaryo Karşılaştırma"
+            >
+              <Award className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Kalite & Senaryolar</span>
+              <span className="font-mono tabular-nums font-extrabold text-indigo-700">
+                {liveQualitySummary.overallScore}/100
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsImportHubOpen(true)}
+              className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+              title="aSc Timetables XML, Bilsa ve e-Okul Excel Veri Aktarım Merkezi"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="hidden lg:inline">aSc / Bilsa / e-Okul</span>
+              <span className="lg:hidden">Veri Aktar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsEkDersOpen(true)}
+              className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+              title="MEB Aylık Ek Ders, Nöbet ve Vekalet Puantaj Merkezi"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5 text-amber-600" />
+              <span>Ek Ders Puantajı</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleChangeRole('teacher')}
+              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+              title="Öğretmen Mobil Portalı ve Canlı Tebliğ Görünümü"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Öğretmen Portalı</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsWizardOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+              title="Yeni Okul Kurulum Sihirbazı ve Örnek Okul Şablonları"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Yeni Okul</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsWorkspaceModalOpen(true)}
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-600 flex items-center gap-1 shrink-0 cursor-pointer"
+              title="Rol ve Lisans Durumu"
+            >
+              <Crown className="w-3 h-3 text-amber-600" />
+              <span>{USER_ROLE_LABELS[activeRole].shortLabel}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 overflow-hidden p-0 pb-[72px] md:p-4 md:pb-4">
-        {mainTab === 'matrix' ? (
+        {activeRole === 'teacher' ? (
+          <div className="h-full -m-0 md:-m-4">
+            <TeacherMobilePortal
+              schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
+              teachers={teachers}
+              selectedTeacher={activePortalTeacher}
+              onSelectTeacher={(t) => {
+                setActivePortalTeacher(t);
+                setActivePortalTeacherState(t);
+              }}
+              schedules={schedules}
+              schoolSettings={schoolSettings}
+              coverAcknowledgements={coverAcknowledgements}
+              onAcknowledgeCover={handleAcknowledgeCover}
+              announcements={announcements}
+              onMarkAnnouncementRead={handleMarkAnnouncementRead}
+              onExitTeacherPortal={() => handleChangeRole('principal')}
+            />
+          </div>
+        ) : mainTab === 'overview' ? (
+          <div className="h-full bg-white rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <ExecutiveDashboard
+              activeSchool={activeSchoolProfile}
+              activeRole={activeRole}
+              teachers={teachers}
+              classes={classes}
+              schedules={schedules}
+              classSchedules={classSchedules}
+              unplacedCourses={unplacedCourses}
+              schoolSettings={schoolSettings}
+              softProfile={softProfile}
+              coverAcknowledgements={coverAcknowledgements}
+              announcements={announcements}
+              onPublishAnnouncement={handlePublishAnnouncement}
+              onDeleteAnnouncement={handleDeleteAnnouncement}
+              onNavigateMatrix={() => setMainTab('matrix')}
+              onNavigateDuty={() => setMainTab('duty')}
+              onOpenQualityModal={(tab) => setQualityModalState({ open: true, tab: tab || 'quality' })}
+              onOpenImportHub={() => setIsImportHubOpen(true)}
+              onOpenEkDers={() => setIsEkDersOpen(true)}
+              onOpenExportModal={() => setExportMenuOpen(true)}
+              onOpenWizard={() => setIsWizardOpen(true)}
+              onOpenWorkspaceModal={() => setIsWorkspaceModalOpen(true)}
+              onOpenTeacherPortal={() => handleChangeRole('teacher')}
+            />
+          </div>
+        ) : mainTab === 'matrix' ? (
           <div className="h-full flex flex-col md:flex-row gap-2 md:gap-4">
              {/* Mobile-only Timeline View (Kompakt Ders Blokları & Akıllı Hücre Taşıma) */}
              <div className="md:hidden flex-1 h-full w-full overflow-hidden flex flex-col">
@@ -8348,6 +8929,22 @@ const handleModalCreatePoolCard = () => {
                       <span className="truncate">Ön Analiz</span>
                     </button>
                   </div>
+
+                  {/* Quality Scorecard & Multi-Scenario Quick Button */}
+                  <button
+                    type="button"
+                    onClick={() => setQualityModalState({ open: true, tab: 'quality' })}
+                    className="w-full h-8 px-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-900 text-[11px] font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                    title="Program Kalite Karnesi, Pedagojik Kısıtlar ve 3 Senaryo Karşılaştırma"
+                  >
+                    <span className="flex items-center gap-1.5 truncate">
+                      <GitCompare className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      Kalite & Senaryolar ({scenarios.length}/3)
+                    </span>
+                    <span className="font-mono tabular-nums font-black text-indigo-700 shrink-0">
+                      {liveQualitySummary.overallScore}/100
+                    </span>
+                  </button>
 
                   {/* Deep Learning & Predictive Simulation Card */}
                   <div 
@@ -9766,21 +10363,27 @@ const handleModalCreatePoolCard = () => {
       </div>
       
       {/* Mobile Bottom Navigation Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-8px_25px_rgba(0,0,0,0.06)] z-[100] grid grid-cols-3 items-center px-3 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-         <button onPointerDown={(e) => { e.preventDefault(); setMainTab('matrix'); }} className="hidden">Dağıtım</button>
-         <button onPointerDown={(e) => { e.preventDefault(); setMainTab('preview'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-2 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'preview' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
-           <Eye className={`w-5 h-5 transition-transform ${mainTab === 'preview' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
-           <span className="text-[11px] font-bold tracking-tight">Önizleme</span>
-         </button>
-         <button onPointerDown={(e) => { e.preventDefault(); setMainTab('duty'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-2 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'duty' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
-           <ClipboardCheck className={`w-5 h-5 transition-transform ${mainTab === 'duty' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
-           <span className="text-[11px] font-bold tracking-tight">Nöbet</span>
-         </button>
-         <button onPointerDown={(e) => { e.preventDefault(); setMainTab('settings'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-2 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'settings' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
-           <Settings className={`w-5 h-5 transition-transform ${mainTab === 'settings' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
-           <span className="text-[11px] font-bold tracking-tight">Ayarlar</span>
-         </button>
-      </div>
+      {activeRole !== 'teacher' && (
+        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-8px_25px_rgba(0,0,0,0.06)] z-[100] grid grid-cols-4 items-center px-2 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('matrix'); }} className="hidden">Dağıtım</button>
+           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('overview'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-1.5 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'overview' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
+             <LayoutDashboard className={`w-5 h-5 transition-transform ${mainTab === 'overview' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
+             <span className="text-[11px] font-bold tracking-tight">Özet</span>
+           </button>
+           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('preview'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-1.5 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'preview' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
+             <Eye className={`w-5 h-5 transition-transform ${mainTab === 'preview' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
+             <span className="text-[11px] font-bold tracking-tight">Önizleme</span>
+           </button>
+           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('duty'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-1.5 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'duty' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
+             <ClipboardCheck className={`w-5 h-5 transition-transform ${mainTab === 'duty' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
+             <span className="text-[11px] font-bold tracking-tight">Nöbet</span>
+           </button>
+           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('settings'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-1.5 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'settings' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
+             <Settings className={`w-5 h-5 transition-transform ${mainTab === 'settings' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
+             <span className="text-[11px] font-bold tracking-tight">Ayarlar</span>
+           </button>
+        </div>
+      )}
 
       {/* Mobile Quick Action Bottom Sheet */}
       <MobileQuickActionSheet
@@ -9831,6 +10434,95 @@ const handleModalCreatePoolCard = () => {
           rooms={rooms}
         />
       )}
+
+      {/* Commercial SaaS Modals */}
+      <SchoolOnboardingWizardModal
+        isOpen={isWizardOpen}
+        onClose={() => setIsWizardOpen(false)}
+        onComplete={handleWizardComplete}
+      />
+
+      <SchoolWorkspaceModal
+        isOpen={isWorkspaceModalOpen}
+        onClose={() => setIsWorkspaceModalOpen(false)}
+        schools={schools}
+        activeSchoolId={activeSchoolId}
+        activeRole={activeRole}
+        teacherCount={teachers.length}
+        classCount={classes.length}
+        onSelectSchool={handleSwitchSchool}
+        onOpenWizard={() => setIsWizardOpen(true)}
+        onDeleteSchool={handleDeleteSchool}
+        onUpdateLicense={handleUpdateLicense}
+        onChangeRole={handleChangeRole}
+      />
+
+      <QualityAndScenariosModal
+        isOpen={qualityModalState.open}
+        onClose={() => setQualityModalState((prev) => ({ ...prev, open: false }))}
+        initialTab={qualityModalState.tab}
+        teachers={teachers}
+        classes={classes}
+        rooms={rooms}
+        schedules={schedules}
+        classSchedules={classSchedules}
+        roomSchedules={roomSchedules}
+        unplacedCourses={unplacedCourses}
+        lockedCells={lockedCells}
+        constraints={constraints}
+        schoolSettings={schoolSettings}
+        softProfile={softProfile}
+        onUpdateSoftProfile={handleUpdateSoftProfile}
+        scenarios={scenarios}
+        onSaveScenario={handleSaveScenario}
+        onPublishScenario={handlePublishScenario}
+        onDeleteScenario={handleDeleteScenario}
+        onStartDistributeWithProfile={(profile) => {
+          handleUpdateSoftProfile(profile);
+          setMainTab('matrix');
+          setTimeout(() => autoDistributePro(), 60);
+        }}
+        onFocusEntity={(entityType, entityName) => {
+          setPreviewType(entityType);
+          setMainTab('matrix');
+          setConstraintModal({
+            type: entityType === 'room' ? 'rooms' : entityType === 'class' ? 'classes' : 'teachers',
+            name: entityName,
+          });
+        }}
+      />
+
+      <DataImportHubModal
+        isOpen={isImportHubOpen}
+        onClose={() => setIsImportHubOpen(false)}
+        schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
+        teachers={teachers}
+        classes={classes}
+        subjects={subjects}
+        rooms={rooms}
+        shortNames={shortNames}
+        schedules={schedules}
+        unplacedCourses={unplacedCourses}
+        schoolSettings={schoolSettings}
+        onApplyImportedWorkspace={handleApplyImportedWorkspace}
+        showToast={showToast}
+      />
+
+      <EkDersPuantajModal
+        isOpen={isEkDersOpen}
+        onClose={() => setIsEkDersOpen(false)}
+        schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
+        principalName={schoolInfo?.principal || activeSchoolProfile?.principal || ''}
+        vicePrincipalName={schoolInfo?.vicePrincipal || activeSchoolProfile?.vicePrincipal || ''}
+        teachers={teachers}
+        schedules={schedules}
+        schoolSettings={schoolSettings}
+        classTeachers={classTeachers}
+        payrollSettings={payrollSettings}
+        onUpdatePayrollSettings={handleUpdatePayrollSettings}
+        coverAcknowledgements={coverAcknowledgements}
+        showToast={showToast}
+      />
     </div>
   );
 }

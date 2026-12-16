@@ -44,10 +44,22 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,ts,tsx,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 6000000
+          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024
         }
       })
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-react': ['react', 'react-dom'],
+            'vendor-excel': ['exceljs', 'xlsx'],
+            'vendor-pdf': ['jspdf', 'jspdf-autotable', 'html2canvas'],
+            'vendor-firebase': ['firebase/app', 'firebase/auth'],
+          }
+        }
+      }
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
