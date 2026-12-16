@@ -85,6 +85,7 @@ import { DataImportHubModal } from './components/DataImportHubModal';
 import { EkDersPuantajModal } from './components/EkDersPuantajModal';
 import { TeacherMobilePortal } from './components/TeacherMobilePortal';
 import { ExecutiveDashboard } from './components/ExecutiveDashboard';
+import { AppShell, MainTabKey } from './components/AppShell';
 
 export const normalizeTeacherName = (name: string, teachersList: string[] = [], shortNames: Record<string, string> = {}): string => {
   if (!name) return '';
@@ -7555,20 +7556,43 @@ const handleModalCreatePoolCard = () => {
     const title = settingTab === 'teachers' ? 'Öğretmen' : settingTab === 'classes' ? 'Sınıf' : settingTab === 'rooms' ? 'Derslik' : 'Ders';
 
     return (
-      <div className="h-full bg-white rounded-lg shadow-sm border border-slate-200 flex flex-col md:flex-row overflow-hidden relative">
+      <div className="h-full bg-white rounded-none sm:rounded-xl border-0 sm:border border-slate-200/90 flex flex-col md:flex-row overflow-hidden relative">
         
-        {/* Desktop Sidebar */}
-        <div className="hidden md:flex w-64 bg-slate-50 border-r border-slate-200 flex-col p-2 gap-2 shrink-0">
-           <button onPointerDown={()=>setSettingTab('info')} className={`p-3 rounded-xl flex items-center gap-2 font-bold text-sm transition-colors shrink-0 ${settingTab === 'info' ? 'bg-blue-600 text-white shadow-md' : 'hover:bg-slate-200 text-slate-700'}`}><Info className="w-5 h-5"/> Okul Bilgileri</button>
-           <button onPointerDown={()=>setSettingTab('time')} className={`p-3 rounded-xl flex items-center gap-2 font-bold text-sm transition-colors shrink-0 ${settingTab === 'time' ? 'bg-blue-600 text-white shadow-md' : 'hover:bg-slate-200 text-slate-700'}`}><Clock className="w-5 h-5"/> Gün & Saat Ayarları</button>
-           <button onPointerDown={()=>setSettingTab('teachers')} className={`p-3 rounded-xl flex items-center gap-2 font-bold text-sm transition-colors shrink-0 ${settingTab === 'teachers' ? 'bg-blue-600 text-white shadow-md' : 'hover:bg-slate-200 text-slate-700'}`}><Presentation className="w-5 h-5"/> Öğretmenler</button>
-           <button onPointerDown={()=>setSettingTab('classes')} className={`p-3 rounded-xl flex items-center gap-2 font-bold text-sm transition-colors shrink-0 ${settingTab === 'classes' ? 'bg-blue-600 text-white shadow-md' : 'hover:bg-slate-200 text-slate-700'}`}><Users className="w-5 h-5"/> Sınıflar</button>
-           <button onPointerDown={()=>setSettingTab('rooms')} className={`p-3 rounded-xl flex items-center gap-2 font-bold text-sm transition-colors shrink-0 ${settingTab === 'rooms' ? 'bg-blue-600 text-white shadow-md' : 'hover:bg-slate-200 text-slate-700'}`}><MapPin className="w-5 h-5"/> Derslikler</button>
-           <button onPointerDown={()=>setSettingTab('subjects')} className={`p-3 rounded-xl flex items-center gap-2 font-bold text-sm transition-colors shrink-0 ${settingTab === 'subjects' ? 'bg-blue-600 text-white shadow-md' : 'hover:bg-slate-200 text-slate-700'}`}><Book className="w-5 h-5"/> Dersler</button>
+        {/* Desktop Settings Navigation */}
+        <div className="hidden md:flex w-60 bg-slate-50/70 border-r border-slate-200/80 flex-col p-3 gap-1 shrink-0">
+           <div className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+             Ayar Bölümleri
+           </div>
+           {[
+             { id: 'info', label: 'Okul Bilgileri', icon: Info },
+             { id: 'time', label: 'Gün & Saat Ayarları', icon: Clock },
+             { id: 'teachers', label: 'Öğretmenler', icon: Presentation },
+             { id: 'classes', label: 'Sınıflar', icon: Users },
+             { id: 'rooms', label: 'Derslikler', icon: MapPin },
+             { id: 'subjects', label: 'Dersler', icon: Book },
+           ].map((item) => {
+             const Icon = item.icon;
+             const active = settingTab === item.id;
+             return (
+               <button
+                 key={item.id}
+                 type="button"
+                 onClick={() => setSettingTab(item.id as any)}
+                 className={`h-9 px-3 rounded-lg flex items-center gap-2.5 font-semibold text-xs transition-colors shrink-0 cursor-pointer ${
+                   active
+                     ? 'bg-indigo-50 text-indigo-800 font-bold'
+                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                 }`}
+               >
+                 <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-indigo-700' : 'text-slate-400'}`} />
+                 <span>{item.label}</span>
+               </button>
+             );
+           })}
         </div>
 
         {/* Mobile Dropdown Trigger */}
-        <div className="md:hidden w-full bg-slate-50 border-b border-slate-200 p-2.5 shrink-0">
+        <div className="md:hidden w-full bg-slate-50/80 border-b border-slate-200 p-2.5 shrink-0">
            <button
              id="mobile-settings-menu-trigger"
              type="button"
@@ -7577,24 +7601,24 @@ const handleModalCreatePoolCard = () => {
                e.stopPropagation();
                setSettingMenuMobileOpen(prev => !prev);
              }}
-             className="w-full min-h-[54px] bg-white hover:bg-slate-50 active:bg-blue-50/80 border border-slate-300 hover:border-slate-400 active:border-blue-500 px-3.5 py-2.5 rounded-2xl flex items-center justify-between shadow-xs active:shadow-inner transition-all touch-manipulation active:scale-[0.98] select-none cursor-pointer group"
+             className="w-full min-h-[50px] bg-white hover:bg-slate-50 border border-slate-200 hover:border-indigo-300 px-3.5 py-2 rounded-xl flex items-center justify-between transition-colors touch-manipulation select-none cursor-pointer group"
              aria-label="Ayarlar Menüsünü Değiştir"
              aria-haspopup="dialog"
              aria-expanded={settingMenuMobileOpen}
              title="Ayarlar menüsü bölümlerini açmak için dokunun"
            >
-             <div className="flex items-center gap-3 text-slate-800 font-bold text-sm min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0 text-blue-600 shadow-2xs group-active:scale-105 transition-transform">
-                  {settingTab === 'info' && <Info className="w-5 h-5" />}
-                  {settingTab === 'time' && <Clock className="w-5 h-5" />}
-                  {settingTab === 'teachers' && <Presentation className="w-5 h-5" />}
-                  {settingTab === 'classes' && <Users className="w-5 h-5" />}
-                  {settingTab === 'rooms' && <MapPin className="w-5 h-5" />}
-                  {settingTab === 'subjects' && <Book className="w-5 h-5" />}
+             <div className="flex items-center gap-3 text-slate-800 font-semibold text-sm min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center shrink-0 text-indigo-700">
+                  {settingTab === 'info' && <Info className="w-4 h-4" />}
+                  {settingTab === 'time' && <Clock className="w-4 h-4" />}
+                  {settingTab === 'teachers' && <Presentation className="w-4 h-4" />}
+                  {settingTab === 'classes' && <Users className="w-4 h-4" />}
+                  {settingTab === 'rooms' && <MapPin className="w-4 h-4" />}
+                  {settingTab === 'subjects' && <Book className="w-4 h-4" />}
                 </div>
                 <div className="flex flex-col text-left min-w-0">
                   <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold leading-none">Ayar Bölümü</span>
-                  <span className="text-sm font-black text-slate-800 mt-0.5 leading-tight truncate">
+                  <span className="text-sm font-bold text-slate-900 mt-0.5 leading-tight truncate">
                     {settingTab === 'info' && 'Okul Bilgileri'}
                     {settingTab === 'time' && 'Gün & Saat Ayarları'}
                     {settingTab === 'teachers' && 'Öğretmenler'}
@@ -7604,11 +7628,9 @@ const handleModalCreatePoolCard = () => {
                   </span>
                 </div>
              </div>
-             <div className="flex items-center gap-2 text-slate-400 group-active:text-blue-600 transition-colors shrink-0">
-                <span className="text-[11px] font-bold text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-xl border border-blue-100 group-active:bg-blue-100 transition-colors">
-                  Değiştir
-                </span>
-                <ChevronDown className={`w-4 h-4 text-slate-400 group-active:text-blue-600 transition-transform duration-200 ${settingMenuMobileOpen ? 'rotate-180 text-blue-600' : ''}`} />
+             <div className="flex items-center gap-1.5 text-slate-400 shrink-0">
+                <span className="text-xs font-semibold text-indigo-700">Değiştir</span>
+                <ChevronDown className={`w-4 h-4 text-indigo-600 transition-transform duration-150 ${settingMenuMobileOpen ? 'rotate-180' : ''}`} />
              </div>
            </button>
         </div>
@@ -7616,43 +7638,46 @@ const handleModalCreatePoolCard = () => {
         <div className="flex-1 p-4 md:p-6 overflow-auto bg-white custom-scrollbar">
            {settingTab === 'info' ? (
               <div className="max-w-2xl flex flex-col gap-6">
-                 <h2 className="text-xl font-bold text-slate-800 border-b pb-2">Okul Bilgileri ve Yönetim</h2>
+                 <div className="border-b border-slate-200/80 pb-3">
+                   <h2 className="text-base sm:text-lg font-bold text-slate-900">Okul Bilgileri ve Yönetim</h2>
+                   <p className="text-xs text-slate-500 mt-0.5">Çıktı, çarşaf liste ve resmi raporlarda kullanılacak kurum kimliği</p>
+                 </div>
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1.5">
-                       <label className="text-xs font-bold text-slate-600">Okul Adı</label>
+                       <label className="text-xs font-semibold text-slate-600">Okul Adı</label>
                        <input 
                          type="text" 
-                         className="border border-slate-300 bg-white p-2.5 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold transition-all shadow-2xs" 
+                         className="border border-slate-200 hover:border-slate-300 bg-white px-3 py-2.5 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm font-medium text-slate-900 transition-colors" 
                          placeholder="Örn: Atatürk Anadolu Lisesi"
                          value={schoolInfo.name} 
                          onChange={e => setSchoolInfo({...schoolInfo, name: e.target.value})} 
                        />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                       <label className="text-xs font-bold text-slate-600">Eğitim Öğretim Yılı</label>
+                       <label className="text-xs font-semibold text-slate-600">Eğitim Öğretim Yılı</label>
                        <input 
                          type="text" 
-                         className="border border-slate-300 bg-white p-2.5 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold transition-all shadow-2xs" 
+                         className="border border-slate-200 hover:border-slate-300 bg-white px-3 py-2.5 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm font-medium text-slate-900 transition-colors font-mono tabular-nums" 
                          placeholder="2025-2026"
                          value={schoolInfo.year} 
                          onChange={e => setSchoolInfo({...schoolInfo, year: e.target.value})} 
                        />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                       <label className="text-xs font-bold text-slate-600">Okul Müdürü</label>
+                       <label className="text-xs font-semibold text-slate-600">Okul Müdürü</label>
                        <input 
                          type="text" 
-                         className="border border-slate-300 bg-white p-2.5 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold uppercase transition-all shadow-2xs" 
+                         className="border border-slate-200 hover:border-slate-300 bg-white px-3 py-2.5 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm font-medium text-slate-900 uppercase transition-colors" 
                          placeholder="MÜDÜR ADI SOYADI"
                          value={schoolInfo.principal} 
                          onChange={e => setSchoolInfo({...schoolInfo, principal: e.target.value})} 
                        />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                       <label className="text-xs font-bold text-slate-600">Müdür Yardımcısı</label>
+                       <label className="text-xs font-semibold text-slate-600">Müdür Yardımcısı</label>
                        <input 
                          type="text" 
-                         className="border border-slate-300 bg-white p-2.5 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold uppercase transition-all shadow-2xs" 
+                         className="border border-slate-200 hover:border-slate-300 bg-white px-3 py-2.5 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm font-medium text-slate-900 uppercase transition-colors" 
                          placeholder="MÜDÜR YARDIMCISI ADI SOYADI"
                          value={schoolInfo.vicePrincipal} 
                          onChange={e => setSchoolInfo({...schoolInfo, vicePrincipal: e.target.value})} 
@@ -7661,8 +7686,8 @@ const handleModalCreatePoolCard = () => {
                  </div>
 
                  {/* Okul Logosu Yükleme ve Yönetim Kartı */}
-                 <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5 shadow-2xs">
-                   <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5">
+                   <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-2 shrink-0 overflow-hidden">
                      <img
                        src={resolveSchoolLogoUrl(schoolInfo.logo)}
                        alt="Okul Logosu"
@@ -7671,7 +7696,7 @@ const handleModalCreatePoolCard = () => {
                    </div>
                    <div className="flex-1 min-w-0 flex flex-col gap-2">
                      <div>
-                       <h3 className="text-sm font-bold text-slate-800">Okul Logosu (Tüm Yazdırılan Belgeler İçin)</h3>
+                       <h3 className="text-sm font-bold text-slate-900">Okul Logosu (Tüm Yazdırılan Belgeler İçin)</h3>
                        <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                          {schoolInfo.logo
                            ? 'Özel okul logonuz aktif. Nöbet çizelgeleri, günlük vekalet raporları, ders programı çıktıları ve PDF/PNG belgelerinde otomatik kullanılır.'
@@ -7679,8 +7704,8 @@ const handleModalCreatePoolCard = () => {
                        </p>
                      </div>
                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                       <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold cursor-pointer transition-all shadow-xs touch-manipulation">
-                         <Upload className="w-4 h-4 shrink-0" />
+                       <label className="inline-flex items-center justify-center gap-2 px-3.5 h-9 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors touch-manipulation">
+                         <Upload className="w-3.5 h-3.5 shrink-0" />
                          <span>{schoolInfo.logo ? 'Logoyu Değiştir' : 'Logo Yükle'}</span>
                          <input
                            type="file"
@@ -7709,7 +7734,7 @@ const handleModalCreatePoolCard = () => {
                              setSchoolInfo((prev) => ({ ...prev, logo: '' }));
                              showToast('Varsayılan okul logosuna geri dönüldü.', 'info');
                            }}
-                           className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 hover:border-rose-200 text-xs font-bold transition-all active:scale-95 touch-manipulation"
+                           className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-lg bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-xs font-semibold transition-colors cursor-pointer touch-manipulation"
                          >
                            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                            <span>Varsayılana Dön</span>
@@ -7722,17 +7747,17 @@ const handleModalCreatePoolCard = () => {
            ) : settingTab === 'time' ? (
              <div className="max-w-4xl flex flex-col lg:flex-row gap-6 lg:gap-8">
                 <div className="flex-1">
-                  <h2 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2">Okul Çalışma Günleri</h2>
-                  <div className="space-y-3">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 mb-4 border-b border-slate-200/80 pb-2.5">Okul Çalışma Günleri</h2>
+                  <div className="space-y-2.5">
                      {schoolSettings.weekDays.map((day, idx) => (
-                       <div key={day.id} className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200 shadow-sm">
-                         <label className="flex items-center gap-2 w-32 font-bold text-slate-700 cursor-pointer text-sm">
-                            <input type="checkbox" className="w-4 h-4 text-blue-600 rounded" checked={day.active} onChange={(e) => { const newDays = [...schoolSettings.weekDays]; newDays[idx].active = e.target.checked; setSchoolSettings({...schoolSettings, weekDays: newDays}); }} />
+                       <div key={day.id} className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 p-3 sm:px-4 rounded-xl border border-slate-200/90">
+                         <label className="flex items-center gap-2.5 w-32 font-semibold text-slate-800 cursor-pointer text-sm">
+                            <input type="checkbox" className="w-4 h-4 accent-indigo-600 rounded" checked={day.active} onChange={(e) => { const newDays = [...schoolSettings.weekDays]; newDays[idx].active = e.target.checked; setSchoolSettings({...schoolSettings, weekDays: newDays}); }} />
                             {day.name}
                          </label>
                          <div className="flex items-center gap-2">
-                            <span className="text-xs sm:text-sm text-slate-500 font-semibold">Ders Sayısı:</span>
-                            <input type="number" min="0" max="15" className="border border-slate-300 rounded-lg px-2 py-1 w-20 text-center font-bold text-blue-700 bg-white" value={day.periods} disabled={!day.active} onChange={(e) => { const newDays = [...schoolSettings.weekDays]; newDays[idx].periods = parseInt(e.target.value) || 0; setSchoolSettings({...schoolSettings, weekDays: newDays}); }}/>
+                            <span className="text-xs text-slate-500 font-medium">Ders Sayısı:</span>
+                            <input type="number" min="0" max="15" className="border border-slate-200 focus:border-indigo-500 outline-none rounded-lg px-2 py-1 w-20 text-center font-mono font-bold text-indigo-700 bg-white tabular-nums" value={day.periods} disabled={!day.active} onChange={(e) => { const newDays = [...schoolSettings.weekDays]; newDays[idx].periods = parseInt(e.target.value) || 0; setSchoolSettings({...schoolSettings, weekDays: newDays}); }}/>
                          </div>
                        </div>
                      ))}
@@ -8305,29 +8330,29 @@ const handleModalCreatePoolCard = () => {
             initial={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed inset-0 z-[9999] bg-slate-950 text-white flex flex-col items-center justify-center p-6 select-none"
+            className="fixed inset-0 z-[9999] bg-slate-50 text-slate-900 flex flex-col items-center justify-center p-6 select-none"
           >
-            <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center shadow-2xl">
-              <div className="w-12 h-12 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center mb-4">
-                <Cloud className="w-6 h-6 text-indigo-400" />
+            <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center mb-4">
+                <Cloud className="w-6 h-6 text-indigo-700" />
               </div>
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-100">
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
                 Kuantum Pro
               </h2>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1.5 min-h-[20px]">
+              <p className="text-xs sm:text-sm text-slate-500 mt-1.5 min-h-[20px]">
                 {bootStatusText}
               </p>
 
               <div className="w-full mt-6">
-                <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                  <span>Google Drive & Çalışma Alanı</span>
-                  <span className="font-mono tabular-nums font-bold text-indigo-300">
+                <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
+                  <span>Google Drive &amp; Çalışma Alanı</span>
+                  <span className="font-mono tabular-nums font-bold text-indigo-700">
                     %{Math.min(100, Math.max(0, Math.round(bootProgress)))}
                   </span>
                 </div>
-                <div className="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/80">
                   <div
-                    className="h-full bg-gradient-to-r from-indigo-600 to-cyan-400 transition-all duration-150 ease-out rounded-full"
+                    className="h-full bg-indigo-600 transition-all duration-150 ease-out rounded-full"
                     style={{ width: `${Math.min(100, Math.max(0, bootProgress))}%` }}
                   />
                 </div>
@@ -8355,361 +8380,63 @@ const handleModalCreatePoolCard = () => {
         showToast={showToast}
       />
 
-      {/* @locked: User requested to permanently keep this header layout structure intact. Do not remove or alter the sub-menu, duty, matrix, file ops, or export tabs. */}
-      <div className="bg-slate-950 text-white px-2.5 py-2 sm:px-4 sm:py-2.5 md:px-5 md:py-2.5 shadow-xl border-b border-white/10 shrink-0 flex flex-col md:flex-row justify-between items-center relative z-[150]">
-        <div className="flex items-center gap-2.5 sm:gap-3 md:gap-4 w-full md:w-auto justify-between md:justify-start">
-           <div className="flex items-center gap-2 sm:gap-2.5">
-              <div className="bg-slate-900 border border-slate-700/50 p-1 sm:p-1.5 rounded-lg sm:rounded-xl shadow-inner flex items-center justify-center relative overflow-hidden group shrink-0">
-                 <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500/10 to-purple-500/10 opacity-50"></div>
-                 <svg className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 filter drop-shadow-[0_0_6px_rgba(34,211,238,0.5)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 3v18M3 12h18" stroke="currentColor" strokeWidth="1.5" className="opacity-40" />
-                    <circle cx="12" cy="12" r="4" fill="currentColor" fillOpacity="0.1" className="text-indigo-400" />
-                    <circle cx="12" cy="12" r="1.5" fill="currentColor" className="text-cyan-400" />
-                    <circle cx="12" cy="4" r="2" fill="currentColor" className="text-indigo-400" />
-                    <circle cx="12" cy="20" r="2" fill="currentColor" className="text-indigo-400" />
-                    <circle cx="4" cy="12" r="2" fill="currentColor" className="text-purple-400" />
-                    <circle cx="20" cy="12" r="2" fill="currentColor" className="text-purple-400" />
-                    <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" strokeWidth="1" strokeDasharray="2 2" className="opacity-30" />
-                 </svg>
-               </div>
-              <div className="hidden sm:block">
-                  <h1 className="text-base sm:text-lg font-black tracking-tight leading-none bg-gradient-to-r from-cyan-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">Kuantum Pro</h1>
-                  <span className="text-[9px] sm:text-[10px] text-indigo-300 font-bold tracking-widest block mt-0.5">OTOMATİK DAĞITIM SİSTEMİ</span>
-              </div>
-           </div>
-           
-           <div className="hidden md:flex bg-slate-900/90 rounded-xl p-0.5 border border-slate-800 shadow-inner overflow-x-auto max-w-full whitespace-nowrap custom-scrollbar shrink-0 gap-0.5">
-             <button onPointerDown={() => setMainTab('matrix')} className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-bold text-xs transition-all duration-150 shrink-0 ${mainTab === 'matrix' ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-400/40' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'}`}>
-                <div className="flex items-center gap-1.5"><LayoutGrid className="w-3.5 h-3.5"/> Dağıtım Motoru</div>
-             </button>
-             <button onPointerDown={() => setMainTab('duty')} className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-bold text-xs transition-all duration-150 shrink-0 ${mainTab === 'duty' ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-400/40' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'}`}>
-                <div className="flex items-center gap-1.5"><ClipboardCheck className="w-3.5 h-3.5"/> Nöbet Asistanı</div>
-             </button>
-             <button onPointerDown={() => setMainTab('settings')} className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-bold text-xs transition-all duration-150 shrink-0 ${mainTab === 'settings' ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-400/40' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'}`}>
-                <div className="flex items-center gap-1.5"><Settings className="w-3.5 h-3.5"/> Genel Ayarlar</div>
-             </button>
-           </div>
+      <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept=".xml,.txt" className="hidden" />
+      <input type="file" ref={programInputRef} onChange={handleProgramUpload} accept=".json" className="hidden" />
+      <input type="file" ref={generalSettingsInputRef} onChange={handleGeneralSettingsUpload} accept=".json" className="hidden" />
+
+      {activeRole === 'teacher' ? (
+        <div className="h-[100dvh] w-full overflow-hidden">
+          <TeacherMobilePortal
+            schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
+            teachers={teachers}
+            selectedTeacher={activePortalTeacher}
+            onSelectTeacher={(t) => {
+              setActivePortalTeacher(t);
+              setActivePortalTeacherState(t);
+            }}
+            schedules={schedules}
+            schoolSettings={schoolSettings}
+            coverAcknowledgements={coverAcknowledgements}
+            onAcknowledgeCover={handleAcknowledgeCover}
+            announcements={announcements}
+            onMarkAnnouncementRead={handleMarkAnnouncementRead}
+            onExitTeacherPortal={() => handleChangeRole('principal')}
+          />
         </div>
-
-        <div className="flex items-center gap-1.5 sm:gap-2 mt-2 md:mt-0 w-full md:w-auto shrink-0 touch-manipulation pb-1 sm:pb-0">
-           
-           {/* PWA Install Button */}
-           <PWAInstallButton />
-
-           {/* Spotlight / Command Palette Button */}
-           <button 
-             onClick={() => setIsSpotlightOpen(true)}
-             onPointerDown={() => setIsSpotlightOpen(true)}
-             className="flex-1 sm:flex-initial min-w-max min-h-[38px] sm:min-h-[40px] bg-slate-900/95 hover:bg-slate-800 active:bg-slate-700 border border-slate-700/80 hover:border-indigo-500/50 text-slate-200 hover:text-white px-2.5 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 sm:gap-2 transition-all shadow-xs group shrink-0 active:scale-95 touch-manipulation cursor-pointer"
-             title="Spotlight Arama ve Hızlı Komut Paleti (Ctrl + K)"
-           >
-             <Search className="w-3.5 h-3.5 text-indigo-400 group-hover:scale-110 transition-transform shrink-0" />
-             <span className="truncate hidden sm:inline">Hızlı Ara</span>
-             <span className="sm:hidden font-extrabold">Ara</span>
-             <kbd className="hidden lg:inline-block bg-slate-950 text-[9px] text-indigo-300 font-mono px-1.5 py-0.5 rounded border border-slate-800">Ctrl + K</kbd>
-           </button>
-
-           {/* Google Drive Sync & Compact Reconnect Controls */}
-           {driveUser && !driveToken ? (
-             <div className="flex items-center gap-1 flex-1 sm:flex-initial shrink-0">
-               <button
-                 type="button"
-                 onClick={handleQuickDriveReconnect}
-                 disabled={isReconnectingDrive}
-                 className="flex-1 sm:flex-initial min-w-max min-h-[38px] sm:min-h-[40px] bg-amber-950/90 hover:bg-amber-900 active:bg-amber-950 border border-amber-500/70 text-amber-200 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs shrink-0 active:scale-95 touch-manipulation cursor-pointer"
-                 title="Google Drive oturum anahtarının süresi doldu. Tek tıkla yeniden bağlanın."
-               >
-                 <RefreshCw className={`w-3.5 h-3.5 text-amber-400 shrink-0 ${isReconnectingDrive ? 'animate-spin' : ''}`} />
-                 <span className="whitespace-nowrap">{isReconnectingDrive ? 'Bağlanıyor...' : 'Yeniden Bağlan'}</span>
-               </button>
-               <button
-                 type="button"
-                 onClick={() => setIsDriveModalOpen(true)}
-                 className="min-h-[38px] sm:min-h-[40px] px-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 rounded-xl flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                 title="Google Drive Senkronizasyon Ayarları"
-               >
-                 <Cloud className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-               </button>
-             </div>
-           ) : (
-             <button 
-               onClick={() => setIsDriveModalOpen(true)}
-               onPointerDown={() => setIsDriveModalOpen(true)}
-               className={`flex-1 sm:flex-initial min-w-max min-h-[38px] sm:min-h-[40px] border px-2.5 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs shrink-0 active:scale-95 touch-manipulation cursor-pointer ${
-                 driveUser && driveToken
-                   ? 'bg-emerald-950/90 hover:bg-emerald-900 active:bg-emerald-950 border-emerald-500/70 text-emerald-300 ring-1 ring-emerald-500/30' 
-                   : 'bg-indigo-950/80 hover:bg-indigo-900 active:bg-indigo-950 border-indigo-500/60 text-indigo-200'
-               }`}
-               title="Google Drive Senkronizasyonu (Telefon & Bilgisayar)"
-             >
-               {driveUser?.photoURL ? (
-                 <img src={driveUser.photoURL} alt="" className="w-4 h-4 rounded-full border border-emerald-400 object-cover shrink-0" referrerPolicy="no-referrer" />
-               ) : (
-                 <Cloud className={`w-3.5 h-3.5 ${driveUser && driveToken ? 'text-emerald-400' : 'text-indigo-400'} shrink-0`} />
-               )}
-               <span className="hidden sm:inline truncate">{driveUser && driveToken ? 'Drive Eşitlendi' : 'Drive Eşitle'}</span>
-               <span className="sm:hidden font-extrabold">Drive</span>
-             </button>
-           )}
-
-           {/* Export & Reporting Button */}
-           <button 
-             onClick={() => setExportMenuOpen(true)}
-             onPointerDown={() => setExportMenuOpen(true)}
-             className="hidden md:flex flex-1 sm:flex-initial min-w-max min-h-[38px] sm:min-h-[40px] bg-emerald-600/90 hover:bg-emerald-500 active:bg-emerald-700 border border-emerald-500/50 text-white px-2.5 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs items-center justify-center gap-1.5 transition-all shadow-xs whitespace-nowrap shrink-0 active:scale-95 touch-manipulation cursor-pointer"
-             title="PDF, Excel, Resim çıktısı al ve QR Kod ile paylaş"
-           >
-              <Printer className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Çıktı & Paylaşım</span>
-              <span className="sm:hidden font-extrabold">Çıktı</span>
-           </button>
-
-           <div className="relative flex-1 sm:flex-initial min-w-max shrink-0 z-[160]">
-             <button 
-               type="button"
-               onClick={(e) => {
-                 e.stopPropagation();
-                 setFileMenuOpen((prev) => !prev);
-               }}
-               className="w-full min-h-[38px] sm:min-h-[40px] bg-sky-600 hover:bg-sky-500 active:bg-sky-700 border border-sky-500/50 text-white px-2.5 sm:px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shadow-xs active:scale-95 touch-manipulation cursor-pointer" 
-               title="Dosya işlemleri ve yeni çalışma alanı"
-             >
-                <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Dosya İşlemleri</span>
-                <span className="sm:hidden font-extrabold">Dosya</span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${fileMenuOpen ? "rotate-180" : ""}`}/>
-             </button>
-             <AnimatePresence>
-             {fileMenuOpen && (
-               <>
-                 <div 
-                   className="fixed inset-0 z-[170] cursor-default bg-slate-950/20 backdrop-blur-[1px] md:bg-transparent md:backdrop-blur-none"
-                   onClick={(e) => {
-                     e.stopPropagation();
-                     setFileMenuOpen(false);
-                   }}
-                 />
-                 <motion.div 
-                   initial={{ opacity: 0, y: -6, scale: 0.96 }} 
-                   animate={{ opacity: 1, y: 0, scale: 1 }} 
-                   exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                   transition={{ duration: 0.15, ease: "easeOut" }}
-                   className="absolute right-0 top-full mt-2 w-72 sm:w-64 bg-white/98 backdrop-blur-md text-slate-800 rounded-2xl md:rounded-xl shadow-2xl border border-slate-200/90 z-[180] overflow-hidden divide-y divide-slate-100"
-                   style={{ transformOrigin: 'top right' }}
-                 >
-                 {/* Google Drive Senkronizasyon Bölümü */}
-                 <div className="p-1.5 bg-indigo-50/70 border-b border-indigo-100">
-                   <button 
-                     onClick={(e) => {
-                       e.preventDefault();
-                       setFileMenuOpen(false);
-                       setIsDriveModalOpen(true);
-                     }} 
-                     className="w-full text-left px-3 py-2 rounded-lg font-bold text-xs text-indigo-800 hover:bg-indigo-100 active:bg-indigo-200 transition-colors flex items-center justify-between group touch-manipulation"
-                     title="Google Drive ile bilgisayar ve telefon arasında veri senkronizasyonu"
-                   >
-                     <div className="flex items-center gap-2.5">
-                       <div className="w-7 h-7 rounded-lg bg-indigo-200/80 text-indigo-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-all">
-                         <Cloud className="w-4 h-4" />
-                       </div>
-                       <div>
-                         <div className="text-xs font-black text-slate-900 group-hover:text-indigo-800 leading-tight">Google Drive</div>
-                         <div className="text-[10px] text-slate-500 font-medium leading-tight">{driveUser ? 'Bağlı & Eşitleniyor' : 'Bulut Senkronizasyon'}</div>
-                       </div>
-                     </div>
-                     <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded ${driveUser ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}`}>
-                       {driveUser ? 'Bağlı' : 'Eşitle'}
-                     </span>
-                   </button>
-                 </div>
-
-                 {/* Yeni Çalışma Alanı Bölümü */}
-                 <div className="p-1.5 bg-slate-50/60">
-                   <button 
-                     onClick={(e) => {
-                       e.preventDefault();
-                       setFileMenuOpen(false);
-                       handleRequestNewWorkspace();
-                     }} 
-                     className="w-full text-left px-3 py-2 rounded-lg font-bold text-xs text-rose-700 hover:bg-rose-50 active:bg-rose-100 transition-colors flex items-center justify-between group touch-manipulation"
-                     title="Hafızadaki tüm verileri silerek yeni boş bir çalışma alanı başlat"
-                   >
-                     <div className="flex items-center gap-2.5">
-                       <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:bg-rose-200 transition-all">
-                         <FilePlus className="w-4 h-4" />
-                       </div>
-                       <div>
-                         <div className="text-xs font-black text-slate-800 group-hover:text-rose-700 leading-tight">Yeni</div>
-                         <div className="text-[10px] text-slate-400 font-medium leading-tight">Hafızayı sil & boş aç</div>
-                       </div>
-                     </div>
-                     <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-rose-100/80 text-rose-700 group-hover:bg-rose-200 transition-colors">
-                       Temizle
-                     </span>
-                   </button>
-                 </div>
-
-                                   
-                  {/* JSON Formatı (Tam Yedek) */}
-                 <div>
-                   <div className="bg-slate-50/80 px-3.5 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">JSON Formatı (Tam Yedek)</div>
-                   <div className="p-1">
-                     <button onClick={() => { setFileMenuOpen(false); programInputRef.current?.click(); }} className="w-full text-left px-3 py-2.5 md:py-2 font-semibold text-xs rounded-xl md:rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-700 transition-colors flex items-center gap-2 mb-0.5 cursor-pointer touch-manipulation">
-                       <Upload className="w-3.5 h-3.5 text-emerald-600 shrink-0"/> Program Yükle
-                     </button>
-                     <button onClick={() => { setFileMenuOpen(false); exportProgramData(); }} className="w-full text-left px-3 py-2.5 md:py-2 font-semibold text-xs rounded-xl md:rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-700 transition-colors flex items-center gap-2 cursor-pointer touch-manipulation">
-                       <Save className="w-3.5 h-3.5 text-blue-600 shrink-0"/> Program Kaydet
-                     </button>
-                   </div>
-                 </div>
-
-                 {/* XML Formatı (Asc Timetables) */}
-                 <div>
-                   <div className="bg-slate-50/80 px-3.5 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">aSc / Bilsa / e-Okul / Excel</div>
-                   <div className="p-1">
-                     <button onClick={() => { setFileMenuOpen(false); setIsImportHubOpen(true); }} className="w-full text-left px-3 py-2.5 md:py-2 font-bold text-xs rounded-xl md:rounded-lg hover:bg-indigo-50 text-indigo-700 transition-colors flex items-center gap-2 mb-0.5 cursor-pointer touch-manipulation">
-                       <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0"/> Veri Aktarım Merkezi (aSc / Excel)
-                     </button>
-                     <button onClick={() => { setFileMenuOpen(false); fileInputRef.current?.click(); }} className="w-full text-left px-3 py-2.5 md:py-2 font-medium text-xs rounded-xl md:rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-700 transition-colors flex items-center gap-2 mb-0.5 cursor-pointer touch-manipulation">
-                       <Upload className="w-3.5 h-3.5 text-amber-500 shrink-0"/> Progmatic / Eski XML Yükle
-                     </button>
-                     <button onClick={() => { setFileMenuOpen(false); exportXMLData(); }} className="w-full text-left px-3 py-2.5 md:py-2 font-medium text-xs rounded-xl md:rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-700 transition-colors flex items-center gap-2 cursor-pointer touch-manipulation">
-                       <Save className="w-3.5 h-3.5 text-indigo-500 shrink-0"/> XML Kaydet
-                     </button>
-                   </div>
-                 </div>
-               </motion.div>
-               </>
-             )}
-             </AnimatePresence>
-           </div>
-           <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept=".xml,.txt" className="hidden" />
-           <input type="file" ref={programInputRef} onChange={handleProgramUpload} accept=".json" className="hidden" />
-           <input type="file" ref={generalSettingsInputRef} onChange={handleGeneralSettingsUpload} accept=".json" className="hidden" />
-        </div>
-      </div>
-
-      {/* Kurumsal SaaS Operasyon ve Kurum Çubuğu */}
-      {activeRole !== 'teacher' && (
-        <div className="bg-white border-b border-slate-200/90 px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2 overflow-x-auto hide-scrollbar shrink-0 relative z-[140]">
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsWorkspaceModalOpen(true)}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-              title="Okul Değiştir, Rol ve Lisans Yönetimi"
-            >
-              <Building2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              <span className="max-w-[160px] sm:max-w-[220px] truncate">{activeSchoolProfile?.name || schoolInfo?.name || 'Okul Çalışma Alanı'}</span>
-              <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
-            </button>
-
-            <span className="h-4 w-px bg-slate-200 hidden sm:inline-block" />
-
-            <button
-              type="button"
-              onClick={() => setMainTab('overview')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
-                mainTab === 'overview'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              <span>Özet Panel</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setQualityModalState({ open: true, tab: 'quality' })}
-              className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-              title="0–100 Kalite Karnesi, Ön Fizibilite Denetimi ve 3 Senaryo Karşılaştırma"
-            >
-              <Award className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Kalite & Senaryolar</span>
-              <span className="font-mono tabular-nums font-extrabold text-indigo-700">
-                {liveQualitySummary.overallScore}/100
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsImportHubOpen(true)}
-              className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-              title="aSc Timetables XML, Bilsa ve e-Okul Excel Veri Aktarım Merkezi"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="hidden lg:inline">aSc / Bilsa / e-Okul</span>
-              <span className="lg:hidden">Veri Aktar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsEkDersOpen(true)}
-              className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-              title="MEB Aylık Ek Ders, Nöbet ve Vekalet Puantaj Merkezi"
-            >
-              <ClipboardCheck className="w-3.5 h-3.5 text-amber-600" />
-              <span>Ek Ders Puantajı</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleChangeRole('teacher')}
-              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-              title="Öğretmen Mobil Portalı ve Canlı Tebliğ Görünümü"
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Öğretmen Portalı</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsWizardOpen(true)}
-              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
-              title="Yeni Okul Kurulum Sihirbazı ve Örnek Okul Şablonları"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Yeni Okul</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsWorkspaceModalOpen(true)}
-              className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-600 flex items-center gap-1 shrink-0 cursor-pointer"
-              title="Rol ve Lisans Durumu"
-            >
-              <Crown className="w-3 h-3 text-amber-600" />
-              <span>{USER_ROLE_LABELS[activeRole].shortLabel}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="flex-1 overflow-hidden p-0 pb-[72px] md:p-4 md:pb-4">
-        {activeRole === 'teacher' ? (
-          <div className="h-full -m-0 md:-m-4">
-            <TeacherMobilePortal
-              schoolName={activeSchoolProfile?.name || schoolInfo?.name || 'Okul'}
-              teachers={teachers}
-              selectedTeacher={activePortalTeacher}
-              onSelectTeacher={(t) => {
-                setActivePortalTeacher(t);
-                setActivePortalTeacherState(t);
-              }}
-              schedules={schedules}
-              schoolSettings={schoolSettings}
-              coverAcknowledgements={coverAcknowledgements}
-              onAcknowledgeCover={handleAcknowledgeCover}
-              announcements={announcements}
-              onMarkAnnouncementRead={handleMarkAnnouncementRead}
-              onExitTeacherPortal={() => handleChangeRole('principal')}
-            />
-          </div>
-        ) : mainTab === 'overview' ? (
-          <div className="h-full bg-white rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      ) : (
+        <AppShell
+          mainTab={mainTab as MainTabKey}
+          onSelectMainTab={(tab) => setMainTab(tab)}
+          activeSchoolProfile={activeSchoolProfile}
+          schoolDisplayName={schoolInfo?.name || ''}
+          activeRole={activeRole}
+          teacherCount={teachers.length}
+          classCount={classes.length}
+          unplacedCount={unplacedCourses.length}
+          qualityScore={liveQualitySummary.overallScore}
+          driveUser={driveUser}
+          driveToken={driveToken}
+          isReconnectingDrive={isReconnectingDrive}
+          onQuickDriveReconnect={handleQuickDriveReconnect}
+          onOpenDriveModal={() => setIsDriveModalOpen(true)}
+          onOpenSpotlight={() => setIsSpotlightOpen(true)}
+          onOpenExportModal={() => setExportMenuOpen(true)}
+          onOpenQualityModal={() => setQualityModalState({ open: true, tab: 'quality' })}
+          onOpenImportHub={() => setIsImportHubOpen(true)}
+          onOpenEkDers={() => setIsEkDersOpen(true)}
+          onOpenWizard={() => setIsWizardOpen(true)}
+          onOpenWorkspaceModal={() => setIsWorkspaceModalOpen(true)}
+          onEnterTeacherPortal={() => handleChangeRole('teacher')}
+          fileMenuOpen={fileMenuOpen}
+          setFileMenuOpen={setFileMenuOpen}
+          onRequestNewWorkspace={handleRequestNewWorkspace}
+          onTriggerProgramUpload={() => programInputRef.current?.click()}
+          onExportProgramData={exportProgramData}
+          onTriggerLegacyXmlUpload={() => fileInputRef.current?.click()}
+          onExportXmlData={exportXMLData}
+        >
+        {mainTab === 'overview' ? (
+          <div className="h-full bg-white rounded-none sm:rounded-xl border-0 sm:border border-slate-200/90 overflow-hidden">
             <ExecutiveDashboard
               activeSchool={activeSchoolProfile}
               activeRole={activeRole}
@@ -8761,33 +8488,43 @@ const handleModalCreatePoolCard = () => {
                   onExecuteMoveToSlot={handleExecuteMobileMoveToSlot}
                 />
              </div>
-             <div className={`${isTimetableExpanded ? 'hidden' : 'w-80 lg:w-84 xl:w-88 shrink-0 bg-white rounded-2xl shadow-xs border border-slate-200/90 flex flex-col h-full hidden md:flex overflow-hidden'}`}>
-                <div className="bg-slate-50/90 px-3.5 py-3 border-b border-slate-200/80 shrink-0">
+             <div className={`${isTimetableExpanded ? 'hidden' : 'w-72 xl:w-80 shrink-0 bg-white rounded-xl border border-slate-200/90 flex flex-col h-full hidden md:flex overflow-hidden'}`}>
+                <div className="bg-white px-3.5 py-2.5 border-b border-slate-200/80 shrink-0">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-7 h-7 rounded-lg bg-indigo-100/80 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0 shadow-2xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200/80 text-indigo-700 flex items-center justify-center shrink-0">
                         <LayoutList className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h3 className="font-black text-xs text-slate-900 tracking-tight leading-none">Dağıtım Havuzu</h3>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 leading-none">
-                            {unplacedCourses.length}
+                          <h3 className="font-bold text-xs text-slate-900 tracking-tight leading-none">Dağıtım Havuzu</h3>
+                          <span className="text-[11px] font-mono tabular-nums font-bold text-indigo-700 leading-none">
+                            ({unplacedCourses.length})
                           </span>
                         </div>
-                        <p className="text-[10px] text-slate-500 font-medium leading-tight mt-0.5 truncate">Yerleşim bekleyen ders blokları</p>
+                        <p className="text-[10px] text-slate-500 leading-tight mt-0.5 truncate">Bekleyen ders blokları</p>
                       </div>
                     </div>
-                    <button 
-                      onClick={() => {
-                        setPoolForm({ teachers: [], classes: [], rooms: [], subject: subjects[0] || '', format: '2', editingId: null });
-                        setPoolMenuOpen(true);
-                      }} 
-                      className="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all shadow-2xs shrink-0 cursor-pointer"
-                      title="Yeni Dağıtım Kartı Ekle"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> <span>Kart Ekle</span>
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button 
+                        onClick={() => {
+                          setPoolForm({ teachers: [], classes: [], rooms: [], subject: subjects[0] || '', format: '2', editingId: null });
+                          setPoolMenuOpen(true);
+                        }} 
+                        className="bg-indigo-600 hover:bg-indigo-700 text-white h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
+                        title="Yeni Dağıtım Kartı Ekle"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> <span>Ekle</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsTimetableExpanded(true)}
+                        className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                        title="Havuzu Gizle ve Tabloyu Genişlet"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                   {poolMenuOpen && (
                      <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-slate-900/40 p-0 md:p-4" onClick={() => setPoolMenuOpen(false)}>
@@ -9165,10 +8902,10 @@ const handleModalCreatePoolCard = () => {
                                         })
                                       }
                                       onClick={() => { editPoolCard(card); setPoolMenuOpen(true); }}
-                                      className={`group relative rounded-xl bg-white border border-slate-200/90 hover:border-indigo-300 hover:shadow-md transition-all select-none cursor-grab active:cursor-grabbing p-2.5 shadow-2xs border-l-[4px] flex flex-col gap-1.5 ${cClass} ${status.cardBorderClass}`}
+                                      className={`group relative rounded-lg bg-white border border-slate-200 hover:border-indigo-300 transition-colors select-none cursor-grab active:cursor-grabbing p-2.5 flex flex-col gap-1.5 ${cClass} ${status.cardBorderClass}`}
                                    >
                                       {/* Desktop Overlay Action Toolbar */}
-                                      <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10 bg-white/95 backdrop-blur-xs p-0.5 rounded-lg border border-slate-200/90 shadow-2xs">
+                                      <div className="absolute top-2 right-2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity z-10 bg-white/95 p-0.5 rounded-md border border-slate-200">
                                           <button 
                                               type="button"
                                               onClick={(e) => { e.stopPropagation(); setInspectingCard(card); }} 
@@ -9181,7 +8918,7 @@ const handleModalCreatePoolCard = () => {
                                               type="button"
                                               onClick={(e) => { e.stopPropagation(); editPoolCard(card); setPoolMenuOpen(true); }} 
                                               title="Kartı Düzenle" 
-                                              className="p-1 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors cursor-pointer"
+                                              className="p-1 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors cursor-pointer"
                                           >
                                               <Edit2 className="w-3 h-3"/>
                                           </button>
@@ -9195,17 +8932,17 @@ const handleModalCreatePoolCard = () => {
                                           </button>
                                       </div>
 
-                                      {/* Bottleneck Warning Badge Header */}
+                                      {/* Bottleneck Warning Header */}
                                       {status.category !== 'optimal' && (
                                          <div className="flex items-center justify-between gap-1 pr-14">
-                                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-black tracking-tight ${status.badgeClass}`}>
+                                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold tracking-tight ${status.badgeClass}`}>
                                                {status.category === 'dead_end' ? <ShieldAlert className="w-3 h-3 shrink-0" /> : <AlertTriangle className="w-3 h-3 shrink-0" />}
                                                <span className="truncate">{status.badgeLabel}</span>
                                             </span>
                                             <button
                                                onPointerDown={(e) => { e.stopPropagation(); setInspectingCard(card); }} 
                                                onClick={(e) => e.stopPropagation()}
-                                               className="text-[9px] font-bold text-indigo-700 hover:text-indigo-900 bg-white/90 px-1.5 py-0.5 rounded border border-indigo-200/70 shadow-2xs flex items-center gap-0.5 shrink-0 cursor-pointer"
+                                               className="text-[9.5px] font-semibold text-indigo-700 hover:text-indigo-900 bg-white px-1.5 py-0.5 rounded border border-indigo-200 flex items-center gap-0.5 shrink-0 cursor-pointer"
                                                title="Kart Çakışma Analizörünü Aç"
                                             >
                                                <Search className="w-2.5 h-2.5" /> İncele
@@ -9213,39 +8950,39 @@ const handleModalCreatePoolCard = () => {
                                          </div>
                                       )}
 
-                                      {/* Teacher Name Row with Grip Icon */}
+                                      {/* Teacher Name Row */}
                                       <div className="flex items-center gap-1 pr-14 min-w-0">
                                          <GripVertical className="w-3 h-3 text-slate-300 group-hover:text-slate-500 shrink-0 -ml-0.5" />
-                                         <span className="font-extrabold text-xs text-slate-900 leading-snug truncate">
+                                         <span className="font-bold text-xs text-slate-900 leading-snug truncate">
                                             {card.teachers.join(', ') || 'Öğretmen Belirtilmedi'}
                                          </span>
                                       </div>
 
-                                      {/* Class & Room Badges */}
-                                      <div className="flex flex-wrap items-center gap-1">
-                                         <span className="text-[10px] bg-white/95 px-1.5 py-0.5 rounded-md font-bold text-slate-700 border border-slate-300/70 shadow-2xs">
+                                      {/* Class & Room Metadata */}
+                                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                                         <span className="font-semibold text-slate-800">
                                             {card.classes.join(', ') || 'Sınıf Yok'}
                                          </span>
                                          {card.rooms?.length > 0 && (
-                                            <span className="text-[10px] bg-amber-100/90 text-amber-900 px-1.5 py-0.5 rounded-md font-bold border border-amber-300/70 shadow-2xs flex items-center gap-0.5">
-                                               <MapPin className="w-2.5 h-2.5 text-amber-700" />
+                                            <span className="text-amber-800 font-medium flex items-center gap-0.5">
+                                               • <MapPin className="w-2.5 h-2.5 text-amber-700" />
                                                {card.rooms.join(', ')}
                                             </span>
                                          )}
                                          {card.isElective && (
-                                            <span className="text-[9px] bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded-md font-black uppercase tracking-wider">
-                                               Seçmeli
+                                            <span className="text-[10px] text-indigo-700 font-semibold">
+                                               • Seçmeli
                                             </span>
                                          )}
                                       </div>
 
                                       {/* Subject & Hours Footer */}
-                                      <div className="flex justify-between items-center pt-1.5 border-t border-black/5">
-                                         <span className="text-xs font-black text-slate-900 tracking-tight truncate">
+                                      <div className="flex justify-between items-center pt-1.5 border-t border-slate-200/70">
+                                         <span className="text-xs font-semibold text-slate-800 truncate">
                                             {card.subject}
                                          </span>
-                                         <span className="flex items-center gap-1 text-[10px] font-black text-white bg-slate-900 px-2 py-0.5 rounded-full shadow-2xs shrink-0">
-                                            <Clock className="w-2.5 h-2.5"/> {card.hours}s Blok
+                                         <span className="text-[11px] font-mono tabular-nums font-bold text-indigo-700 shrink-0">
+                                            {card.hours}s Blok
                                          </span>
                                       </div>
                                    </div>
@@ -9256,18 +8993,37 @@ const handleModalCreatePoolCard = () => {
                 </div>
              </div>
 
-              <div className="flex-1 bg-white rounded-xl shadow-sm border border-slate-200 flex-col overflow-hidden relative hidden md:flex">
-                {/* Professional Timetable Toolbar */}
-                <div ref={toolbarMenusRef} id="timetable-top-toolbar" className="relative z-[60] bg-slate-50/95 backdrop-blur-xs px-3 py-1.5 border-b border-slate-200 flex items-center justify-between gap-2.5 shrink-0 overflow-visible min-h-[46px]">
-                    {/* Left: View Dropdown Switcher + Search Filter */}
+              <div className="flex-1 bg-white rounded-xl border border-slate-200/90 flex-col overflow-hidden relative hidden md:flex">
+                {/* Grouped Practical Timetable Toolbar */}
+                <div ref={toolbarMenusRef} id="timetable-top-toolbar" className="relative z-[60] bg-white px-3 py-2 border-b border-slate-200/90 flex items-center justify-between gap-2 shrink-0 overflow-visible min-h-[48px]">
+                    {/* Group 1: Pool Toggle + View Switcher + Search Filter */}
                     <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setIsTimetableExpanded((prev) => !prev)}
+                            className={`h-[34px] px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                              isTimetableExpanded
+                                ? 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100'
+                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            }`}
+                            title={isTimetableExpanded ? 'Dağıtım Havuzunu Göster' : 'Havuzu Gizle ve Tabloyu Genişlet'}
+                        >
+                            {isTimetableExpanded ? <Minimize2 className="w-3.5 h-3.5 text-indigo-600" /> : <Maximize2 className="w-3.5 h-3.5 text-slate-500" />}
+                            <span>{isTimetableExpanded ? 'Havuzu Aç' : 'Genişlet'}</span>
+                            {isTimetableExpanded && unplacedCourses.length > 0 && (
+                              <span className="font-mono tabular-nums text-[10px] font-bold text-indigo-700">
+                                ({unplacedCourses.length})
+                              </span>
+                            )}
+                        </button>
+
                         {/* View Type Dropdown Menu */}
                         <div className="relative">
                             <button 
                                 id="btn-timetable-view-dropdown"
                                 type="button"
                                 onClick={() => { setViewMenuOpen(!viewMenuOpen); setDisplayMenuOpen(false); setActionsMenuOpen(false); setLockMenuOpen(false); }}
-                                className="bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-300 hover:border-indigo-400 text-slate-800 px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-2 transition-all shadow-2xs active:scale-95 h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
+                                className="bg-white hover:bg-slate-50 border border-slate-200 hover:border-indigo-300 text-slate-800 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-2 transition-colors h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
                                 title="Program Görünümünü Seçin"
                             >
                                 <span className="p-1 rounded-md bg-indigo-50 text-indigo-700">
@@ -9276,10 +9032,10 @@ const handleModalCreatePoolCard = () => {
                                     {previewType === 'room' && <MapPin className="w-3.5 h-3.5 shrink-0" />}
                                     {previewType === 'subject' && <Book className="w-3.5 h-3.5 shrink-0" />}
                                 </span>
-                                <span className="font-bold text-slate-800">
+                                <span className="font-semibold text-slate-800">
                                     {previewType === 'teacher' ? 'Öğretmenler' : previewType === 'class' ? 'Sınıflar' : previewType === 'room' ? 'Derslikler' : 'Dersler'}
                                 </span>
-                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${viewMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
+                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${viewMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
                             </button>
 
                             {viewMenuOpen && (
@@ -9379,36 +9135,57 @@ const handleModalCreatePoolCard = () => {
                         </div>
                     </div>
 
-                    {/* Right: Undo + Display Settings Dropdown + Actions Dropdown */}
-                    <div className="flex items-center gap-2 shrink-0">
+                    {/* Group 2 & 3: Quick Distribute (when expanded) + Undo + Compare + Display + Actions */}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        {isTimetableExpanded && (
+                            <button
+                                type="button"
+                                onClick={autoDistributePro}
+                                disabled={distributeState.isRunning || unplacedCourses.length === 0}
+                                className="h-[34px] px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                                title="Otomatik Dağıtımı Başlat"
+                            >
+                                <Wand2 className={`w-3.5 h-3.5 shrink-0 ${distributeState.isRunning ? 'animate-spin' : ''}`} />
+                                <span>{distributeState.isRunning ? 'Dağıtılıyor...' : 'Otomatik Dağıt'}</span>
+                            </button>
+                        )}
                         {manualHistory.length > 0 && (
                             <button
                                 id="btn-timetable-undo"
                                 type="button"
                                 onClick={undoLastManualChange}
-                                className="bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-300 hover:border-indigo-400 text-slate-700 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-all h-[34px] cursor-pointer whitespace-nowrap"
+                                className="bg-white hover:bg-slate-50 border border-slate-200 hover:border-indigo-300 text-slate-700 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors h-[34px] cursor-pointer whitespace-nowrap"
                                 title={`Geri Al: ${manualHistory[manualHistory.length - 1]?.label || ''} (Ctrl+Z)`}
                             >
                                 <Undo2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                                 <span>Geri Al</span>
-                                <span className="text-[10px] font-semibold text-slate-400 tabular-nums">({manualHistory.length})</span>
+                                <span className="text-[10px] font-mono text-slate-400 tabular-nums">({manualHistory.length})</span>
                             </button>
                         )}
+                        <button
+                            type="button"
+                            onClick={() => setIsSplitCompareOpen(true)}
+                            className="bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors h-[34px] cursor-pointer whitespace-nowrap"
+                            title="İki Öğretmen veya Sınıfı Yan Yana Karşılaştır"
+                        >
+                            <ArrowLeftRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                            <span className="hidden xl:inline">Karşılaştır</span>
+                        </button>
                         {/* Display & Density Settings Dropdown */}
                         <div className="relative">
                             <button 
                                 id="btn-timetable-display-dropdown"
                                 type="button"
                                 onClick={() => { setDisplayMenuOpen(!displayMenuOpen); setViewMenuOpen(false); setActionsMenuOpen(false); setLockMenuOpen(false); }}
-                                className="bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-300 hover:border-slate-400 text-slate-700 px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
+                                className="bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 px-2.5 py-1 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
                                 title="Tablo Görünümü ve Boyut Ayarları"
                             >
                                 <Layers className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                <span className="font-bold text-slate-700">Görünüm</span>
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold border border-slate-200">
+                                <span>Görünüm</span>
+                                <span className="text-[10px] text-slate-500 font-medium">
                                     {timetableDensity === 'compact' ? 'Sıkışık' : timetableDensity === 'normal' ? 'Standart' : 'Geniş'}
                                 </span>
-                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${displayMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
+                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${displayMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
                             </button>
 
                             {displayMenuOpen && (
@@ -10331,7 +10108,7 @@ const handleModalCreatePoolCard = () => {
              </div>
           </div>
         ) : mainTab === 'preview' ? (
-          <div key={workspaceKey + '_prev'} className="h-full bg-white rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden min-h-0">
+          <div key={workspaceKey + '_prev'} className="h-full bg-white rounded-none sm:rounded-xl border-0 sm:border border-slate-200/90 flex flex-col overflow-hidden min-h-0">
              <ExportReportingModal
                  isOpen={true}
                  isInline={true}
@@ -10346,43 +10123,13 @@ const handleModalCreatePoolCard = () => {
              />
           </div>
         ) : mainTab === 'duty' ? (
-          <div key={workspaceKey} className="h-full bg-white sm:rounded-2xl shadow-none sm:shadow-sm border-0 sm:border border-slate-200/90 p-1.5 sm:p-3 md:p-5 flex flex-col overflow-hidden min-h-0">
+          <div key={workspaceKey} className="h-full bg-white rounded-none sm:rounded-xl border-0 sm:border border-slate-200/90 p-2 sm:p-3.5 md:p-4 flex flex-col overflow-hidden min-h-0">
              <DutyManager teachers={teachers} schedules={schedules} classes={classes} classSchedules={classSchedules} schoolSettings={schoolSettings} schoolInfo={schoolInfo} />
           </div>
         ) : (
           renderSettings()
         )}
-      </div>
-      <div className="hidden md:flex bg-[#111827] border-t border-slate-800 px-4 py-2 flex-col sm:flex-row justify-between items-center text-[10px] text-slate-400 font-medium shrink-0 gap-1 relative z-[60]">
-        <div>
-          <span>Kuantum Pro © {new Date().getFullYear()}</span>
-        </div>
-        <div>
-          <span>Powered by <strong className="text-indigo-400">Kumcu</strong></span>
-        </div>
-      </div>
-      
-      {/* Mobile Bottom Navigation Bar */}
-      {activeRole !== 'teacher' && (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-8px_25px_rgba(0,0,0,0.06)] z-[100] grid grid-cols-4 items-center px-2 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('matrix'); }} className="hidden">Dağıtım</button>
-           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('overview'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-1.5 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'overview' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
-             <LayoutDashboard className={`w-5 h-5 transition-transform ${mainTab === 'overview' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
-             <span className="text-[11px] font-bold tracking-tight">Özet</span>
-           </button>
-           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('preview'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-1.5 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'preview' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
-             <Eye className={`w-5 h-5 transition-transform ${mainTab === 'preview' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
-             <span className="text-[11px] font-bold tracking-tight">Önizleme</span>
-           </button>
-           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('duty'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-1.5 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'duty' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
-             <ClipboardCheck className={`w-5 h-5 transition-transform ${mainTab === 'duty' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
-             <span className="text-[11px] font-bold tracking-tight">Nöbet</span>
-           </button>
-           <button onPointerDown={(e) => { e.preventDefault(); setMainTab('settings'); }} className={`flex flex-col items-center justify-center gap-1 w-full min-h-[46px] py-1 px-1.5 rounded-xl transition-all active:scale-95 touch-manipulation ${mainTab === 'settings' ? 'text-indigo-600 bg-indigo-50/90 font-bold shadow-2xs' : 'text-slate-500 hover:text-slate-800'}`}>
-             <Settings className={`w-5 h-5 transition-transform ${mainTab === 'settings' ? 'scale-110 stroke-[2.5]' : 'stroke-2'}`}/>
-             <span className="text-[11px] font-bold tracking-tight">Ayarlar</span>
-           </button>
-        </div>
+        </AppShell>
       )}
 
       {/* Mobile Quick Action Bottom Sheet */}

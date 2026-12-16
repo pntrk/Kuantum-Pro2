@@ -190,14 +190,14 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
     <div className="fixed inset-0 z-[255] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-2 sm:p-4">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-[96vw] xl:max-w-7xl max-h-[94vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-3.5 bg-slate-950 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-3.5 bg-white border-b border-slate-200 text-slate-900 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center">
-              <FileSpreadsheet className="w-5 h-5 text-white" />
+            <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 shrink-0">
+              <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold">MEB Ek Ders, Nöbet ve Vekalet Puantaj Merkezi</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">MEB Ek Ders, Nöbet ve Vekalet Puantaj Merkezi</h2>
+              <p className="text-xs text-slate-500">
                 Haftalık ders programı + nöbet (+{payrollSettings.dutyWeeklyHours}s) + günlük vekaletler otomatik birleştirilir
               </p>
             </div>
@@ -207,7 +207,7 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
             <select
               value={month}
               onChange={(e) => setMonth(Number(e.target.value))}
-              className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white"
+              className="h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 cursor-pointer"
             >
               {TURKISH_MONTH_NAMES.map((mName, idx) => (
                 <option key={mName} value={idx + 1}>
@@ -218,7 +218,7 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
             <select
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
-              className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white tabular-nums"
+              className="h-9 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 font-mono tabular-nums outline-none focus:border-indigo-500 cursor-pointer"
             >
               {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map((y) => (
                 <option key={y} value={y}>
@@ -241,9 +241,9 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                 });
                 showToast('KBS uyumlu aylık Ek Ders Excel cetveli indirildi.', 'success');
               }}
-              className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 text-emerald-600" />
               KBS Excel
             </button>
 
@@ -261,7 +261,7 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
                   totals: report.totals,
                 })
               }
-              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Printer className="w-3.5 h-3.5" />
               Resmi Yazdır
@@ -270,9 +270,9 @@ export const EkDersPuantajModal: React.FC<EkDersPuantajModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>

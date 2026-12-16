@@ -136,14 +136,14 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
     <div className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-5">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-slate-950 text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center">
-              <Award className="w-5 h-5 text-white" />
+            <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 shrink-0">
+              <Award className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Dağıtım Kalite Karnesi, Kısıt Profili ve Senaryolar</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">Dağıtım Kalite Karnesi, Kısıt Profili ve Senaryolar</h2>
+              <p className="text-xs text-slate-500">
                 Ön fizibilite denetimi, 0–100 pedagojik kalite puanı ve 3 senaryo karşılaştırma stüdyosu
               </p>
             </div>
@@ -151,9 +151,9 @@ export const QualityAndScenariosModal: React.FC<QualityAndScenariosModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 

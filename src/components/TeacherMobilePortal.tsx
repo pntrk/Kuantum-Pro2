@@ -79,8 +79,8 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
   const now = new Date();
   const todayDateKey = getTodayDateKey();
   const jsDay = now.getDay();
-  const todayIdx = jsDay === 0 ? 6 : jsDay - 1; // 0=Pzt..6=Paz
-  const effectiveDayIdx = todayIdx <= 4 ? todayIdx : 0; // Show Monday preview on weekends if needed
+  const todayIdx = jsDay === 0 ? 6 : jsDay - 1;
+  const effectiveDayIdx = todayIdx <= 4 ? todayIdx : 0;
   const isWeekend = todayIdx >= 5;
 
   const dutyAssignments = useMemo(
@@ -93,7 +93,6 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
     [activeTeacher, tab, coverAcknowledgements]
   );
 
-  // Today's lessons for selected teacher
   const todayLessons = useMemo(() => {
     const grid = schedules?.[activeTeacher];
     const row = grid?.[effectiveDayIdx] || [];
@@ -125,7 +124,6 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
     return out;
   }, [schedules, activeTeacher, effectiveDayIdx, schoolSettings]);
 
-  // Teacher's duty posts across the week
   const teacherDutyDays = useMemo(() => {
     const list: { dayName: string; dayIdx: number; location: string }[] = [];
     Object.entries(dutyAssignments || {}).forEach(([k, assigned]) => {
@@ -141,7 +139,6 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
 
   const todayDuty = teacherDutyDays.find((d) => d.dayIdx === effectiveDayIdx);
 
-  // Cover duties assigned TO this teacher
   const myCovers = useMemo(() => {
     const items: {
       slotKey: string;
@@ -177,7 +174,6 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
     });
 
     items.sort((a, b) => {
-      // Pending acknowledgements first, then newest date
       if (Boolean(a.acknowledgedAt) !== Boolean(b.acknowledgedAt)) {
         return a.acknowledgedAt ? 1 : -1;
       }
@@ -188,7 +184,6 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
 
   const pendingCoverCount = myCovers.filter((c) => !c.acknowledgedAt).length;
 
-  // Filtered announcements relevant to this teacher
   const relevantAnnouncements = useMemo(() => {
     return announcements.filter((a) => {
       if (a.audience === 'all') return true;
@@ -201,7 +196,6 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
     (a) => !a.readBy.includes(activeTeacher)
   ).length;
 
-  // Weekly hours total
   const weeklyHours = useMemo(() => {
     const grid = schedules?.[activeTeacher];
     if (!Array.isArray(grid)) return 0;
@@ -217,23 +211,27 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
 
   return (
     <div className="h-full w-full bg-slate-50 flex flex-col overflow-hidden">
-      {/* Compact Sticky Top Bar (<= 56px) */}
-      <header className="h-14 px-3 sm:px-5 bg-slate-950 text-white flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
-        <div className="flex items-center gap-2 min-w-0">
+      {/* Clean Corporate Light Sticky Header (56px) */}
+      <header className="h-14 px-3.5 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           {onExitTeacherPortal && (
             <button
               type="button"
               onClick={onExitTeacherPortal}
-              className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+              className="min-h-[40px] min-w-[40px] px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors touch-manipulation"
               title="Yönetici Paneline Dön"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 text-slate-500" />
               <span className="hidden sm:inline">İdareye Dön</span>
             </button>
           )}
           <div className="min-w-0">
-            <div className="text-xs font-bold truncate">{schoolName || 'Öğretmen Portalı'}</div>
-            <div className="text-[10px] text-slate-400 truncate">Öğretmen Mobil Merkezi</div>
+            <div className="text-sm font-bold text-slate-900 truncate leading-tight">
+              {schoolName || 'Öğretmen Portalı'}
+            </div>
+            <div className="text-[11px] text-slate-500 truncate leading-tight">
+              Öğretmen Günlük &amp; Tebliğ Portalı
+            </div>
           </div>
         </div>
 
@@ -241,7 +239,7 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
           value={activeTeacher}
           onChange={(e) => onSelectTeacher(e.target.value)}
           aria-label="Öğretmen Seçin"
-          className="min-h-[40px] max-w-[190px] sm:max-w-[240px] px-3 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white truncate"
+          className="min-h-[40px] max-w-[180px] sm:max-w-[240px] px-3 rounded-lg bg-slate-50 border border-slate-200 focus:border-indigo-500 outline-none text-xs font-semibold text-slate-900 truncate cursor-pointer"
         >
           {teachers.map((t) => (
             <option key={t} value={t}>
@@ -251,78 +249,110 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
         </select>
       </header>
 
-      {/* Main Scrollable Feed */}
-      <main className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 pb-24 max-w-2xl w-full mx-auto space-y-4">
-        {/* Urgent Pending Cover Alert Banner (visible on Today tab) */}
+      {/* Desktop Top Section Switcher (visible on md+, hides bottom nav duplication on large monitors) */}
+      <div className="hidden md:flex bg-white border-b border-slate-200/80 px-6 shrink-0">
+        <div className="max-w-5xl w-full mx-auto flex items-center gap-1 py-2">
+          {[
+            { id: 'today' as const, label: 'Bugünkü Dersler', icon: Clock, badge: 0 },
+            { id: 'covers' as const, label: 'Vekaletlerim', icon: ClipboardCheck, badge: pendingCoverCount },
+            { id: 'schedule' as const, label: 'Haftalık Program', icon: Calendar, badge: 0 },
+            { id: 'announcements' as const, label: 'Okul Duyuruları', icon: Bell, badge: unreadAnnouncementCount },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-indigo-50 text-indigo-800 font-bold'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${active ? 'text-indigo-700' : 'text-slate-400'}`} />
+                <span>{item.label}</span>
+                {item.badge > 0 && (
+                  <span className="font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Scrollable Content (Responsive: 1-col mobile, 2-col desktop) */}
+      <main className="flex-1 overflow-y-auto custom-scrollbar px-3.5 sm:px-6 py-4 pb-24 md:pb-8 max-w-5xl w-full mx-auto space-y-4">
         {tab === 'today' && pendingCoverCount > 0 && (
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3">
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-xs font-extrabold text-amber-900">
+              <div className="text-xs font-bold text-amber-950">
                 Onay Bekleyen {pendingCoverCount} Vekalet Göreviniz Var
               </div>
-              <div className="text-[11px] text-amber-800 mt-0.5">
-                Tebliğ onayı vererek okul idaresini anında bilgilendirin.
+              <div className="text-xs text-amber-800 mt-0.5">
+                Tebliğ onayı vererek okul idaresini anında bilgilendirebilirsiniz.
               </div>
             </div>
             <button
               type="button"
               onClick={() => setTab('covers')}
-              className="min-h-[44px] px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+              className="min-h-[44px] px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 cursor-pointer transition-colors"
             >
-              Görüntüle
+              Vekaletleri Görüntüle
             </button>
           </div>
         )}
 
         {tab === 'today' && (
           <div className="space-y-4">
-            {/* Day Header + Duty Card */}
-            <div className="p-4 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3">
+            {/* Day Summary Header */}
+            <div className="p-4 sm:p-5 rounded-xl bg-white border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-semibold text-slate-500">
+                <div className="text-xs font-medium text-slate-500 tabular-nums">
                   {isWeekend
-                    ? `Hafta Sonu (Pazartesi Önizlemesi)`
+                    ? 'Hafta Sonu (Pazartesi Önizlemesi)'
                     : `${WEEKDAY_NAMES[effectiveDayIdx]} • ${todayDateKey}`}
                 </div>
-                <div className="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">
+                <div className="text-xl font-extrabold text-slate-900 mt-0.5 font-mono tabular-nums">
                   {todayLessons.length} Ders Saati
                 </div>
               </div>
               {todayDuty ? (
-                <div className="px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-right">
-                  <div className="text-[10px] font-bold text-indigo-700 uppercase">Bugün Nöbetiniz</div>
-                  <div className="text-xs font-extrabold text-indigo-950 flex items-center gap-1 justify-end mt-0.5">
-                    <MapPin className="w-3.5 h-3.5 text-indigo-600" />
-                    {todayDuty.location}
+                <div className="px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200/90 flex items-center gap-2.5">
+                  <MapPin className="w-4 h-4 text-indigo-700 shrink-0" />
+                  <div>
+                    <div className="text-[10px] font-bold text-indigo-700 uppercase">Bugün Nöbetiniz</div>
+                    <div className="text-xs font-bold text-slate-900">{todayDuty.location}</div>
                   </div>
                 </div>
               ) : (
-                <div className="text-right text-xs text-slate-500">
-                  Bugün nöbet yok
-                </div>
+                <div className="text-xs text-slate-500">Bugün nöbet göreviniz yok</div>
               )}
             </div>
 
-            {/* Today's Timeline */}
-            <div className="space-y-2.5">
+            {/* Today's Timeline Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {todayLessons.map((item) => (
                 <div
                   key={item.period}
-                  className="p-3.5 rounded-2xl bg-white border border-slate-200 flex items-center gap-3.5"
+                  className="p-3.5 rounded-xl bg-white border border-slate-200/90 flex items-center gap-3.5"
                 >
-                  <div className="w-14 py-2 rounded-xl bg-slate-100 text-center shrink-0 tabular-nums">
-                    <div className="text-sm font-black text-slate-900">{item.period}.</div>
-                    <div className="text-[10px] font-semibold text-slate-500">{item.timeStart}</div>
+                  <div className="w-14 py-2 rounded-lg bg-slate-50 border border-slate-200/80 text-center shrink-0 font-mono tabular-nums">
+                    <div className="text-sm font-bold text-indigo-700">{item.period}.</div>
+                    <div className="text-[10px] text-slate-500">{item.timeStart}</div>
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-bold text-slate-900 truncate">{item.subject}</div>
                     <div className="text-xs text-slate-600 mt-0.5 flex items-center gap-2">
-                      <span className="font-bold text-indigo-700">{item.classes}</span>
+                      <span className="font-semibold text-indigo-700">{item.classes}</span>
                       {item.rooms && <span className="text-slate-400">• {item.rooms}</span>}
                     </div>
                   </div>
                   {item.timeEnd && (
-                    <div className="text-[11px] text-slate-400 font-medium tabular-nums shrink-0 flex items-center gap-1">
+                    <div className="text-[11px] text-slate-400 font-mono tabular-nums shrink-0 flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {item.timeEnd}
                     </div>
@@ -330,7 +360,7 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
                 </div>
               ))}
               {todayLessons.length === 0 && (
-                <div className="p-8 rounded-2xl bg-white border border-slate-200 text-center text-xs text-slate-500">
+                <div className="md:col-span-2 p-10 rounded-xl bg-white border border-slate-200/90 text-center text-xs text-slate-500">
                   {WEEKDAY_NAMES[effectiveDayIdx]} günü için tanımlı dersiniz bulunmuyor.
                 </div>
               )}
@@ -341,85 +371,87 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
         {tab === 'covers' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-slate-900">Vekalet Görevlerim ve Tebliğ</h2>
-              <span className="text-xs text-slate-500 tabular-nums">{myCovers.length} kayıt</span>
+              <h2 className="text-sm font-bold text-slate-900">Vekalet Görevlerim ve Tebliğ</h2>
+              <span className="text-xs text-slate-500 font-mono tabular-nums">{myCovers.length} kayıt</span>
             </div>
 
-            {myCovers.map((cov) => {
-              const isAck = Boolean(cov.acknowledgedAt);
-              return (
-                <div
-                  key={cov.slotKey}
-                  className={`p-4 rounded-2xl border space-y-3 ${
-                    isAck
-                      ? 'bg-white border-emerald-200'
-                      : 'bg-amber-50/60 border-amber-300'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-bold text-slate-500 tabular-nums">
-                        {cov.date} • {cov.period}. Ders Saati
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {myCovers.map((cov) => {
+                const isAck = Boolean(cov.acknowledgedAt);
+                return (
+                  <div
+                    key={cov.slotKey}
+                    className={`p-4 rounded-xl border space-y-3 ${
+                      isAck
+                        ? 'bg-white border-emerald-200'
+                        : 'bg-amber-50/50 border-amber-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-medium text-slate-500 font-mono tabular-nums">
+                          {cov.date} • {cov.period}. Ders
+                        </div>
+                        <div className="text-sm font-bold text-slate-900 mt-0.5">
+                          {cov.className} — {cov.subject}
+                        </div>
+                        <div className="text-xs text-slate-600 mt-0.5">
+                          Devamsız: <strong className="font-semibold text-slate-800">{cov.absentTeacher}</strong>
+                        </div>
                       </div>
-                      <div className="text-sm font-extrabold text-slate-900 mt-0.5">
-                        {cov.className} — {cov.subject}
-                      </div>
-                      <div className="text-xs text-slate-600 mt-0.5">
-                        Devamsız Öğretmen: <strong>{cov.absentTeacher}</strong>
-                      </div>
+                      <span
+                        className={`text-[11px] font-semibold shrink-0 ${
+                          isAck ? 'text-emerald-700' : 'text-amber-800'
+                        }`}
+                      >
+                        {isAck ? 'Onaylandı' : 'Onay Bekliyor'}
+                      </span>
                     </div>
-                    <span
-                      className={`text-[11px] font-bold px-2 py-1 rounded-lg shrink-0 ${
-                        isAck
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-200 text-amber-900'
-                      }`}
-                    >
-                      {isAck ? 'Tebliğ Onaylandı' : 'Onay Bekliyor'}
-                    </span>
-                  </div>
 
-                  {isAck ? (
-                    <div className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      {new Date(cov.acknowledgedAt!).toLocaleString('tr-TR', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}{' '}
-                      saatinde tebliğ aldınız.
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAcknowledgeCover({
-                          slotKey: cov.slotKey,
-                          date: cov.date,
-                          absentTeacher: cov.absentTeacher,
-                          coverTeacher: activeTeacher,
-                          period: cov.period,
-                          subject: cov.subject,
-                          className: cov.className,
-                        })
-                      }
-                      className="w-full min-h-[46px] rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-all"
-                    >
-                      <UserCheck className="w-4 h-4" />
-                      Tebliğ Aldım ve Onaylıyorum
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+                    {isAck ? (
+                      <div className="text-xs font-medium text-emerald-700 flex items-center gap-1.5 pt-1 border-t border-slate-100">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span className="tabular-nums">
+                          {new Date(cov.acknowledgedAt!).toLocaleString('tr-TR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}{' '}
+                          saatinde tebliğ alındı.
+                        </span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAcknowledgeCover({
+                            slotKey: cov.slotKey,
+                            date: cov.date,
+                            absentTeacher: cov.absentTeacher,
+                            coverTeacher: activeTeacher,
+                            period: cov.period,
+                            subject: cov.subject,
+                            className: cov.className,
+                          })
+                        }
+                        className="w-full min-h-[46px] rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all"
+                      >
+                        <UserCheck className="w-4 h-4" />
+                        Tebliğ Aldım ve Onaylıyorum
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
             {myCovers.length === 0 && (
-              <div className="p-8 rounded-2xl bg-white border border-slate-200 text-center space-y-1">
-                <ClipboardCheck className="w-8 h-8 text-slate-300 mx-auto" />
+              <div className="p-10 rounded-xl bg-white border border-slate-200/90 text-center space-y-1.5">
+                <ClipboardCheck className="w-7 h-7 text-slate-300 mx-auto" />
                 <div className="text-sm font-bold text-slate-700">Aktif vekalet göreviniz yok</div>
                 <p className="text-xs text-slate-500">
-                  Okul idaresi size bir vekalet dersi atadığında burada tek dokunuşla onaylayabilirsiniz.
+                  Okul idaresi size vekalet dersi atadığında buradan tek dokunuşla onaylayabilirsiniz.
                 </p>
               </div>
             )}
@@ -428,14 +460,14 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
 
         {tab === 'schedule' && (
           <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-white border border-slate-200 flex items-center justify-between text-xs tabular-nums">
+            <div className="p-4 rounded-xl bg-white border border-slate-200/90 flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums">
               <div>
                 <div className="text-slate-500">Haftalık Ders Yükü</div>
-                <div className="text-lg font-black text-slate-900">{weeklyHours} Saat</div>
+                <div className="text-lg font-extrabold text-slate-900 font-mono">{weeklyHours} Saat</div>
               </div>
-              <div className="text-right">
+              <div className="sm:text-right">
                 <div className="text-slate-500">Nöbet Görevi</div>
-                <div className="font-bold text-indigo-700">
+                <div className="font-semibold text-indigo-700 mt-0.5">
                   {teacherDutyDays.length > 0
                     ? teacherDutyDays.map((d) => `${d.dayName} (${d.location})`).join(', ')
                     : 'Atanmamış'}
@@ -443,81 +475,81 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
               </div>
             </div>
 
-            {(schoolSettings?.weekDays || [])
-              .map((wd, dIdx) => ({ wd, dIdx }))
-              .filter(({ wd }) => wd.active)
-              .map(({ wd, dIdx }) => {
-                const row = schedules?.[activeTeacher]?.[dIdx] || [];
-                const lessons: { p: number; subj: string; cls: string }[] = [];
-                for (let p = 0; p < wd.periods; p++) {
-                  const parsed = parseCell(row[p]);
-                  if (parsed) {
-                    lessons.push({
-                      p: p + 1,
-                      subj: parsed.subject,
-                      cls: (parsed.classes || []).join(', '),
-                    });
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {(schoolSettings?.weekDays || [])
+                .map((wd, dIdx) => ({ wd, dIdx }))
+                .filter(({ wd }) => wd.active)
+                .map(({ wd, dIdx }) => {
+                  const row = schedules?.[activeTeacher]?.[dIdx] || [];
+                  const lessons: { p: number; subj: string; cls: string }[] = [];
+                  for (let p = 0; p < wd.periods; p++) {
+                    const parsed = parseCell(row[p]);
+                    if (parsed) {
+                      lessons.push({
+                        p: p + 1,
+                        subj: parsed.subject,
+                        cls: (parsed.classes || []).join(', '),
+                      });
+                    }
                   }
-                }
-                return (
-                  <div key={wd.id} className="rounded-2xl bg-white border border-slate-200 overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-slate-900">{wd.name}</span>
-                      <span className="text-[11px] font-bold text-slate-500 tabular-nums">
-                        {lessons.length} ders
-                      </span>
-                    </div>
-                    {lessons.length === 0 ? (
-                      <div className="px-4 py-3 text-xs text-emerald-700 font-semibold">Boş Gün</div>
-                    ) : (
-                      <div className="divide-y divide-slate-100">
-                        {lessons.map((l) => (
-                          <div
-                            key={l.p}
-                            className="px-4 py-2.5 flex items-center justify-between text-xs"
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="w-6 text-center font-black text-slate-500 tabular-nums">
-                                {l.p}.
-                              </span>
-                              <span className="font-bold text-slate-900">{l.subj}</span>
-                            </div>
-                            <span className="font-bold text-indigo-700">{l.cls}</span>
-                          </div>
-                        ))}
+                  return (
+                    <div key={wd.id} className="rounded-xl bg-white border border-slate-200/90 overflow-hidden">
+                      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-900">{wd.name}</span>
+                        <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+                          {lessons.length} ders
+                        </span>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+                      {lessons.length === 0 ? (
+                        <div className="px-4 py-4 text-xs text-emerald-700 font-medium">Boş Gün</div>
+                      ) : (
+                        <div className="divide-y divide-slate-100">
+                          {lessons.map((l) => (
+                            <div
+                              key={l.p}
+                              className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-5 text-center font-mono font-bold text-slate-400 tabular-nums shrink-0">
+                                  {l.p}.
+                                </span>
+                                <span className="font-semibold text-slate-900 truncate">{l.subj}</span>
+                              </div>
+                              <span className="font-semibold text-indigo-700 shrink-0">{l.cls}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
           </div>
         )}
 
         {tab === 'announcements' && (
           <div className="space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">Okul Duyuruları</h2>
-            {relevantAnnouncements.map((ann) => {
-              const isRead = ann.readBy.includes(activeTeacher);
-              return (
-                <div
-                  key={ann.id}
-                  className={`p-4 rounded-2xl border space-y-2.5 ${
-                    ann.priority === 'urgent'
-                      ? 'bg-rose-50/60 border-rose-200'
-                      : 'bg-white border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-900">Okul Duyuruları</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {relevantAnnouncements.map((ann) => {
+                const isRead = ann.readBy.includes(activeTeacher);
+                return (
+                  <div
+                    key={ann.id}
+                    className={`p-4 rounded-xl border space-y-2.5 ${
+                      ann.priority === 'urgent'
+                        ? 'bg-rose-50/40 border-rose-200'
+                        : 'bg-white border-slate-200/90'
+                    }`}
+                  >
                     <div>
                       <div className="flex items-center gap-2">
                         {ann.priority === 'urgent' && (
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white uppercase">
-                            Acil
-                          </span>
+                          <span className="text-[10px] font-bold text-rose-700 uppercase">Acil</span>
                         )}
                         <h3 className="text-sm font-bold text-slate-900">{ann.title}</h3>
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
+                      <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
                         {ann.authorName} •{' '}
                         {new Date(ann.createdAt).toLocaleDateString('tr-TR', {
                           day: '2-digit',
@@ -527,30 +559,30 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
                         })}
                       </div>
                     </div>
+                    <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">{ann.body}</p>
+                    <div className="pt-2 border-t border-slate-100 flex justify-end">
+                      {isRead ? (
+                        <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
+                          <Check className="w-3.5 h-3.5" />
+                          Okundu
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onMarkAnnouncementRead(ann.id, activeTeacher)}
+                          className="min-h-[40px] px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors"
+                        >
+                          Okudum Olarak İşaretle
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">{ann.body}</p>
-                  <div className="pt-1 flex justify-end">
-                    {isRead ? (
-                      <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5" />
-                        Okundu
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onMarkAnnouncementRead(ann.id, activeTeacher)}
-                        className="min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
-                      >
-                        Okudum Olarak İşaretle
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
             {relevantAnnouncements.length === 0 && (
-              <div className="p-8 rounded-2xl bg-white border border-slate-200 text-center space-y-1">
-                <Megaphone className="w-8 h-8 text-slate-300 mx-auto" />
+              <div className="p-10 rounded-xl bg-white border border-slate-200/90 text-center space-y-1.5">
+                <Megaphone className="w-7 h-7 text-slate-300 mx-auto" />
                 <div className="text-sm font-bold text-slate-700">Henüz okul duyurusu yok</div>
                 <p className="text-xs text-slate-500">
                   Okul yönetimi duyuru yayınladığında burada anında listelenir.
@@ -561,14 +593,14 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
         )}
       </main>
 
-      {/* Thumb-Zone Fixed 4-Tab Bottom Nav (<= 64px, >= 44px touch targets) */}
-      <nav className="fixed bottom-0 left-0 right-0 z-[130] bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))]">
-        <div className="max-w-2xl mx-auto grid grid-cols-4 gap-1">
+      {/* Mobile Fixed 4-Tab Bottom Navigation */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-[130] bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1 pb-[max(0.4rem,env(safe-area-inset-bottom))]">
+        <div className="grid grid-cols-4 gap-1">
           {[
             { id: 'today' as const, label: 'Bugün', icon: Clock, badge: 0 },
-            { id: 'covers' as const, label: 'Vekaletlerim', icon: ClipboardCheck, badge: pendingCoverCount },
-            { id: 'schedule' as const, label: 'Programım', icon: Calendar, badge: 0 },
-            { id: 'announcements' as const, label: 'Duyurular', icon: Bell, badge: unreadAnnouncementCount },
+            { id: 'covers' as const, label: 'Vekalet', icon: ClipboardCheck, badge: pendingCoverCount },
+            { id: 'schedule' as const, label: 'Program', icon: Calendar, badge: 0 },
+            { id: 'announcements' as const, label: 'Duyuru', icon: Bell, badge: unreadAnnouncementCount },
           ].map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -577,14 +609,14 @@ export const TeacherMobilePortal: React.FC<TeacherMobilePortalProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`relative min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer touch-manipulation ${
-                  active ? 'text-indigo-700 bg-indigo-50 font-bold' : 'text-slate-500 hover:text-slate-800'
+                className={`relative min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer touch-manipulation ${
+                  active ? 'text-indigo-700 bg-indigo-50 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
                 }`}
               >
                 <Icon className="w-5 h-5" />
                 <span className="text-[11px] leading-tight">{item.label}</span>
                 {item.badge > 0 && (
-                  <span className="absolute top-1 right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center tabular-nums">
+                  <span className="absolute top-1 right-3 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center font-mono tabular-nums">
                     {item.badge}
                   </span>
                 )}

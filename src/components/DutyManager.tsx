@@ -3796,49 +3796,49 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
         </div>
       )}
 
-      {/* Header Panel */}
-      <div className="flex flex-row justify-between items-center gap-2 mb-2 sm:mb-3 shrink-0 px-0.5 touch-manipulation">
+      {/* Clean Institutional Header Row */}
+      <div className="flex flex-row justify-between items-center gap-2 pb-3 mb-2.5 border-b border-slate-200/80 shrink-0 touch-manipulation">
           <div className="min-w-0 flex-1 touch-manipulation">
-              <h2 className="text-base sm:text-xl md:text-2xl font-black text-slate-800 tracking-tight flex items-center gap-1.5 sm:gap-2 truncate touch-manipulation">
-                <ClipboardCheck className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 text-indigo-600 shrink-0" /> 
-                <span className="truncate">Nöbet Asistanı</span>
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 truncate">
+                <span className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200/80 text-indigo-700 flex items-center justify-center shrink-0">
+                  <ClipboardCheck className="w-4 h-4" />
+                </span>
+                <span className="truncate">Nöbet Planlama ve Günlük Vekalet</span>
               </h2>
-              <p className="hidden sm:block text-slate-500 font-medium text-[11px] sm:text-xs md:text-sm mt-0.5 truncate">
-                Okul nöbet planlaması, bölge tanımları ve idareci atamaları.
+              <p className="hidden sm:block text-slate-500 text-xs mt-0.5 truncate pl-9">
+                Haftalık nöbet bölgeleri, devamsızlık takibi, otomatik vekalet ve WhatsApp tebliğ.
               </p>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 touch-manipulation">
-             {/* Nöbet Ayarları Butonu */}
+          <div className="flex items-center gap-2 shrink-0 touch-manipulation">
              <button 
                id="duty-header-settings-btn"
                onClick={() => setIsSettingsModalOpen(true)}
-               className="bg-white hover:bg-indigo-50 active:bg-indigo-100 text-indigo-700 border border-indigo-200/90 hover:border-indigo-300 px-2.5 sm:px-3.5 py-1.5 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5 shadow-2xs min-h-[38px] sm:min-h-[42px] active:scale-95 touch-manipulation shrink-0"
+               className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-indigo-300 px-3 rounded-lg font-semibold text-xs transition-colors flex items-center gap-1.5 h-9 touch-manipulation shrink-0 cursor-pointer"
                title="Nöbet Bölgeleri, Muafiyetler, İdareciler ve Genel Ayarlar"
              >
-                <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 shrink-0" /> 
+                <Settings className="w-3.5 h-3.5 text-slate-500 shrink-0" /> 
                 <span className="hidden sm:inline">Nöbet </span><span>Ayarları</span>
              </button>
 
-             {/* Kaydet Butonu */}
              <button 
                id="duty-header-save-btn"
                onClick={handleSaveAll}
                disabled={isSaving}
                className={`${
                  justSaved 
-                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200' 
-                   : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-indigo-100'
-               } px-3 py-1.5 sm:px-4 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5 shadow-sm min-h-[38px] sm:min-h-[42px] active:scale-95 touch-manipulation shrink-0`}
+                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white' 
+                   : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+               } px-3.5 rounded-lg font-semibold text-xs transition-colors flex items-center gap-1.5 h-9 touch-manipulation shrink-0 cursor-pointer`}
                title="Tüm nöbet planlamasını, ayarları ve çizelgeleri kaydet; JSON yedeğine işle"
              >
                 {justSaved ? (
                   <>
-                    <CheckCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-emerald-100 animate-pulse" /> 
-                    <span className="hidden sm:inline">JSON'a </span><span>Kaydedildi!</span>
+                    <CheckCheck className="w-3.5 h-3.5 shrink-0" /> 
+                    <span>Kaydedildi</span>
                   </>
                 ) : (
                   <>
-                    <Save className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isSaving ? 'animate-spin' : ''}`} /> 
+                    <Save className={`w-3.5 h-3.5 shrink-0 ${isSaving ? 'animate-spin' : ''}`} /> 
                     <span className="hidden sm:inline">Tümünü </span><span>Kaydet</span>
                   </>
                 )}
@@ -3846,24 +3846,22 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           </div>
       </div>
 
-      {/* Custom Tabs Navigation (Sticky on Mobile & Desktop, Touch Optimized) */}
-      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-md py-1 mb-2 md:mb-3 shrink-0 border-b border-slate-100">
-        <div className="bg-slate-100/95 sm:bg-slate-200/80 p-1 rounded-2xl grid grid-cols-3 gap-1 border border-slate-200/90 sm:border-slate-300/70 shadow-xs sm:shadow-2xs">
+      {/* Clean Segmented Tabs Navigation */}
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-md pb-2.5 shrink-0">
+        <div className="bg-slate-100/90 p-1 rounded-xl grid grid-cols-3 gap-1 border border-slate-200/80">
           <button 
             onClick={() => setActiveTab('summary')}
-            className={`flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-4 py-2 sm:py-2.5 rounded-xl font-black text-xs sm:text-sm transition-all duration-200 min-h-[38px] sm:min-h-[44px] active:scale-95 touch-manipulation ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[38px] sm:min-h-[38px] touch-manipulation cursor-pointer ${
               activeTab === 'summary' 
-                ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-500/50' 
-                : 'text-slate-700 hover:text-slate-900 hover:bg-white/70 bg-transparent active:bg-slate-200/60'
+                ? 'bg-white text-indigo-800 shadow-2xs border border-slate-200/90 font-bold' 
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
             }`}
           >
-            <LayoutDashboard className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${activeTab === 'summary' ? 'text-white' : 'text-indigo-600'}`} />
-            <span className="truncate hidden sm:inline">Günlük Nöbet</span>
+            <LayoutDashboard className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'summary' ? 'text-indigo-700' : 'text-slate-400'}`} />
+            <span className="truncate hidden sm:inline">Günlük Nöbet &amp; Vekalet</span>
             <span className="sm:hidden text-xs truncate">Günlük</span>
             {absentCountToday > 0 && (
-              <span className={`text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full font-black shrink-0 ${
-                activeTab === 'summary' ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-900'
-              }`}>
+              <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold shrink-0">
                 {absentCountToday}
               </span>
             )}
@@ -3871,19 +3869,17 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
           <button 
             onClick={() => setActiveTab('roster')}
-            className={`flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-4 py-2 sm:py-2.5 rounded-xl font-black text-xs sm:text-sm transition-all duration-200 min-h-[38px] sm:min-h-[44px] active:scale-95 touch-manipulation ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[38px] sm:min-h-[38px] touch-manipulation cursor-pointer ${
               activeTab === 'roster' 
-                ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-500/50' 
-                : 'text-slate-700 hover:text-slate-900 hover:bg-white/70 bg-transparent active:bg-slate-200/60'
+                ? 'bg-white text-indigo-800 shadow-2xs border border-slate-200/90 font-bold' 
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
             }`}
           >
-            <Calendar className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${activeTab === 'roster' ? 'text-white' : 'text-indigo-600'}`} />
+            <Calendar className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'roster' ? 'text-indigo-700' : 'text-slate-400'}`} />
             <span className="truncate hidden sm:inline">Haftalık Çizelge</span>
             <span className="sm:hidden text-xs truncate">Haftalık</span>
             {unassignedTeachers.length > 0 && (
-              <span className={`text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full font-black shrink-0 ${
-                activeTab === 'roster' ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-700'
-              }`}>
+              <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold shrink-0">
                 {unassignedTeachers.length}
               </span>
             )}
@@ -3891,14 +3887,14 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
           <button 
             onClick={() => setActiveTab('range')}
-            className={`flex items-center justify-center gap-1 sm:gap-2 px-1 sm:px-4 py-2 sm:py-2.5 rounded-xl font-black text-xs sm:text-sm transition-all duration-200 min-h-[38px] sm:min-h-[44px] active:scale-95 touch-manipulation ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[38px] sm:min-h-[38px] touch-manipulation cursor-pointer ${
               activeTab === 'range' 
-                ? 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-500/50' 
-                : 'text-slate-700 hover:text-slate-900 hover:bg-white/70 bg-transparent active:bg-slate-200/60'
+                ? 'bg-white text-indigo-800 shadow-2xs border border-slate-200/90 font-bold' 
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
             }`}
           >
-            <Printer className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${activeTab === 'range' ? 'text-white' : 'text-indigo-600'}`} />
-            <span className="truncate hidden sm:inline">Yazdırma & Rapor</span>
+            <Printer className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'range' ? 'text-indigo-700' : 'text-slate-400'}`} />
+            <span className="truncate hidden sm:inline">Yazdırma &amp; Rapor</span>
             <span className="sm:hidden text-xs truncate">Yazdırma</span>
           </button>
         </div>

@@ -2604,7 +2604,9 @@ export function ExportReportingModal({
   const innerContent = (
     <div
       className={
-        isInline ? "bg-white md:rounded-xl shadow-sm w-full flex-1 flex flex-col h-full overflow-hidden border-0 md:border border-slate-200 min-h-0" : "bg-white rounded-t-2xl md:rounded-2xl shadow-2xl w-full md:max-w-6xl flex flex-col h-[92vh] overflow-hidden border border-slate-200 relative min-h-0"
+        isInline
+          ? "bg-white w-full flex-1 flex flex-col h-full overflow-hidden min-h-0"
+          : "bg-white rounded-t-2xl md:rounded-2xl shadow-xl w-full md:max-w-6xl flex flex-col h-[92vh] overflow-hidden border border-slate-200 relative min-h-0"
       }
     >
       {/* Mobile Drag Handle (Modal only) */}
@@ -2615,59 +2617,59 @@ export function ExportReportingModal({
       )}
 
       {/* Top Header / Toolbar */}
-      <div className="flex flex-col border-b border-slate-200 bg-white shrink-0">
-        {/* Header Title Row */}
-        <div className={`items-center justify-between px-3 py-2.5 md:px-6 md:py-3.5 bg-slate-50/80 ${isInline ? "hidden md:flex" : "flex"}`}>
-          <div className="flex items-center gap-2 md:gap-3">
-            <div className="w-7 h-7 md:w-9 md:h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white shrink-0 shadow-md hover:shadow-lg focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all active:scale-95">
-              {activeTab === "qr" ? <QrCode className="w-4 h-4" /> : <Printer className="w-4 h-4" />}
+      <div className="flex flex-col border-b border-slate-200/90 bg-white shrink-0">
+        {/* Header Title Row (shown in modal mode; inline mode uses AppShell header) */}
+        {!isInline && (
+          <div className="flex items-center justify-between px-4 py-3 md:px-6 bg-white border-b border-slate-100">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 shrink-0">
+                {activeTab === "qr" ? <QrCode className="w-4 h-4" /> : <Printer className="w-4 h-4" />}
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-sm md:text-base font-bold text-slate-900 leading-tight truncate">
+                  {activeTab === "qr"
+                    ? "Mobil QR & WhatsApp Paylaşım Merkezi"
+                    : exportType === "teacher"
+                      ? "Öğretmen Programı Önizleme"
+                      : exportType === "class"
+                        ? "Sınıf Programı Önizleme"
+                        : schoolViewScope === "teacher"
+                          ? "Okul Geneli Öğretmen Çarşaf Listesi"
+                          : "Okul Geneli Sınıf Çarşaf Listesi"}
+                </h2>
+                <p className="text-xs text-slate-500 leading-tight mt-0.5 truncate">
+                  {schoolInfo.name || "Okul"} · {activeTab === "qr" ? "Mobil Erişim & Paylaşım" : (schoolInfo.year || "2026-2027")}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-sm md:text-base font-bold text-slate-900 leading-tight">
-                {activeTab === "qr"
-                  ? "Mobil QR & WhatsApp Paylaşım Merkezi"
-                  : exportType === "teacher"
-                    ? "Öğretmen Programı Önizleme"
-                    : exportType === "class"
-                      ? "Sınıf Programı Önizleme"
-                      : schoolViewScope === "teacher"
-                        ? "Okul Geneli Öğretmen Çarşaf Listesi"
-                        : "Okul Geneli Sınıf Çarşaf Listesi"}
-              </h2>
-              <p className="text-[10px] md:text-xs text-slate-500 font-medium leading-tight mt-0.5">
-                {schoolInfo.name || "Okul"} · {activeTab === "qr" ? "Mobil Erişim & Paylaşım" : (schoolInfo.year || "2026-2027")}
-              </p>
-            </div>
-          </div>
 
-          {!isInline && (
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 hover:bg-slate-200 rounded-full transition-colors text-slate-500 cursor-pointer"
+              className="w-8 h-8 hover:bg-slate-100 rounded-lg flex items-center justify-center transition-colors text-slate-500 cursor-pointer shrink-0"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Primary Type Switcher Bar */}
-        <div className="px-2.5 py-2 md:px-5 md:py-2.5 bg-white border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between">
+        {/* Primary Type Switcher & Export Bar */}
+        <div className="px-3 py-2.5 md:px-5 bg-white flex flex-wrap gap-2 items-center justify-between">
           {/* Segmented Type Controls */}
-          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-nowrap bg-slate-100 p-1 rounded-xl gap-1 shrink-0">
+          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-nowrap bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 gap-1 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setExportType("teacher");
                 setActiveTab("print");
               }}
-              className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg font-semibold text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 exportType === "teacher" && activeTab === "print"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
+                  ? "bg-white text-indigo-800 border border-slate-200/90 font-bold"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
               }`}
             >
-              <Users className="w-3.5 h-3.5 shrink-0" />
+              <Users className={`w-3.5 h-3.5 shrink-0 ${exportType === "teacher" && activeTab === "print" ? "text-indigo-700" : "text-slate-400"}`} />
               <span>Öğretmenler</span>
             </button>
             <button
@@ -2676,13 +2678,13 @@ export function ExportReportingModal({
                 setExportType("class");
                 setActiveTab("print");
               }}
-              className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg font-semibold text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 exportType === "class" && activeTab === "print"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
+                  ? "bg-white text-indigo-800 border border-slate-200/90 font-bold"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
               }`}
             >
-              <Book className="w-3.5 h-3.5 shrink-0" />
+              <Book className={`w-3.5 h-3.5 shrink-0 ${exportType === "class" && activeTab === "print" ? "text-indigo-700" : "text-slate-400"}`} />
               <span>Sınıflar</span>
             </button>
             <button
@@ -2691,38 +2693,38 @@ export function ExportReportingModal({
                 setExportType("school");
                 setActiveTab("print");
               }}
-              className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg font-semibold text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 exportType === "school" && activeTab === "print"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
+                  ? "bg-white text-indigo-800 border border-slate-200/90 font-bold"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
               }`}
             >
-              <Building2 className="w-3.5 h-3.5 shrink-0" />
+              <Building2 className={`w-3.5 h-3.5 shrink-0 ${exportType === "school" && activeTab === "print" ? "text-indigo-700" : "text-slate-400"}`} />
               <span>Çarşaf Liste</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("qr")}
-              className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-bold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg font-semibold text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === "qr"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
+                  ? "bg-white text-indigo-800 border border-slate-200/90 font-bold"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
               }`}
             >
-              <QrCode className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden lg:inline">Mobil QR & WhatsApp</span>
-              <span className="lg:hidden">QR & Paylaşım</span>
+              <QrCode className={`w-3.5 h-3.5 shrink-0 ${activeTab === "qr" ? "text-indigo-700" : "text-slate-400"}`} />
+              <span className="hidden lg:inline">Mobil QR &amp; WhatsApp</span>
+              <span className="lg:hidden">QR &amp; Paylaşım</span>
             </button>
           </div>
 
-          {/* Quick Action Export Buttons */}
+          {/* Unified Clean Action Buttons (1 Primary Indigo + 3 Calm Outlined) */}
           {activeTab === "print" && (
             <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-end">
               <button
                 type="button"
                 onClick={generatePDF}
                 disabled={isExportingPDF}
-                className="shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-xs disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors"
+                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 rounded-lg text-xs font-semibold disabled:opacity-60 cursor-pointer transition-colors"
                 title={
                   exportType === "school"
                     ? `${schoolPaperSize.toUpperCase()} Yatay Vektörel PDF İndir`
@@ -2742,20 +2744,20 @@ export function ExportReportingModal({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 hover:border-slate-300 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                 title="Doğrudan Yazıcıya Gönder"
               >
-                <Printer className="w-3.5 h-3.5 shrink-0" />
+                <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                 <span>Yazdır</span>
               </button>
 
               <button
                 type="button"
                 onClick={generateExcel}
-                className="shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                 title="Excel (XLSX) Formatında İndir"
               >
-                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span>Excel</span>
               </button>
 
@@ -2763,7 +2765,7 @@ export function ExportReportingModal({
                 type="button"
                 onClick={downloadImage}
                 disabled={isExportingImage}
-                className="shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
                 title="Yüksek Çözünürlüklü PNG İndir"
               >
                 <ImageIcon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
@@ -2775,7 +2777,7 @@ export function ExportReportingModal({
 
         {/* Secondary Sub-Controls Bar (Entity Selectors / Stepper / Search / View Modes) */}
         {activeTab === "print" && (
-          <div className="px-3 py-3 md:px-6 md:py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shadow-inner">
+          <div className="px-3 py-2.5 md:px-5 bg-slate-50/70 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
             {/* When viewing Teacher or Class: Selection */}
             {(exportType === "teacher" || exportType === "class") && (
               <>

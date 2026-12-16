@@ -144,14 +144,14 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
     <div className="fixed inset-0 z-[260] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-5">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-slate-950 text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600/90 flex items-center justify-center">
-              <Building2 className="w-5 h-5 text-white" />
+            <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 shrink-0">
+              <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold tracking-tight">Yeni Okul Kurulum Sihirbazı</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-sm sm:text-base font-bold tracking-tight text-slate-900">Yeni Okul Kurulum Sihirbazı</h2>
+              <p className="text-xs text-slate-500">
                 4 adımda kurumunuza özel bağımsız çalışma alanı oluşturun
               </p>
             </div>
@@ -159,9 +159,9 @@ export const SchoolOnboardingWizardModal: React.FC<SchoolOnboardingWizardModalPr
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
