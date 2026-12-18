@@ -926,6 +926,25 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     localStorage.setItem('ataturk_duty_alternate_admins', String(alternateAdmins));
   }, [alternateAdmins]);
 
+  const dutyLiveMountRef = useRef(true);
+  useEffect(() => {
+    if (dutyLiveMountRef.current) {
+      dutyLiveMountRef.current = false;
+      return;
+    }
+    window.dispatchEvent(new CustomEvent('kuantum-duty-live-updated'));
+  }, [
+    dutyLocations,
+    dutyAssignments,
+    dutyAdmins,
+    adminSchedule,
+    adminRoles,
+    principalName,
+    academicYearStartDate,
+    rotateTeachers,
+    alternateAdmins,
+  ]);
+
   // Listen for Google Drive sync / JSON restore events and sync local states immediately
   useEffect(() => {
     const handleDutySavedEvent = (e: any) => {

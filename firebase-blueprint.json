@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "KioskBoard": {
+      "title": "KioskBoard",
+      "description": "Read-only live digital board snapshot for a school's staffroom TV and computers, owned by a verified administrator.",
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "integer",
+          "description": "Payload schema version (1)."
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Stable board identifier used in the read-only URL (?pano=okul&id=<boardId>)."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator who created and owns this board."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether this board is publicly readable via its direct boardId link."
+        },
+        "ts": {
+          "type": "integer",
+          "description": "Client sync timestamp in epoch milliseconds."
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Official school name displayed on the board header."
+        },
+        "academicYear": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Academic year label."
+        },
+        "dateIso": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO date string (YYYY-MM-DD) for the snapshot."
+        },
+        "weekDayId": {
+          "type": "integer",
+          "description": "Day of week index (1=Monday .. 7=Sunday)."
+        },
+        "isHoliday": {
+          "type": "boolean"
+        },
+        "isWeekend": {
+          "type": "boolean"
+        },
+        "todayAdmin": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "On-duty vice principal name."
+        },
+        "todayAdminRole": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "On-duty vice principal role."
+        },
+        "locations": {
+          "type": "array",
+          "description": "Ordered list of duty locations."
+        },
+        "dutyGroups": {
+          "type": "array",
+          "description": "List of { location, teachers } objects representing duty assignments."
+        },
+        "dutyTeacherCount": {
+          "type": "integer"
+        },
+        "totalTeachers": {
+          "type": "integer"
+        },
+        "absentStatusMap": {
+          "type": "object",
+          "description": "Map of absent teacher name to absence reason."
+        },
+        "coverRows": {
+          "type": "array",
+          "description": "List of cover assignment objects."
+        },
+        "announcements": {
+          "type": "array",
+          "description": "List of institutional announcements (max 20)."
+        },
+        "activeDays": {
+          "type": "array",
+          "description": "Active school days configuration."
+        },
+        "periods": {
+          "type": "array",
+          "description": "Period numbers list."
+        },
+        "periodTimes": {
+          "type": "object",
+          "description": "Map of period index string to { start, end }."
+        },
+        "radarTeachers": {
+          "type": "array",
+          "description": "Teacher list for live radar view."
+        },
+        "radarClasses": {
+          "type": "array",
+          "description": "Class list for live radar view."
+        },
+        "radarSlots": {
+          "type": "object",
+          "description": "Flat map of 'cIdx_dIdx_pIdx' -> 'subject\\tteacher\\troom'."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "v",
+        "boardId",
+        "ownerUid",
+        "isPublished",
+        "ts",
+        "schoolName",
+        "academicYear",
+        "dateIso",
+        "weekDayId",
+        "isHoliday",
+        "isWeekend",
+        "todayAdmin",
+        "todayAdminRole",
+        "locations",
+        "dutyGroups",
+        "dutyTeacherCount",
+        "totalTeachers",
+        "absentStatusMap",
+        "coverRows",
+        "announcements",
+        "activeDays",
+        "periods",
+        "periodTimes",
+        "radarTeachers",
+        "radarClasses",
+        "radarSlots",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/kiosk_boards/{boardId}": {
+      "schema": {
+        "$ref": "#/entities/KioskBoard"
+      },
+      "description": "Live synced digital board documents readable by staffroom displays via direct boardId and writable only by the verified board owner."
+    }
+  }
+}

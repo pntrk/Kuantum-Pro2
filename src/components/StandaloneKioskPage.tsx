@@ -33,6 +33,7 @@ import { SchoolSettings } from '../types/workerMessages';
 import { LiveRadarExternalOverrides } from '../utils/liveSchoolRadarUtils';
 import { LiveSchoolRadarPanel } from './LiveSchoolRadarPanel';
 import { OfflineIndicator, PWAInstallButton } from './PWAInstallControls';
+import { subscribeToCloudKioskBoard } from '../services/kioskCloudSyncService';
 
 interface StandaloneKioskPageProps {
   mode: Exclude<KioskUrlMode, { kind: 'none' }>;
@@ -290,6 +291,45 @@ export const StandaloneKioskPage: React.FC<StandaloneKioskPageProps> = ({ mode }
       fetchRemoteJson('/pano-data.json');
       const id = window.setInterval(() => fetchRemoteJson('/pano-data.json', true), 60000);
       return () => window.clearInterval(id);
+    }
+
+    if (mode.kind === 'cloud') {
+      setLoading(true);
+      const unsubscribe = subscribeToCloudKioskBoard(mode.boardId, {
+        onData: (data) => {
+          setPayload(data);
+          saveCachedKioskPayload(data);
+          setUsingOfflineCache(false);
+          setErrorText('');
+          setLastSyncedAt(Date.now());
+          setLoading(false);
+        },
+        onNotFound: () => {
+          const cached = loadCachedKioskPayload();
+          if (cached) {
+            setPayload(cached);
+            setUsingOfflineCache(true);
+            setErrorText('');
+          } else {
+            setErrorText(
+              'Bu canlı pano henüz yayınlanmadı. İdare bilgisayarındaki Dijital Pano → Link / Yansıt bölümünden "Canlı Yayını Başlat" butonuna basın.'
+            );
+          }
+          setLoading(false);
+        },
+        onError: (friendlyMessage) => {
+          const cached = loadCachedKioskPayload();
+          if (cached) {
+            setPayload(cached);
+            setUsingOfflineCache(true);
+            setErrorText('');
+          } else {
+            setErrorText(friendlyMessage);
+          }
+          setLoading(false);
+        },
+      });
+      return () => unsubscribe();
     }
 
     if (mode.kind === 'remote_url') {
@@ -620,11 +660,13 @@ export const StandaloneKioskPage: React.FC<StandaloneKioskPageProps> = ({ mode }
   const sourceLabel =
     mode.kind === 'tv'
       ? 'Canlı TV Senkronizasyonu'
-      : mode.kind === 'okul'
-        ? 'Otomatik Güncel Pano'
-        : mode.kind === 'remote_url'
-          ? 'Uzaktan Pano Yayını'
-          : 'Salt Okunur Pano';
+      : mode.kind === 'cloud'
+        ? 'Anlık Bulut Senkronizasyonu'
+        : mode.kind === 'okul'
+          ? 'Otomatik Güncel Pano'
+          : mode.kind === 'remote_url'
+            ? 'Uzaktan Pano Yayını'
+            : 'Salt Okunur Pano';
 
   return (
     <div ref={rootRef} className={`min-h-screen flex flex-col transition-colors duration-200 ${bgCanvas}`}>

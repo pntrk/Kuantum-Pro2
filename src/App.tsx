@@ -42,7 +42,14 @@ import { MatrixContextMenu, MatrixContextMenuState } from './components/MatrixCo
 import { MatrixPersonalizationPopover } from './components/MatrixPersonalizationPopover';
 import { useAppPreferences } from './hooks/useAppPreferences';
 import { findCompatiblePoolCardsForSlot, findSmartSlotsForLesson, SmartSlotCandidate } from './utils/smartSlotFinder';
-import { getBellSchedule } from './utils/liveSchoolRadarUtils';
+import { DUTY_SYNC_EVENT, getBellSchedule } from './utils/liveSchoolRadarUtils';
+import { buildKioskBroadcastPayload } from './utils/kioskShareUtils';
+import {
+  KIOSK_CLOUD_EVENT,
+  loadKioskCloudSyncConfig,
+  publishKioskBoardToCloud,
+  subscribeKioskAuth,
+} from './services/kioskCloudSyncService';
 import { processUploadedLogoFile, resolveSchoolLogoUrl, SchoolInfoData } from './utils/schoolLogoUtils';
 import { getSubjectCardClasses, getSubjectColorSpec } from './utils/subjectColors';
 import {
@@ -1698,6 +1705,88 @@ function App() {
       window.removeEventListener(SAAS_LIVE_EVENTS.ANNOUNCEMENTS_UPDATED, onAnn);
     };
   }, [activeSchoolId]);
+
+  // Background automatic live cloud board publisher (updates staffroom PC in real time)
+  const [kioskCloudTick, setKioskCloudTick] = useState(0);
+  const [kioskCloudAuthReadyUid, setKioskCloudAuthReadyUid] = useState<string>('');
+
+  useEffect(() => {
+    const unsub = subscribeKioskAuth((u) => {
+      setKioskCloudAuthReadyUid(u && u.emailVerified ? u.uid : '');
+    });
+    const bump = () => setKioskCloudTick((t) => t + 1);
+    window.addEventListener(DUTY_SYNC_EVENT, bump);
+    window.addEventListener(SAAS_LIVE_EVENTS.ANNOUNCEMENTS_UPDATED, bump);
+    window.addEventListener(SAAS_LIVE_EVENTS.COVER_ACK_UPDATED, bump);
+    window.addEventListener(KIOSK_CLOUD_EVENT, bump);
+    return () => {
+      unsub();
+      window.removeEventListener(DUTY_SYNC_EVENT, bump);
+      window.removeEventListener(SAAS_LIVE_EVENTS.ANNOUNCEMENTS_UPDATED, bump);
+      window.removeEventListener(SAAS_LIVE_EVENTS.COVER_ACK_UPDATED, bump);
+      window.removeEventListener(KIOSK_CLOUD_EVENT, bump);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!kioskCloudAuthReadyUid) return;
+    const cfg = loadKioskCloudSyncConfig(activeSchoolId);
+    if (!cfg.enabled || !cfg.boardId) return;
+
+    const timer = window.setTimeout(() => {
+      const activeWd = (schoolSettings?.weekDays || []).filter((d: any) => d.active);
+      const maxP = Math.max(8, ...activeWd.map((d: any) => Number(d?.periods || 0)));
+      const periodsArr = Array.from({ length: maxP }, (_, i) => i + 1);
+      const periodTimesMap: Record<number, { start: string; end: string }> = {};
+      const rawTimes = (schoolSettings as any)?.lessonTimes;
+      if (Array.isArray(rawTimes)) {
+        rawTimes.forEach((item: any, idx: number) => {
+          if (item?.start && item?.end) {
+            periodTimesMap[idx + 1] = { start: item.start, end: item.end };
+          }
+        });
+      }
+      const payload = buildKioskBroadcastPayload({
+        schoolId: activeSchoolId,
+        schoolName: activeSchoolProfile?.name || schoolInfo?.name || 'Okul Çalışma Alanı',
+        academicYear: schoolInfo?.year || activeSchoolProfile?.year || '',
+        totalTeachers: teachers.length,
+        teachers,
+        classes,
+        schoolSettings,
+        activeDays: activeWd,
+        periods: periodsArr,
+        periodTimes: periodTimesMap,
+        teacherSchedules: schedules,
+        classSchedules,
+        includeRadar: true,
+      });
+      publishKioskBoardToCloud({
+        schoolId: activeSchoolId,
+        boardId: cfg.boardId,
+        payload,
+      }).catch((err) => {
+        console.warn('Canlı pano otomatik bulut eşitleme hatası:', err);
+      });
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    kioskCloudAuthReadyUid,
+    kioskCloudTick,
+    activeSchoolId,
+    activeSchoolProfile?.name,
+    activeSchoolProfile?.year,
+    schoolInfo?.name,
+    schoolInfo?.year,
+    teachers,
+    classes,
+    schoolSettings,
+    schedules,
+    classSchedules,
+    announcements,
+    coverAcknowledgements,
+  ]);
 
   const liveQualitySummary = useMemo(
     () =>

@@ -68,9 +68,12 @@ export type KioskUrlMode =
   | { kind: 'none' }
   | { kind: 'tv' }
   | { kind: 'okul' }
+  | { kind: 'cloud'; boardId: string }
   | { kind: 'remote_url'; src: string }
   | { kind: 'inline_public'; encoded: string }
   | { kind: 'inline_pin'; salt: string; tag: string; cipher: string };
+
+const BOARD_ID_REGEX = /^[a-zA-Z0-9_-]{4,64}$/;
 
 export function notifyKioskLiveChannels(): void {
   if (typeof window === 'undefined') return;
@@ -92,6 +95,10 @@ export function detectKioskUrlMode(loc: Location = window.location): KioskUrlMod
       const val = hashRaw.slice('pano='.length);
       if (val === 'tv') return { kind: 'tv' };
       if (val === 'okul') return { kind: 'okul' };
+      if (val.startsWith('okul.') || val.startsWith('canli.')) {
+        const boardId = val.split('.')[1]?.trim() || '';
+        if (BOARD_ID_REGEX.test(boardId)) return { kind: 'cloud', boardId };
+      }
       if (val.startsWith('p.')) {
         return { kind: 'inline_public', encoded: val.slice(2) };
       }
@@ -107,7 +114,13 @@ export function detectKioskUrlMode(loc: Location = window.location): KioskUrlMod
     const panoParam = (params.get('pano') || '').trim();
     if (!panoParam) return { kind: 'none' };
     if (panoParam === 'tv') return { kind: 'tv' };
-    if (panoParam === 'okul') return { kind: 'okul' };
+    if (panoParam === 'okul' || panoParam === 'canli') {
+      const boardId = (params.get('id') || '').trim();
+      if (BOARD_ID_REGEX.test(boardId)) {
+        return { kind: 'cloud', boardId };
+      }
+      if (panoParam === 'okul') return { kind: 'okul' };
+    }
     if (panoParam === 'url') {
       const src = (params.get('src') || '').trim();
       if (src) return { kind: 'remote_url', src };

@@ -1,0 +1,224 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'bahadirkumcu@gmail.com';
+    }
+
+    function isValidKioskBoard(data) {
+      return data.keys().hasAll([
+        'v',
+        'boardId',
+        'ownerUid',
+        'isPublished',
+        'ts',
+        'schoolName',
+        'academicYear',
+        'dateIso',
+        'weekDayId',
+        'isHoliday',
+        'isWeekend',
+        'todayAdmin',
+        'todayAdminRole',
+        'locations',
+        'dutyGroups',
+        'dutyTeacherCount',
+        'totalTeachers',
+        'absentStatusMap',
+        'coverRows',
+        'announcements',
+        'activeDays',
+        'periods',
+        'periodTimes',
+        'radarTeachers',
+        'radarClasses',
+        'radarSlots',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'v',
+        'boardId',
+        'ownerUid',
+        'isPublished',
+        'ts',
+        'schoolName',
+        'academicYear',
+        'dateIso',
+        'weekDayId',
+        'isHoliday',
+        'isWeekend',
+        'todayAdmin',
+        'todayAdminRole',
+        'locations',
+        'dutyGroups',
+        'dutyTeacherCount',
+        'totalTeachers',
+        'absentStatusMap',
+        'coverRows',
+        'announcements',
+        'activeDays',
+        'periods',
+        'periodTimes',
+        'radarTeachers',
+        'radarClasses',
+        'radarSlots',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.v == 1 &&
+      isValidId(data.boardId) &&
+      data.boardId.size() <= 64 &&
+      data.ownerUid is string &&
+      data.ownerUid.size() >= 1 &&
+      data.ownerUid.size() <= 128 &&
+      data.isPublished is bool &&
+      data.ts is int &&
+      data.ts > 0 &&
+      data.schoolName is string &&
+      data.schoolName.size() >= 1 &&
+      data.schoolName.size() <= 200 &&
+      data.academicYear is string &&
+      data.academicYear.size() <= 40 &&
+      data.dateIso is string &&
+      data.dateIso.size() >= 8 &&
+      data.dateIso.size() <= 20 &&
+      data.dateIso.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.weekDayId is int &&
+      data.weekDayId >= 1 &&
+      data.weekDayId <= 7 &&
+      data.isHoliday is bool &&
+      data.isWeekend is bool &&
+      data.todayAdmin is string &&
+      data.todayAdmin.size() <= 120 &&
+      data.todayAdminRole is string &&
+      data.todayAdminRole.size() <= 80 &&
+      data.locations is list &&
+      data.locations.size() <= 50 &&
+      (data.locations.size() == 0 || data.locations[0] is string) &&
+      data.dutyGroups is list &&
+      data.dutyGroups.size() <= 50 &&
+      (data.dutyGroups.size() == 0 || data.dutyGroups[0] is map) &&
+      data.dutyTeacherCount is int &&
+      data.dutyTeacherCount >= 0 &&
+      data.dutyTeacherCount <= 500 &&
+      data.totalTeachers is int &&
+      data.totalTeachers >= 0 &&
+      data.totalTeachers <= 500 &&
+      data.absentStatusMap is map &&
+      data.absentStatusMap.size() <= 300 &&
+      data.coverRows is list &&
+      data.coverRows.size() <= 300 &&
+      (data.coverRows.size() == 0 || data.coverRows[0] is map) &&
+      data.announcements is list &&
+      data.announcements.size() <= 20 &&
+      (data.announcements.size() == 0 || data.announcements[0] is map) &&
+      data.activeDays is list &&
+      data.activeDays.size() <= 7 &&
+      (data.activeDays.size() == 0 || data.activeDays[0] is map) &&
+      data.periods is list &&
+      data.periods.size() <= 16 &&
+      (data.periods.size() == 0 || data.periods[0] is int) &&
+      data.periodTimes is map &&
+      data.periodTimes.size() <= 16 &&
+      data.radarTeachers is list &&
+      data.radarTeachers.size() <= 300 &&
+      (data.radarTeachers.size() == 0 || data.radarTeachers[0] is string) &&
+      data.radarClasses is list &&
+      data.radarClasses.size() <= 150 &&
+      (data.radarClasses.size() == 0 || data.radarClasses[0] is string) &&
+      data.radarSlots is map &&
+      data.radarSlots.size() <= 8000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    match /kiosk_boards/{boardId} {
+      allow get: if isValidId(boardId) && (
+        (resource == null && isVerifiedUser()) ||
+        (resource != null && (
+          existing().isPublished == true ||
+          (isVerifiedUser() && (existing().ownerUid == request.auth.uid || isBootstrappedAdmin()))
+        ))
+      );
+
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        existing().ownerUid == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(boardId) &&
+        isValidKioskBoard(incoming()) &&
+        incoming().boardId == boardId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(boardId) &&
+        isValidKioskBoard(incoming()) &&
+        (existing().ownerUid == request.auth.uid || isBootstrappedAdmin()) &&
+        incoming().boardId == existing().boardId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'isPublished',
+          'ts',
+          'schoolName',
+          'academicYear',
+          'dateIso',
+          'weekDayId',
+          'isHoliday',
+          'isWeekend',
+          'todayAdmin',
+          'todayAdminRole',
+          'locations',
+          'dutyGroups',
+          'dutyTeacherCount',
+          'totalTeachers',
+          'absentStatusMap',
+          'coverRows',
+          'announcements',
+          'activeDays',
+          'periods',
+          'periodTimes',
+          'radarTeachers',
+          'radarClasses',
+          'radarSlots',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(boardId) &&
+        (existing().ownerUid == request.auth.uid || isBootstrappedAdmin());
+    }
+  }
+}

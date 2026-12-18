@@ -61,7 +61,7 @@ export default defineConfig(() => {
             'vendor-react': ['react', 'react-dom'],
             'vendor-excel': ['exceljs', 'xlsx'],
             'vendor-pdf': ['jspdf', 'jspdf-autotable', 'html2canvas'],
-            'vendor-firebase': ['firebase/app', 'firebase/auth'],
+            'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore'],
           }
         }
       }

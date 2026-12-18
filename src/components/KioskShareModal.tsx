@@ -2,15 +2,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Check,
+  Cloud,
   Copy,
   Download,
   ExternalLink,
   Globe,
   KeyRound,
   Link2,
+  Loader2,
   Monitor,
   Printer,
   Radio,
+  RefreshCw,
   Send,
   Shield,
   X,
@@ -20,6 +23,15 @@ import {
   encodeKioskShareHash,
   KioskBroadcastPayload,
 } from '../utils/kioskShareUtils';
+import {
+  KIOSK_CLOUD_EVENT,
+  KioskCloudSyncConfig,
+  loadKioskCloudSyncConfig,
+  publishKioskBoardToCloud,
+  saveKioskCloudSyncConfig,
+  signInForKioskCloudSync,
+  subscribeKioskAuth,
+} from '../services/kioskCloudSyncService';
 import { SchoolSettings } from '../types/workerMessages';
 
 interface KioskShareModalProps {
@@ -40,7 +52,7 @@ interface KioskShareModalProps {
   darkBoard?: boolean;
 }
 
-type ShareTab = 'instant' | 'tv' | 'vercel';
+type ShareTab = 'vercel' | 'instant' | 'tv';
 
 export const KioskShareModal: React.FC<KioskShareModalProps> = ({
   isOpen,
@@ -59,7 +71,7 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
   classSchedules,
   darkBoard = false,
 }) => {
-  const [activeTab, setActiveTab] = useState<ShareTab>('instant');
+  const [activeTab, setActiveTab] = useState<ShareTab>('vercel');
   const [includeRadar, setIncludeRadar] = useState<boolean>(false);
   const [pinEnabled, setPinEnabled] = useState<boolean>(false);
   const [pinCode, setPinCode] = useState<string>('1234');
@@ -67,13 +79,42 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
   const [copiedKey, setCopiedKey] = useState<string>('');
   const [downloadedNotice, setDownloadedNotice] = useState<boolean>(false);
 
+  const [cloudConfig, setCloudConfig] = useState<KioskCloudSyncConfig>(() =>
+    loadKioskCloudSyncConfig(schoolId)
+  );
+  const [cloudEmail, setCloudEmail] = useState<string | null>(null);
+  const [cloudBusy, setCloudBusy] = useState<boolean>(false);
+  const [cloudError, setCloudError] = useState<string>('');
+  const [showManualJsonFallback, setShowManualJsonFallback] = useState<boolean>(false);
+
+  useEffect(() => {
+    setCloudConfig(loadKioskCloudSyncConfig(schoolId));
+  }, [schoolId]);
+
+  useEffect(() => {
+    const unsubAuth = subscribeKioskAuth((user) => {
+      setCloudEmail(user?.email || null);
+    });
+    const onCfgUpdate = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (!detail || detail.schoolId === schoolId) {
+        setCloudConfig(loadKioskCloudSyncConfig(schoolId));
+      }
+    };
+    window.addEventListener(KIOSK_CLOUD_EVENT, onCfgUpdate);
+    return () => {
+      unsubAuth();
+      window.removeEventListener(KIOSK_CLOUD_EVENT, onCfgUpdate);
+    };
+  }, [schoolId]);
+
   const baseOrigin = useMemo(() => {
     if (typeof window === 'undefined') return '';
     return `${window.location.origin}${window.location.pathname}`;
   }, []);
 
   const tvUrl = `${baseOrigin}?pano=tv`;
-  const vercelFixedUrl = `${baseOrigin}?pano=okul`;
+  const vercelFixedUrl = `${baseOrigin}?pano=okul&id=${cloudConfig.boardId}`;
 
   const payload = useMemo<KioskBroadcastPayload | null>(() => {
     if (!isOpen) return null;
@@ -146,6 +187,65 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
     }
     setCopiedKey(key);
     window.setTimeout(() => setCopiedKey(''), 2400);
+  };
+
+  const handleEnableAndPublishCloud = async (force = true) => {
+    setCloudBusy(true);
+    setCloudError('');
+    try {
+      let email = cloudEmail;
+      if (!email) {
+        const user = await signInForKioskCloudSync();
+        email = user?.email || null;
+        setCloudEmail(email);
+      }
+      if (!email) {
+        throw new Error('Canlı yayın için Google hesabıyla oturum açmanız gerekir.');
+      }
+      const fullPayload = buildKioskBroadcastPayload({
+        schoolId,
+        schoolName,
+        academicYear,
+        totalTeachers,
+        teachers,
+        classes,
+        schoolSettings,
+        activeDays,
+        periods,
+        periodTimes,
+        teacherSchedules,
+        classSchedules,
+        includeRadar: true,
+      });
+      const res = await publishKioskBoardToCloud({
+        schoolId,
+        boardId: cloudConfig.boardId,
+        payload: fullPayload,
+        force,
+      });
+      setCloudConfig((prev) => ({
+        ...prev,
+        enabled: true,
+        lastSyncedAt: res.syncedAt || Date.now(),
+      }));
+    } catch (err: any) {
+      setCloudError(err?.message || 'Canlı senkronizasyon başlatılamadı.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleToggleAutoSync = () => {
+    if (!cloudConfig.enabled) {
+      void handleEnableAndPublishCloud(true);
+      return;
+    }
+    const nextCfg: KioskCloudSyncConfig = {
+      ...cloudConfig,
+      enabled: false,
+    };
+    saveKioskCloudSyncConfig(schoolId, nextCfg);
+    setCloudConfig(nextCfg);
   };
 
   const handleDownloadPanoJson = () => {
@@ -317,8 +417,8 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
             }`}
           >
             {[
+              { id: 'vercel' as const, label: 'Canlı Sabit Link', icon: Globe },
               { id: 'instant' as const, label: 'Anlık Link & QR', icon: Link2 },
-              { id: 'vercel' as const, label: 'Sabit Vercel Linki', icon: Globe },
               { id: 'tv' as const, label: '2. Ekran / TV', icon: Monitor },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -413,35 +513,133 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
 
           {activeTab === 'vercel' && (
             <div className={`rounded-xl border p-4 space-y-3 ${subtleBox}`}>
-              <div className="flex items-start gap-2.5">
-                <Globe className="w-4 h-4 text-[#26356B] dark:text-[#93C5FD] shrink-0 mt-0.5" />
-                <div className="text-xs sm:text-sm leading-relaxed">
-                  <div className="font-extrabold">Vercel / GitHub Sabit Linki (Link Hiç Değişmez)</div>
-                  <p className={`mt-1 text-xs ${muted}`}>
-                    Öğretmenler odası TV'sine ve telefonlara <strong>sadece 1 kez</strong> aşağıdaki sabit linki kaydedin. Değişiklik yaptığınızda{' '}
-                    <code className="font-mono font-bold">pano-data.json</code> dosyasını indirip GitHub{' '}
-                    <code className="font-mono font-bold">public/</code> klasörüne attığınızda Vercel otomatik yayınlar ve tüm ekranlar 60 saniye içinde kendiliğinden güncellenir.
-                  </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Cloud className="w-4 h-4 text-[#15694B] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  <div className="text-xs sm:text-sm leading-relaxed min-w-0">
+                    <div className="font-extrabold flex items-center gap-2 flex-wrap">
+                      <span>Otomatik Anlık Senkron (Dosyasız Sabit Link)</span>
+                      {cloudConfig.enabled && cloudEmail && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#15694B]/15 text-[#15694B] dark:bg-[#34D399]/15 dark:text-[#34D399]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                          Canlı Yayın Açık
+                        </span>
+                      )}
+                    </div>
+                    <p className={`mt-1 text-xs ${muted}`}>
+                      Aşağıdaki sabit linki öğretmenler odası bilgisayarına <strong>1 kez</strong> kaydedin. İdare bilgisayarında nöbet, vekalet, ders programı veya duyuru değiştiğinde dosya indirmeden otomatik ve anlık olarak yansır.
+                    </p>
+                  </div>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleDownloadPanoJson}
-                className="w-full min-h-[44px] rounded-xl bg-[#15694B] hover:bg-[#10533B] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation"
-              >
-                {downloadedNotice ? (
-                  <>
-                    <Check className="w-4 h-4" />
-                    <span>pano-data.json İndirildi (public/ klasörüne yükleyin)</span>
-                  </>
+              {cloudError && (
+                <div className="rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B] dark:border-[#7F1D1D] dark:bg-[#450A0A]/50 dark:text-[#FCA5A5] px-3 py-2 text-xs font-medium">
+                  {cloudError}
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                {!cloudEmail || !cloudConfig.enabled ? (
+                  <button
+                    type="button"
+                    disabled={cloudBusy}
+                    onClick={() => void handleEnableAndPublishCloud(true)}
+                    className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#15694B] hover:bg-[#10533B] disabled:opacity-60 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation"
+                  >
+                    {cloudBusy ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Cloud className="w-4 h-4" />
+                    )}
+                    <span>
+                      {cloudEmail
+                        ? 'Canlı Otomatik Yayını Başlat'
+                        : 'Google ile Oturum Aç ve Canlı Yayını Başlat'}
+                    </span>
+                  </button>
                 ) : (
                   <>
-                    <Download className="w-4 h-4" />
-                    <span>Güncel pano-data.json Dosyasını İndir (Pano + Canlı Radar)</span>
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={() => void handleEnableAndPublishCloud(true)}
+                      className="flex-1 min-h-[42px] px-3.5 rounded-xl bg-[#15694B] hover:bg-[#10533B] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer touch-manipulation"
+                    >
+                      {cloudBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      )}
+                      <span>Şimdi Eşitle</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleAutoSync}
+                      className={`min-h-[42px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${
+                        darkBoard
+                          ? 'border-[#263352] hover:bg-[#19233B] text-[#CBD5E1]'
+                          : 'border-[#DCD8CE] hover:bg-[#EFECE4] text-[#3F4656]'
+                      }`}
+                    >
+                      <span>Yayını Duraklat</span>
+                    </button>
                   </>
                 )}
-              </button>
+              </div>
+
+              {(cloudEmail || cloudConfig.lastSyncedAt) && (
+                <div className={`text-[11px] flex flex-wrap items-center justify-between gap-2 ${muted}`}>
+                  <span>
+                    {cloudEmail ? `Yayıncı Hesap: ${cloudEmail}` : 'Oturum bekleniyor'}
+                  </span>
+                  {cloudConfig.lastSyncedAt && (
+                    <span className="font-mono tabular-nums">
+                      Son Eşitleme:{' '}
+                      {new Date(cloudConfig.lastSyncedAt).toLocaleTimeString('tr-TR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className={`pt-2 border-t ${darkBoard ? 'border-[#1F2A44]' : 'border-[#E6E3DC]'}`}>
+                <button
+                  type="button"
+                  onClick={() => setShowManualJsonFallback((p) => !p)}
+                  className={`text-[11px] font-semibold underline-offset-2 hover:underline cursor-pointer ${muted}`}
+                >
+                  {showManualJsonFallback
+                    ? 'Statik JSON indirme seçeneğini gizle'
+                    : 'Alternatif: Çevrimdışı / Statik pano-data.json indir'}
+                </button>
+                {showManualJsonFallback && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadPanoJson}
+                    className={`mt-2 w-full min-h-[38px] rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer ${
+                      darkBoard
+                        ? 'border-[#263352] hover:bg-[#19233B] text-[#CBD5E1]'
+                        : 'border-[#DCD8CE] hover:bg-[#EFECE4] text-[#141926]'
+                    }`}
+                  >
+                    {downloadedNotice ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>pano-data.json İndirildi</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Güncel pano-data.json Dosyasını İndir</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
