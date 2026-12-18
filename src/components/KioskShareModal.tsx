@@ -133,7 +133,10 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
   });
 
   const publicOrigin = useMemo(() => {
-    const clean = (publicOriginInput || '').trim() || 'https://kuantum-pro2.vercel.app/';
+    const raw = (publicOriginInput || '').trim();
+    const isValidPublic =
+      /^https?:\/\//i.test(raw) && !raw.includes('.run.app') && !raw.includes('localhost');
+    const clean = isValidPublic ? raw : 'https://kuantum-pro2.vercel.app/';
     return clean.endsWith('/') ? clean : `${clean}/`;
   }, [publicOriginInput]);
 
@@ -422,7 +425,7 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
                 Öğretmenler Odası Yayın &amp; Link Merkezi
               </h2>
               <p className={`text-xs truncate ${muted}`}>
-                Bulut kurulumu olmadan salt okunur TV ve telefon bağlantıları
+                Öğretmenler odası ekranı ve telefonlar için salt okunur canlı pano bağlantıları
               </p>
             </div>
           </div>
