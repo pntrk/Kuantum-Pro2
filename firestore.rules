@@ -161,11 +161,9 @@ service cloud.firestore {
 
     match /kiosk_boards/{boardId} {
       allow get: if isValidId(boardId) && (
-        (resource == null && isVerifiedUser()) ||
-        (resource != null && (
-          existing().isPublished == true ||
-          (isVerifiedUser() && (existing().ownerUid == request.auth.uid || isBootstrappedAdmin()))
-        ))
+        resource == null ||
+        existing().isPublished == true ||
+        (isVerifiedUser() && (existing().ownerUid == request.auth.uid || isBootstrappedAdmin()))
       );
 
       allow list: if isVerifiedUser() && (

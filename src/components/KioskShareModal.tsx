@@ -108,13 +108,42 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
     };
   }, [schoolId]);
 
-  const baseOrigin = useMemo(() => {
+  const isPreviewHost = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    const h = window.location.hostname;
+    return h.endsWith('.run.app') || h === 'localhost' || h === '127.0.0.1';
+  }, []);
+
+  const [publicOriginInput, setPublicOriginInput] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'https://kuantum-pro2.vercel.app/';
+    try {
+      const saved = (localStorage.getItem('kuantum_kiosk_public_origin') || '').trim();
+      if (saved && /^https?:\/\//i.test(saved) && !saved.includes('.run.app') && !saved.includes('localhost')) {
+        return saved.endsWith('/') ? saved : `${saved}/`;
+      }
+    } catch {
+      // ignore
+    }
+    const h = window.location.hostname;
+    if (h.endsWith('.run.app') || h === 'localhost' || h === '127.0.0.1') {
+      return 'https://kuantum-pro2.vercel.app/';
+    }
+    const raw = `${window.location.origin}${window.location.pathname}`;
+    return raw.endsWith('/') ? raw : `${raw}/`;
+  });
+
+  const publicOrigin = useMemo(() => {
+    const clean = (publicOriginInput || '').trim() || 'https://kuantum-pro2.vercel.app/';
+    return clean.endsWith('/') ? clean : `${clean}/`;
+  }, [publicOriginInput]);
+
+  const samePcOrigin = useMemo(() => {
     if (typeof window === 'undefined') return '';
     return `${window.location.origin}${window.location.pathname}`;
   }, []);
 
-  const tvUrl = `${baseOrigin}?pano=tv`;
-  const vercelFixedUrl = `${baseOrigin}?pano=okul&id=${cloudConfig.boardId}`;
+  const tvUrl = `${samePcOrigin}?pano=tv`;
+  const vercelFixedUrl = `${publicOrigin}?pano=okul&id=${cloudConfig.boardId}`;
 
   const payload = useMemo<KioskBroadcastPayload | null>(() => {
     if (!isOpen) return null;
@@ -159,13 +188,13 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
 
     encodeKioskShareHash(payload, effectivePin).then((hash) => {
       if (!cancelled) {
-        setInstantUrl(`${baseOrigin}${hash}`);
+        setInstantUrl(`${publicOrigin}${hash}`);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [isOpen, payload, activeTab, pinEnabled, pinCode, baseOrigin]);
+  }, [isOpen, payload, activeTab, pinEnabled, pinCode, publicOrigin]);
 
   if (!isOpen) return null;
 
@@ -229,7 +258,15 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
         lastSyncedAt: res.syncedAt || Date.now(),
       }));
     } catch (err: any) {
-      setCloudError(err?.message || 'Canlı senkronizasyon başlatılamadı.');
+      const code = err?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'domain';
+        setCloudError(
+          `Bu alan adı (${host}) Firebase Yetkili Alan Adları listesinde henüz yok. Firebase Console → Authentication → Settings → Authorized domains bölümüne "${host}" adresini ekleyin.`
+        );
+      } else {
+        setCloudError(err?.message || 'Canlı senkronizasyon başlatılamadı.');
+      }
     } finally {
       setCloudBusy(false);
     }
@@ -527,10 +564,43 @@ export const KioskShareModal: React.FC<KioskShareModalProps> = ({
                       )}
                     </div>
                     <p className={`mt-1 text-xs ${muted}`}>
-                      Aşağıdaki sabit linki öğretmenler odası bilgisayarına <strong>1 kez</strong> kaydedin. İdare bilgisayarında nöbet, vekalet, ders programı veya duyuru değiştiğinde dosya indirmeden otomatik ve anlık olarak yansır.
+                      Aşağıdaki sabit linki öğretmenler odası bilgisayarına <strong>1 kez</strong> kaydedin. <strong>Öğretmenler odası bilgisayarında hiçbir Gmail veya şifre girişi gerekmez</strong>; sadece linki açması yeterlidir. İdare bilgisayarında yaptığınız değişiklikler anlık olarak oraya yansır.
                     </p>
                   </div>
                 </div>
+              </div>
+
+              <div className={`rounded-lg border px-3 py-2 space-y-1.5 ${darkBoard ? 'bg-[#090F1C] border-[#1F2A44]' : 'bg-white border-[#E4E1D8]'}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="kiosk-public-origin" className={`text-[11px] font-bold ${muted}`}>
+                    Canlı Yayın Domaini (Vercel / Okul Adresi)
+                  </label>
+                  {isPreviewHost && (
+                    <span className="text-[10px] font-semibold text-[#15694B] dark:text-[#34D399]">
+                      AI Studio yerine Vercel kullanılıyor
+                    </span>
+                  )}
+                </div>
+                <input
+                  id="kiosk-public-origin"
+                  type="url"
+                  value={publicOriginInput}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPublicOriginInput(val);
+                    try {
+                      localStorage.setItem('kuantum_kiosk_public_origin', val.trim());
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  placeholder="https://kuantum-pro2.vercel.app/"
+                  className={`w-full h-8 px-2.5 rounded-lg border text-xs font-mono ${
+                    darkBoard
+                      ? 'bg-[#131B2E] border-[#263352] text-[#E2E8F0]'
+                      : 'bg-[#FAF9F6] border-[#D5D1C7] text-[#141926]'
+                  }`}
+                />
               </div>
 
               {cloudError && (

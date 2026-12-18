@@ -48,6 +48,7 @@ import {
   KIOSK_CLOUD_EVENT,
   loadKioskCloudSyncConfig,
   publishKioskBoardToCloud,
+  saveKioskCloudSyncConfig,
   subscribeKioskAuth,
 } from './services/kioskCloudSyncService';
 import { processUploadedLogoFile, resolveSchoolLogoUrl, SchoolInfoData } from './utils/schoolLogoUtils';
@@ -1320,7 +1321,8 @@ function App() {
       lockedCells, 
       unplacedCourses, 
       constraints,
-      dutyData 
+      dutyData,
+      kioskCloudBoardId: loadKioskCloudSyncConfig(activeSchoolId)?.boardId || ''
     };
   };
 
@@ -1632,6 +1634,17 @@ function App() {
         }
       }
 
+      if (typeof parsedData.kioskCloudBoardId === 'string' && /^[a-zA-Z0-9_-]{4,64}$/.test(parsedData.kioskCloudBoardId)) {
+        const currCfg = loadKioskCloudSyncConfig(activeSchoolId);
+        if (currCfg.boardId !== parsedData.kioskCloudBoardId) {
+          saveKioskCloudSyncConfig(activeSchoolId, {
+            ...currCfg,
+            boardId: parsedData.kioskCloudBoardId,
+          });
+        }
+      }
+
+      window.dispatchEvent(new CustomEvent(DUTY_SYNC_EVENT));
       setWorkspaceKey(prev => prev + 1);
     } else if (!silent) {
       showToast("Yedek dosyası formatı geçersiz veya boş.", "error");
