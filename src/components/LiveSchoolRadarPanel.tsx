@@ -20,6 +20,7 @@ import {
   formatLocalDateKey,
   getBellSchedule,
   getLiveClockStatus,
+  LiveRadarExternalOverrides,
   setTeacherAbsenceStatusInStorage,
 } from '../utils/liveSchoolRadarUtils';
 
@@ -30,6 +31,8 @@ interface LiveSchoolRadarPanelProps {
   classSchedules: SchedulesMap;
   schoolSettings: SchoolSettings;
   compact?: boolean;
+  readOnly?: boolean;
+  externalOverrides?: LiveRadarExternalOverrides;
   onOpenDutyPage?: () => void;
   onSelectEntity?: (type: 'teacher' | 'class', name: string) => void;
 }
@@ -41,6 +44,8 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
   classSchedules,
   schoolSettings,
   compact = false,
+  readOnly = false,
+  externalOverrides,
   onOpenDutyPage,
   onSelectEntity,
 }) => {
@@ -111,8 +116,9 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
         dayId: selectedDayObj?.id || 1,
         periodIndex: effectivePeriodIdx,
         dateKey: todayDateKey,
+        overrides: externalOverrides,
       }),
-    [teachers, classes, schedules, classSchedules, manualDayIdx, selectedDayObj, effectivePeriodIdx, todayDateKey, syncTick]
+    [teachers, classes, schedules, classSchedules, manualDayIdx, selectedDayObj, effectivePeriodIdx, todayDateKey, externalOverrides, syncTick]
   );
 
   const absentLessonsNeedingCover = useMemo(
@@ -271,7 +277,7 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
             })}
           </select>
 
-          {onOpenDutyPage && (
+          {!readOnly && onOpenDutyPage && (
             <button
               type="button"
               onClick={onOpenDutyPage}
@@ -283,85 +289,89 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
         </div>
       </div>
 
-      {/* Quick Morning Absence Strip + Instant Feedback */}
-      <div className="px-4 sm:px-5 py-2.5 border-b border-[#F0EFEA] dark:border-[#283246] bg-[#F7F6F2]/70 dark:bg-[#121722] flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold text-[#4B5263] dark:text-[#B4BED2] flex items-center gap-1.5">
-            <UserMinus className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
-            Hızlı Yoklama:
-          </span>
-          <select
-            aria-label="Gelmeyen Öğretmen Seç"
-            value={quickAbsentTeacher}
-            onChange={(e) => setQuickAbsentTeacher(e.target.value)}
-            className="h-8 px-2.5 rounded-lg bg-white dark:bg-[#161B26] border border-[#E6E3DC] dark:border-[#283246] text-xs font-medium text-[#141926] dark:text-[#F1F4F9] max-w-[200px]"
-          >
-            <option value="">Öğretmen seçin...</option>
-            {teachers.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Mazeret Durumu"
-            value={quickAbsentReason}
-            onChange={(e) => setQuickAbsentReason(e.target.value)}
-            className="h-8 px-2 rounded-lg bg-white dark:bg-[#161B26] border border-[#E6E3DC] dark:border-[#283246] text-xs font-medium text-[#141926] dark:text-[#F1F4F9]"
-          >
-            <option value="raporlu">Raporlu</option>
-            <option value="izinli">İzinli</option>
-            <option value="görevli">Görevli</option>
-          </select>
-          <button
-            type="button"
-            disabled={!quickAbsentTeacher}
-            onClick={handleQuickMarkAbsent}
-            className="h-8 px-3 rounded-lg bg-[#26356B] hover:bg-[#1B2652] disabled:opacity-45 text-white text-xs font-semibold cursor-pointer touch-manipulation"
-          >
-            İşaretle
-          </button>
-          {snapshot.absentTeachersToday.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 ml-1">
-              {snapshot.absentTeachersToday.map((a) => (
-                <span
-                  key={a.teacherName}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FEF2F2] dark:bg-[#2D1619] border border-[#F5C6C6] dark:border-[#6B262E] text-[11px] font-semibold text-[#B91C1C] dark:text-[#FCA5A5]"
-                >
-                  <span>{a.teacherName}</span>
-                  <span className="opacity-75">({a.reason})</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTeacherAbsenceStatusInStorage(todayDateKey, a.teacherName, 'aktif');
-                      setSyncTick((t) => t + 1);
-                    }}
-                    className="ml-0.5 hover:underline cursor-pointer"
-                    title="Aktif olarak geri al"
-                  >
-                    ×
-                  </button>
-                </span>
+      {/* Quick Morning Absence Strip + Instant Feedback (hidden in readOnly kiosk mode) */}
+      {!readOnly && (
+        <div className="px-4 sm:px-5 py-2.5 border-b border-[#F0EFEA] dark:border-[#283246] bg-[#F7F6F2]/70 dark:bg-[#121722] flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold text-[#4B5263] dark:text-[#B4BED2] flex items-center gap-1.5">
+              <UserMinus className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
+              Hızlı Yoklama:
+            </span>
+            <select
+              aria-label="Gelmeyen Öğretmen Seç"
+              value={quickAbsentTeacher}
+              onChange={(e) => setQuickAbsentTeacher(e.target.value)}
+              className="h-8 px-2.5 rounded-lg bg-white dark:bg-[#161B26] border border-[#E6E3DC] dark:border-[#283246] text-xs font-medium text-[#141926] dark:text-[#F1F4F9] max-w-[200px]"
+            >
+              <option value="">Öğretmen seçin...</option>
+              {teachers.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
               ))}
+            </select>
+            <select
+              aria-label="Mazeret Durumu"
+              value={quickAbsentReason}
+              onChange={(e) => setQuickAbsentReason(e.target.value)}
+              className="h-8 px-2 rounded-lg bg-white dark:bg-[#161B26] border border-[#E6E3DC] dark:border-[#283246] text-xs font-medium text-[#141926] dark:text-[#F1F4F9]"
+            >
+              <option value="raporlu">Raporlu</option>
+              <option value="izinli">İzinli</option>
+              <option value="görevli">Görevli</option>
+            </select>
+            <button
+              type="button"
+              disabled={!quickAbsentTeacher}
+              onClick={handleQuickMarkAbsent}
+              className="h-8 px-3 rounded-lg bg-[#26356B] hover:bg-[#1B2652] disabled:opacity-45 text-white text-xs font-semibold cursor-pointer touch-manipulation"
+            >
+              İşaretle
+            </button>
+            {snapshot.absentTeachersToday.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 ml-1">
+                {snapshot.absentTeachersToday.map((a) => (
+                  <span
+                    key={a.teacherName}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FEF2F2] dark:bg-[#2D1619] border border-[#F5C6C6] dark:border-[#6B262E] text-[11px] font-semibold text-[#B91C1C] dark:text-[#FCA5A5]"
+                  >
+                    <span>{a.teacherName}</span>
+                    <span className="opacity-75">({a.reason})</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTeacherAbsenceStatusInStorage(todayDateKey, a.teacherName, 'aktif');
+                        setSyncTick((t) => t + 1);
+                      }}
+                      className="ml-0.5 hover:underline cursor-pointer"
+                      title="Aktif olarak geri al"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {statusFeedback && (
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15694B] dark:text-[#34D399]">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{statusFeedback}</span>
             </div>
           )}
         </div>
-
-        {statusFeedback && (
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15694B] dark:text-[#34D399]">
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span>{statusFeedback}</span>
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Sub-Tabs & Instant Search */}
       <div className="px-4 sm:px-5 py-2.5 border-b border-[#ECE9E2] dark:border-[#283246] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-1 bg-[#F0EFEA] dark:bg-[#1D2433] p-1 rounded-xl w-full sm:w-auto overflow-x-auto no-scrollbar">
           {[
             { id: 'classes' as const, label: 'Şu An Derste', count: snapshot.activeClasses.length, icon: Users },
-            { id: 'free' as const, label: 'Boşta / Vekil Adayı', count: filteredFreeTeachers.length, icon: UserCheck },
-            { id: 'fairness' as const, label: 'Aylık Vekalet Adaleti', count: snapshot.fairnessList.filter((f) => f.monthCount > 0).length, icon: Scale },
+            { id: 'free' as const, label: readOnly ? 'Boşta Öğretmenler' : 'Boşta / Vekil Adayı', count: filteredFreeTeachers.length, icon: UserCheck },
+            ...(!readOnly
+              ? [{ id: 'fairness' as const, label: 'Aylık Vekalet Adaleti', count: snapshot.fairnessList.filter((f) => f.monthCount > 0).length, icon: Scale }]
+              : []),
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeSubTab === tab.id;
@@ -469,6 +479,10 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
                             <ShieldCheck className="w-3.5 h-3.5" />
                             Vekil: {entry.coverTeacher}
                           </span>
+                        ) : readOnly ? (
+                          <span className="text-[11px] font-semibold text-[#B91C1C] dark:text-[#FCA5A5]">
+                            Vekil Bekliyor
+                          </span>
                         ) : (
                           <select
                             aria-label={`${entry.className} için vekil seç`}
@@ -523,11 +537,13 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
                         {ft.teacherName}
                       </div>
                       <div className="text-[11px] text-[#717889] dark:text-[#8290A8] mt-0.5 tabular-nums">
-                        Bugün {ft.todayLessonCount} ders · Bu ay {ft.monthlyCoverCount} vekalet
+                        {readOnly
+                          ? `Bugün ${ft.todayLessonCount} ders`
+                          : `Bugün ${ft.todayLessonCount} ders · Bu ay ${ft.monthlyCoverCount} vekalet`}
                       </div>
                     </button>
                     <div className="flex items-center gap-1 shrink-0">
-                      {idx < 3 && (
+                      {!readOnly && idx < 3 && (
                         <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#EDF0FA] dark:bg-[#1E2845] text-[#26356B] dark:text-[#8EA4F4] text-[10px] font-bold">
                           <Zap className="w-2.5 h-2.5" />
                           Öneri
@@ -547,7 +563,7 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
                     </div>
                   )}
 
-                  {absentLessonsNeedingCover.length > 0 && (
+                  {!readOnly && absentLessonsNeedingCover.length > 0 && (
                     <div className="mt-2 pt-2 border-t border-[#ECE9E2]/80 dark:border-[#283246] flex flex-wrap gap-1">
                       {absentLessonsNeedingCover.slice(0, 2).map((need) => (
                         <button
@@ -567,7 +583,7 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
           )
         )}
 
-        {activeSubTab === 'fairness' && (
+        {!readOnly && activeSubTab === 'fairness' && (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs text-[#717889] dark:text-[#8290A8] pb-1">
               <span>Bu ayki toplam vekalet ders dağılımı (düşükten yükseğe adalet kontrolü)</span>

@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Link2,
   Maximize2,
   Megaphone,
   Minimize2,
@@ -38,7 +39,9 @@ import {
 import { CoverAcknowledgement, SchoolAnnouncement } from '../types/saas';
 import { SchoolSettings } from '../types/workerMessages';
 import { DUTY_SYNC_EVENT } from '../utils/liveSchoolRadarUtils';
+import { notifyKioskLiveChannels } from '../utils/kioskShareUtils';
 import { LiveSchoolRadarPanel } from './LiveSchoolRadarPanel';
+import { KioskShareModal } from './KioskShareModal';
 
 interface StaffroomKioskModalProps {
   isOpen: boolean;
@@ -160,6 +163,7 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
   });
   const [coverFilter, setCoverFilter] = useState<'all' | 'pending' | 'ack'>('all');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
   const [showNewAnnForm, setShowNewAnnForm] = useState(false);
   const [annTitle, setAnnTitle] = useState('');
@@ -208,9 +212,18 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
       setNow(new Date());
     }, 1000);
 
-    const onAnnUpdate = () => setAnnouncements(loadAnnouncements(schoolId));
-    const onAckUpdate = () => setCoverAcks(loadCoverAcknowledgements(schoolId));
-    const onDutySync = () => setDutySyncTick((t) => t + 1);
+    const onAnnUpdate = () => {
+      setAnnouncements(loadAnnouncements(schoolId));
+      notifyKioskLiveChannels();
+    };
+    const onAckUpdate = () => {
+      setCoverAcks(loadCoverAcknowledgements(schoolId));
+      notifyKioskLiveChannels();
+    };
+    const onDutySync = () => {
+      setDutySyncTick((t) => t + 1);
+      notifyKioskLiveChannels();
+    };
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.fullscreenElement) {
@@ -841,6 +854,16 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
 
         {/* Right Controls — Single-Line, High-Contrast Affordances */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowShareModal(true)}
+            className="min-h-[40px] px-3.5 rounded-xl bg-[#26356B] hover:bg-[#1D2A57] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors shadow-2xs"
+            title="Öğretmenler odası TV ve telefonları için salt okunur link & QR oluştur"
+          >
+            <Link2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Link / Yansıt</span>
+          </button>
+
           <button
             type="button"
             onClick={handleToggleTvScale}
@@ -1645,6 +1668,24 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
         </div>
         )}
       </main>
+
+      <KioskShareModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        schoolId={schoolId}
+        schoolName={schoolName || 'Okul Çalışma Alanı'}
+        academicYear={academicYear}
+        totalTeachers={totalTeachers}
+        teachers={resolvedTeachers}
+        classes={resolvedClasses}
+        schoolSettings={resolvedSchoolSettings}
+        activeDays={activeDays}
+        periods={periods}
+        periodTimes={periodTimes}
+        teacherSchedules={teacherSchedules}
+        classSchedules={classSchedules}
+        darkBoard={darkBoard}
+      />
     </div>
   );
 };

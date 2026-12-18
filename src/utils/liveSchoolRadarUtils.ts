@@ -214,14 +214,14 @@ export function getLiveClockStatus(
   };
 }
 
-interface ParsedRadarCell {
+export interface ParsedRadarCell {
   subject: string;
   teachers: string[];
   classes: string[];
   rooms: string[];
 }
 
-function parseRadarCell(raw: unknown): ParsedRadarCell | null {
+export function parseRadarCell(raw: unknown): ParsedRadarCell | null {
   if (!raw) return null;
 
   if (typeof raw === 'object') {
@@ -392,6 +392,11 @@ export function assignLiveCoverToStorage(params: {
     localStorage.setItem('ataturk_cover_assignments', JSON.stringify(covers));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(DUTY_SYNC_EVENT));
+      if ('BroadcastChannel' in window) {
+        const ch = new BroadcastChannel('kuantum_kiosk_live_v1');
+        ch.postMessage({ type: 'refresh', ts: Date.now() });
+        ch.close();
+      }
     }
   } catch {
     // ignore
@@ -410,10 +415,21 @@ export function setTeacherAbsenceStatusInStorage(dateKey: string, teacherName: s
     localStorage.setItem('ataturk_teacher_statuses', JSON.stringify(statuses));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(DUTY_SYNC_EVENT));
+      if ('BroadcastChannel' in window) {
+        const ch = new BroadcastChannel('kuantum_kiosk_live_v1');
+        ch.postMessage({ type: 'refresh', ts: Date.now() });
+        ch.close();
+      }
     }
   } catch {
     // ignore
   }
+}
+
+export interface LiveRadarExternalOverrides {
+  teacherStatuses?: Record<string, string>;
+  coverAssignments?: Record<string, string>;
+  dutyTeachersMap?: Map<string, string>;
 }
 
 export function computeLiveSchoolSnapshot(params: {
@@ -425,6 +441,7 @@ export function computeLiveSchoolSnapshot(params: {
   dayId: number; // 1=Mon..7=Sun
   periodIndex: number; // 0-based
   dateKey?: string;
+  overrides?: LiveRadarExternalOverrides;
 }): {
   activeClasses: LiveActiveClassEntry[];
   freeTeachers: LiveFreeTeacherEntry[];
@@ -432,10 +449,10 @@ export function computeLiveSchoolSnapshot(params: {
   absentTeachersToday: Array<{ teacherName: string; reason: string }>;
 } {
   const dateKey = params.dateKey || formatLocalDateKey();
-  const statuses = readJson<Record<string, string>>('ataturk_teacher_statuses', {});
-  const covers = readJson<Record<string, string>>('ataturk_cover_assignments', {});
-  const dutyTeachersMap = getDutyTeachersForDay(params.dayId);
-  const monthlyCounts = getMonthlyCoverCounts(dateKey.slice(0, 7));
+  const statuses = params.overrides?.teacherStatuses ?? readJson<Record<string, string>>('ataturk_teacher_statuses', {});
+  const covers = params.overrides?.coverAssignments ?? readJson<Record<string, string>>('ataturk_cover_assignments', {});
+  const dutyTeachersMap = params.overrides?.dutyTeachersMap ?? getDutyTeachersForDay(params.dayId);
+  const monthlyCounts = params.overrides?.coverAssignments ? {} : getMonthlyCoverCounts(dateKey.slice(0, 7));
 
   const todayCoverCounts: Record<string, number> = {};
   Object.entries(covers).forEach(([slotKey, coverT]) => {
