@@ -410,7 +410,9 @@ export const StandaloneKioskPage: React.FC<StandaloneKioskPageProps> = ({ mode }
     const coverAssignments: Record<string, string> = {};
     (payload.coverRows || []).forEach((r) => {
       if (r.coverTeacher) {
-        coverAssignments[`${payload.dateIso}_${r.absentTeacher}_${r.period}`] = r.coverTeacher;
+        const pIdx = payload.periods.indexOf(r.period);
+        const resolvedIdx = pIdx >= 0 ? pIdx : Math.max(0, r.period - 1);
+        coverAssignments[`${payload.dateIso}_${r.absentTeacher}_${resolvedIdx}`] = r.coverTeacher;
       }
     });
 
@@ -425,6 +427,7 @@ export const StandaloneKioskPage: React.FC<StandaloneKioskPageProps> = ({ mode }
       teacherStatuses,
       coverAssignments,
       dutyTeachersMap,
+      dutyDateKey: payload.dateIso,
     };
 
     return {
@@ -1114,20 +1117,7 @@ export const StandaloneKioskPage: React.FC<StandaloneKioskPageProps> = ({ mode }
                               {assigned.map((teacher) => {
                                 const absentSt = payload.absentStatusMap?.[teacher];
                                 return (
-                                  <div key={teacher} className="flex items-center gap-2.5 min-w-0">
-                                    <span
-                                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
-                                        absentSt
-                                          ? darkBoard
-                                            ? 'bg-[#4C1D24] text-[#FDA4AF]'
-                                            : 'bg-[#FEE2E2] text-[#B91C1C]'
-                                          : darkBoard
-                                            ? 'bg-[#1E2B45] text-[#CBD5E1]'
-                                            : 'bg-[#F0EFEA] text-[#26356B]'
-                                      }`}
-                                    >
-                                      {getInitials(teacher)}
-                                    </span>
+                                  <div key={teacher} className="flex items-center gap-2 min-w-0">
                                     <span
                                       className={`font-bold truncate ${
                                         absentSt ? 'line-through opacity-75' : ''

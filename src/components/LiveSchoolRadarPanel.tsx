@@ -62,10 +62,12 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
     const id = window.setInterval(() => setNow(new Date()), 30000);
     const onSync = () => setSyncTick((t) => t + 1);
     window.addEventListener(DUTY_SYNC_EVENT, onSync);
+    window.addEventListener('ataturk_duty_saved', onSync);
     window.addEventListener('storage', onSync);
     return () => {
       window.clearInterval(id);
       window.removeEventListener(DUTY_SYNC_EVENT, onSync);
+      window.removeEventListener('ataturk_duty_saved', onSync);
       window.removeEventListener('storage', onSync);
     };
   }, []);
@@ -103,7 +105,20 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
   const selectedDayObj = activeDays[manualDayIdx] || activeDays[0];
   const maxPeriods = selectedDayObj?.periods || bellSlots.length || 8;
   const effectivePeriodIdx = Math.min(manualPeriodIdx, Math.max(0, maxPeriods - 1));
-  const todayDateKey = formatLocalDateKey(now);
+
+  // Resolve exact YYYY-MM-DD for the selected weekday in the current week
+  // (today when viewing today; matching weekday date when previewing another day)
+  const selectedDateKey = useMemo(() => {
+    const jsDay = now.getDay();
+    const todayDayId = jsDay === 0 ? 7 : jsDay;
+    const targetDayId = selectedDayObj?.id || todayDayId;
+    if (targetDayId === todayDayId) {
+      return formatLocalDateKey(now);
+    }
+    const diff = targetDayId - todayDayId;
+    const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
+    return formatLocalDateKey(targetDate);
+  }, [now, selectedDayObj]);
 
   const snapshot = useMemo(
     () =>
@@ -115,10 +130,10 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
         dayIndex: manualDayIdx,
         dayId: selectedDayObj?.id || 1,
         periodIndex: effectivePeriodIdx,
-        dateKey: todayDateKey,
+        dateKey: selectedDateKey,
         overrides: externalOverrides,
       }),
-    [teachers, classes, schedules, classSchedules, manualDayIdx, selectedDayObj, effectivePeriodIdx, todayDateKey, externalOverrides, syncTick]
+    [teachers, classes, schedules, classSchedules, manualDayIdx, selectedDayObj, effectivePeriodIdx, selectedDateKey, externalOverrides, syncTick]
   );
 
   const absentLessonsNeedingCover = useMemo(
@@ -134,6 +149,7 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
         c.className.toLocaleLowerCase('tr-TR').includes(q) ||
         c.teacherName.toLocaleLowerCase('tr-TR').includes(q) ||
         c.subject.toLocaleLowerCase('tr-TR').includes(q) ||
+        (c.coverTeacher || '').toLocaleLowerCase('tr-TR').includes(q) ||
         (c.room || '').toLocaleLowerCase('tr-TR').includes(q)
     );
   }, [snapshot.activeClasses, searchQuery]);
@@ -156,9 +172,9 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
 
   const handleQuickAssignCover = (absentTeacher: string, coverTeacher: string) => {
     assignLiveCoverToStorage({
-      dateKey: todayDateKey,
+      dateKey: selectedDateKey,
       absentTeacher,
-      periodNumber: effectivePeriodIdx + 1,
+      periodIndex: effectivePeriodIdx,
       coverTeacher,
     });
     setSyncTick((t) => t + 1);
@@ -167,9 +183,9 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
 
   const handleQuickMarkAbsent = () => {
     if (!quickAbsentTeacher) return;
-    setTeacherAbsenceStatusInStorage(todayDateKey, quickAbsentTeacher, quickAbsentReason);
+    setTeacherAbsenceStatusInStorage(selectedDateKey, quickAbsentTeacher, quickAbsentReason);
     setSyncTick((t) => t + 1);
-    showToast(`${quickAbsentTeacher} bugün ${quickAbsentReason} olarak işaretlendi.`);
+    showToast(`${quickAbsentTeacher} ${quickAbsentReason} olarak işaretlendi.`);
     setQuickAbsentTeacher('');
   };
 
@@ -340,7 +356,7 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setTeacherAbsenceStatusInStorage(todayDateKey, a.teacherName, 'aktif');
+                        setTeacherAbsenceStatusInStorage(selectedDateKey, a.teacherName, 'aktif');
                         setSyncTick((t) => t + 1);
                       }}
                       className="ml-0.5 hover:underline cursor-pointer"
@@ -448,10 +464,17 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
                     </button>
 
                     {entry.isAbsent ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#B91C1C] text-white shrink-0">
-                        <AlertTriangle className="w-3 h-3" />
-                        {entry.absenceReason || 'Yok'}
-                      </span>
+                      entry.coverTeacher ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#B45309] text-white shrink-0">
+                          <ShieldCheck className="w-3 h-3" />
+                          Vekaletli
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#B91C1C] text-white shrink-0">
+                          <AlertTriangle className="w-3 h-3" />
+                          {entry.absenceReason || 'Yok'}
+                        </span>
+                      )
                     ) : (
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#EDF6F0] dark:bg-[#0F2922] text-[#15694B] dark:text-[#34D399] shrink-0">
                         Derste
@@ -489,7 +512,7 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
                             defaultValue=""
                             onChange={(e) => {
                               if (e.target.value) {
-                                handleQuickAssignCover(entry.teacherName, e.target.value);
+                                handleQuickAssignCover(entry.absentTeacherName || entry.teacherName, e.target.value);
                               }
                             }}
                             className="h-7 px-2 rounded-lg bg-white dark:bg-[#161B26] border border-[#D5D0C5] dark:border-[#37435C] text-[11px] font-semibold text-[#141926] dark:text-[#F1F4F9] max-w-[145px]"
@@ -569,7 +592,7 @@ export const LiveSchoolRadarPanel: React.FC<LiveSchoolRadarPanelProps> = ({
                         <button
                           key={`${need.className}_${need.teacherName}`}
                           type="button"
-                          onClick={() => handleQuickAssignCover(need.teacherName, ft.teacherName)}
+                          onClick={() => handleQuickAssignCover(need.absentTeacherName || need.teacherName, ft.teacherName)}
                           className="px-2 py-1 rounded-lg bg-[#26356B] hover:bg-[#1B2652] text-white text-[10.5px] font-semibold cursor-pointer touch-manipulation"
                         >
                           {need.className} Dersine Ata

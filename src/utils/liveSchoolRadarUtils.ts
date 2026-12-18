@@ -1,4 +1,10 @@
 import { SchedulesMap, SchoolSettings } from '../types/workerMessages';
+import {
+  getAcademicWeekIndex,
+  getDefaultAcademicYearStart,
+  getShiftedTeachersForDay,
+  parseDateLocal,
+} from './dutyRotationUtils';
 
 export interface BellPeriodSlot {
   periodNumber: number; // 1-based
@@ -20,6 +26,7 @@ export interface LiveActiveClassEntry {
   className: string;
   subject: string;
   teacherName: string;
+  absentTeacherName?: string;
   room: string;
   isAbsent: boolean;
   absenceReason?: string;
@@ -328,25 +335,124 @@ export function parseRadarCell(raw: unknown): ParsedRadarCell | null {
   };
 }
 
-export function getDutyTeachersForDay(dayId: number): Map<string, string> {
-  const result = new Map<string, string>();
+function isAbsentStatusValue(st: unknown): boolean {
+  if (typeof st !== 'string') return false;
+  const trimmed = st.trim();
+  if (!trimmed) return false;
+  const lower = trimmed.toLocaleLowerCase('tr-TR');
+  return lower !== 'aktif' && lower !== 'görevde' && lower !== 'mevcut' && lower !== 'active';
+}
 
-  // 1. Primary DutyManager storage: { "${location}_${dayId}": string[] }
+function stripAdminSuffix(name: string): string {
+  return String(name || '')
+    .replace(/\s*\(İdareci\)\s*$/i, '')
+    .trim();
+}
+
+function isActualRadarLesson(raw: unknown): boolean {
+  if (!raw) return false;
+  if (typeof raw === 'string') {
+    const cleaned = raw.replace(/\|LOCKED$/i, '').trim();
+    if (!cleaned) return false;
+    if (cleaned.startsWith('{')) {
+      try {
+        const card = JSON.parse(cleaned);
+        if (card && typeof card === 'object') {
+          if (Array.isArray(card.classes) && card.classes.length > 0) return true;
+          if (card.cls || card.className || card.class) return true;
+          if (Array.isArray(card.items) && card.items.length > 0) return true;
+          return false;
+        }
+      } catch {
+        return true;
+      }
+    }
+    return true;
+  }
+  if (typeof raw === 'object') {
+    const card = raw as Record<string, any>;
+    if (Array.isArray(card.classes) && card.classes.length > 0) return true;
+    if (card.cls || card.className || card.class) return true;
+    if (Array.isArray(card.items) && card.items.length > 0) return true;
+    return false;
+  }
+  return false;
+}
+
+export function getDutyTeachersForDay(dayId: number, dateOrKey?: Date | string): Map<string, string> {
+  const result = new Map<string, string>();
+  const targetDate = dateOrKey ? parseDateLocal(dateOrKey) : new Date();
+
+  const locations = readJson<string[]>('ataturk_duty_locations', []);
   const assignments = readJson<Record<string, string[]>>('ataturk_duty_assignments', {});
+  const adminRoles = readJson<Record<string, string>>('ataturk_admin_roles', {});
+  const principalName = (() => {
+    try {
+      return typeof localStorage !== 'undefined' ? (localStorage.getItem('ataturk_principal_name') || '') : '';
+    } catch {
+      return '';
+    }
+  })();
+  const rotateTeachersRaw = (() => {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage.getItem('ataturk_duty_rotate_teachers') : null;
+    } catch {
+      return null;
+    }
+  })();
+  const rotateTeachers = rotateTeachersRaw !== null ? rotateTeachersRaw === 'true' : true;
+  const academicStartRaw = (() => {
+    try {
+      return typeof localStorage !== 'undefined' ? (localStorage.getItem('ataturk_duty_academic_start_date') || '') : '';
+    } catch {
+      return '';
+    }
+  })();
+  const academicYearStartDate = academicStartRaw || getDefaultAcademicYearStart(targetDate);
+
+  const isPrincipal = (name: string) => {
+    if (!name) return false;
+    const n = name.trim().toLocaleLowerCase('tr-TR');
+    if (principalName && n === principalName.trim().toLocaleLowerCase('tr-TR')) return true;
+    return adminRoles[name] === 'Okul Müdürü';
+  };
+
+  // 1. Primary rotated DutyManager schedule (matches DutySummaryTab & Dijital Pano 1:1)
+  if (locations.length > 0) {
+    const weekIndex = getAcademicWeekIndex(targetDate, academicYearStartDate);
+    const shifted = getShiftedTeachersForDay({
+      dutyLocations: locations,
+      dutyAssignments: assignments,
+      weekDayId: dayId,
+      weekIndex,
+      rotateTeachers,
+      isPrincipal,
+    });
+    locations.forEach((loc, idx) => {
+      (shifted[idx] || []).forEach((t) => {
+        if (typeof t === 'string' && t.trim()) {
+          result.set(t.trim(), loc);
+        }
+      });
+    });
+    if (result.size > 0) return result;
+  }
+
+  // 2. Direct unrotated fallback when locations array isn't stored separately
   const suffix = `_${dayId}`;
   Object.entries(assignments).forEach(([key, val]) => {
     if (!key.endsWith(suffix)) return;
     const location = key.slice(0, -suffix.length);
     if (Array.isArray(val)) {
       val.forEach((t) => {
-        if (typeof t === 'string' && t.trim()) result.set(t.trim(), location);
+        if (typeof t === 'string' && t.trim() && !isPrincipal(t)) result.set(t.trim(), location);
       });
     }
   });
 
   if (result.size > 0) return result;
 
-  // 2. Legacy fallback key if present
+  // 3. Legacy fallback key if present
   const dutyMap = readJson<Record<string, Record<string, string[] | string>>>('ataturk_duty_schedule', {});
   const dayData = dutyMap[String(dayId)] || (dutyMap as any)[dayId];
   if (!dayData || typeof dayData !== 'object') return result;
@@ -354,9 +460,9 @@ export function getDutyTeachersForDay(dayId: number): Map<string, string> {
   Object.entries(dayData).forEach(([location, val]) => {
     if (Array.isArray(val)) {
       val.forEach((t) => {
-        if (typeof t === 'string' && t.trim()) result.set(t.trim(), location);
+        if (typeof t === 'string' && t.trim() && !isPrincipal(t)) result.set(t.trim(), location);
       });
-    } else if (typeof val === 'string' && val.trim()) {
+    } else if (typeof val === 'string' && val.trim() && !isPrincipal(val)) {
       result.set(val.trim(), location);
     }
   });
@@ -369,8 +475,8 @@ export function getMonthlyCoverCounts(yearMonthPrefix?: string): Record<string, 
   const counts: Record<string, number> = {};
   Object.entries(covers).forEach(([slotKey, coverTeacher]) => {
     if (!slotKey.startsWith(prefix) || typeof coverTeacher !== 'string' || !coverTeacher.trim()) return;
-    const t = coverTeacher.trim();
-    counts[t] = (counts[t] || 0) + 1;
+    const t = stripAdminSuffix(coverTeacher);
+    if (t) counts[t] = (counts[t] || 0) + 1;
   });
   return counts;
 }
@@ -378,11 +484,16 @@ export function getMonthlyCoverCounts(yearMonthPrefix?: string): Record<string, 
 export function assignLiveCoverToStorage(params: {
   dateKey: string;
   absentTeacher: string;
-  periodNumber: number; // 1-based
+  periodIndex?: number; // 0-based (matches DutyManager & DutySummaryTab key format)
+  periodNumber?: number; // legacy 1-based fallback
   coverTeacher: string;
 }) {
   const covers = readJson<Record<string, string>>('ataturk_cover_assignments', {});
-  const key = `${params.dateKey}_${params.absentTeacher}_${params.periodNumber}`;
+  const resolvedPeriodIdx =
+    typeof params.periodIndex === 'number'
+      ? Math.max(0, params.periodIndex)
+      : Math.max(0, (params.periodNumber ?? 1) - 1);
+  const key = `${params.dateKey}_${params.absentTeacher}_${resolvedPeriodIdx}`;
   if (!params.coverTeacher.trim()) {
     delete covers[key];
   } else {
@@ -430,6 +541,7 @@ export interface LiveRadarExternalOverrides {
   teacherStatuses?: Record<string, string>;
   coverAssignments?: Record<string, string>;
   dutyTeachersMap?: Map<string, string>;
+  dutyDateKey?: string;
 }
 
 export function computeLiveSchoolSnapshot(params: {
@@ -439,7 +551,7 @@ export function computeLiveSchoolSnapshot(params: {
   classSchedules: SchedulesMap;
   dayIndex: number; // 0-based index into schedules[entity][dayIndex]
   dayId: number; // 1=Mon..7=Sun
-  periodIndex: number; // 0-based
+  periodIndex: number; // 0-based (0 = 1. Ders, 1 = 2. Ders, ...)
   dateKey?: string;
   overrides?: LiveRadarExternalOverrides;
 }): {
@@ -449,25 +561,41 @@ export function computeLiveSchoolSnapshot(params: {
   absentTeachersToday: Array<{ teacherName: string; reason: string }>;
 } {
   const dateKey = params.dateKey || formatLocalDateKey();
-  const statuses = params.overrides?.teacherStatuses ?? readJson<Record<string, string>>('ataturk_teacher_statuses', {});
-  const covers = params.overrides?.coverAssignments ?? readJson<Record<string, string>>('ataturk_cover_assignments', {});
-  const dutyTeachersMap = params.overrides?.dutyTeachersMap ?? getDutyTeachersForDay(params.dayId);
+  const statuses =
+    params.overrides?.teacherStatuses ?? readJson<Record<string, any>>('ataturk_teacher_statuses', {});
+  const covers =
+    params.overrides?.coverAssignments ?? readJson<Record<string, string>>('ataturk_cover_assignments', {});
+  const dutyTeachersMap = params.overrides?.dutyTeachersMap
+    ? !params.overrides.dutyDateKey || params.overrides.dutyDateKey === dateKey
+      ? params.overrides.dutyTeachersMap
+      : new Map<string, string>()
+    : getDutyTeachersForDay(params.dayId, dateKey);
   const monthlyCounts = params.overrides?.coverAssignments ? {} : getMonthlyCoverCounts(dateKey.slice(0, 7));
 
   const todayCoverCounts: Record<string, number> = {};
   Object.entries(covers).forEach(([slotKey, coverT]) => {
-    if (!slotKey.startsWith(`${dateKey}_`) || !coverT?.trim()) return;
-    const t = coverT.trim();
-    todayCoverCounts[t] = (todayCoverCounts[t] || 0) + 1;
+    if (!slotKey.startsWith(`${dateKey}_`) || typeof coverT !== 'string' || !coverT.trim()) return;
+    const t = stripAdminSuffix(coverT);
+    if (t) todayCoverCounts[t] = (todayCoverCounts[t] || 0) + 1;
   });
 
+  // Match DutySummaryTab & StaffroomKioskModal: support both flat `${dateKey}_${teacher}` and nested `[dateKey][teacher]`
   const absentSet = new Map<string, string>();
-  params.teachers.forEach((t) => {
-    const st = statuses[`${dateKey}_${t}`];
-    if (st && st !== 'aktif') {
-      absentSet.set(t, st);
+  const datePrefix = `${dateKey}_`;
+  Object.entries(statuses || {}).forEach(([k, val]) => {
+    if (k.startsWith(datePrefix) && isAbsentStatusValue(val)) {
+      const tName = k.slice(datePrefix.length);
+      if (tName) absentSet.set(tName, String(val).trim());
     }
   });
+  const nestedDay = (statuses as Record<string, any>)?.[dateKey];
+  if (nestedDay && typeof nestedDay === 'object') {
+    Object.entries(nestedDay).forEach(([tName, val]) => {
+      if (tName && isAbsentStatusValue(val) && !absentSet.has(tName)) {
+        absentSet.set(tName, String(val).trim());
+      }
+    });
+  }
 
   // Build teacher-at-period lookup to find exact teacher for each class
   const classTeacherAtSlot = new Map<
@@ -479,7 +607,7 @@ export function computeLiveSchoolSnapshot(params: {
   params.teachers.forEach((t) => {
     const dayRow = params.schedules?.[t]?.[params.dayIndex];
     const cell = dayRow?.[params.periodIndex];
-    if (cell && String(cell).trim()) {
+    if (isActualRadarLesson(cell)) {
       busyTeachersNow.add(t);
       const parsed = parseRadarCell(cell);
       if (!parsed) return;
@@ -510,7 +638,8 @@ export function computeLiveSchoolSnapshot(params: {
   params.classes.forEach((cls) => {
     const fromTeacher = classTeacherAtSlot.get(cls);
     const clsCell = params.classSchedules?.[cls]?.[params.dayIndex]?.[params.periodIndex] || '';
-    if (!fromTeacher && !String(clsCell).trim()) return;
+    const hasClsCell = Boolean(clsCell && String(clsCell).trim());
+    if (!fromTeacher && !hasClsCell) return;
 
     const parsedCls = parseRadarCell(clsCell);
     const teacherList =
@@ -524,31 +653,47 @@ export function computeLiveSchoolSnapshot(params: {
       (parsedCls && parsedCls.rooms.length > 0 ? parsedCls.rooms.join(', ') : '') ||
       fromTeacher?.room ||
       '';
-    const absentTarget = teacherList.find((t) => absentSet.has(t)) || primaryTeacher;
+
+    // Lookup cover using 0-based params.periodIndex (exact match with DutyManager & DutySummaryTab)
+    const absentTeachersInSlot = teacherList.filter((t) => absentSet.has(t));
+    const absentTarget =
+      absentTeachersInSlot.find((t) => Boolean((covers[`${dateKey}_${t}_${params.periodIndex}`] || '').trim())) ||
+      absentTeachersInSlot[0] ||
+      primaryTeacher;
     const isAbsent = Boolean(absentTarget && absentSet.has(absentTarget));
-    const coverKey = `${dateKey}_${absentTarget || teacherName}_${params.periodIndex + 1}`;
-    const coverTeacher = covers[coverKey] || '';
+    const coverKey = `${dateKey}_${absentTarget || teacherName}_${params.periodIndex}`;
+    const coverTeacher = isAbsent ? (covers[coverKey] || '').trim() : '';
 
     activeClasses.push({
       className: cls,
       subject,
       teacherName,
+      absentTeacherName: isAbsent ? absentTarget : undefined,
       room,
       isAbsent,
-      absenceReason: absentTarget ? absentSet.get(absentTarget) : undefined,
+      absenceReason: isAbsent && absentTarget ? absentSet.get(absentTarget) : undefined,
       coverTeacher: coverTeacher || undefined,
       rawCell: fromTeacher?.raw || String(clsCell),
     });
   });
 
-  // Also count teachers currently covering someone else at this exact period
+  // Mark teachers currently covering another class during THIS exact 0-based periodIndex as busy
+  const periodSuffix = `_${params.periodIndex}`;
   Object.entries(covers).forEach(([slotKey, coverT]) => {
     if (
-      slotKey.startsWith(`${dateKey}_`) &&
-      slotKey.endsWith(`_${params.periodIndex + 1}`) &&
-      coverT?.trim()
+      typeof coverT === 'string' &&
+      coverT.trim() &&
+      slotKey.startsWith(datePrefix) &&
+      slotKey.endsWith(periodSuffix)
     ) {
-      busyTeachersNow.add(coverT.trim());
+      const slotTeacher = slotKey.slice(datePrefix.length, -periodSuffix.length);
+      // Only mark busy if the covered teacher is actually absent on this date
+      if (!slotTeacher || absentSet.has(slotTeacher)) {
+        const trimmed = coverT.trim();
+        busyTeachersNow.add(trimmed);
+        const stripped = stripAdminSuffix(trimmed);
+        if (stripped) busyTeachersNow.add(stripped);
+      }
     }
   });
 
@@ -559,7 +704,7 @@ export function computeLiveSchoolSnapshot(params: {
     const dayRow = params.schedules?.[t]?.[params.dayIndex] || [];
     const filledIndices: number[] = [];
     dayRow.forEach((c, idx) => {
-      if (c && c.trim()) filledIndices.push(idx);
+      if (isActualRadarLesson(c)) filledIndices.push(idx);
     });
     const todayLessonCount = filledIndices.length;
     const isInSchoolWindow =

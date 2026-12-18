@@ -880,10 +880,30 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
 
   useEffect(() => {
     localStorage.setItem('ataturk_teacher_statuses', JSON.stringify(teacherStatuses));
+    window.dispatchEvent(new CustomEvent('kuantum-duty-live-updated'));
+    try {
+      if ('BroadcastChannel' in window) {
+        const ch = new BroadcastChannel('kuantum_kiosk_live_v1');
+        ch.postMessage({ type: 'refresh', ts: Date.now() });
+        ch.close();
+      }
+    } catch {
+      // ignore
+    }
   }, [teacherStatuses]);
 
   useEffect(() => {
     localStorage.setItem('ataturk_cover_assignments', JSON.stringify(coverAssignments));
+    window.dispatchEvent(new CustomEvent('kuantum-duty-live-updated'));
+    try {
+      if ('BroadcastChannel' in window) {
+        const ch = new BroadcastChannel('kuantum_kiosk_live_v1');
+        ch.postMessage({ type: 'refresh', ts: Date.now() });
+        ch.close();
+      }
+    } catch {
+      // ignore
+    }
   }, [coverAssignments]);
 
   useEffect(() => {

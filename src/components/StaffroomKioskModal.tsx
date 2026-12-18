@@ -1237,20 +1237,7 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
                             {assigned.map((teacher) => {
                               const absentStatus = dutySnapshot.absentStatusMap[teacher];
                               return (
-                                <div key={teacher} className="flex items-center gap-2.5 min-w-0">
-                                  <span
-                                    className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
-                                      absentStatus
-                                        ? darkBoard
-                                          ? 'bg-[#4C1D24] text-[#FDA4AF]'
-                                          : 'bg-[#FEE2E2] text-[#B91C1C]'
-                                        : darkBoard
-                                          ? 'bg-[#1E2B45] text-[#CBD5E1]'
-                                          : 'bg-[#F0EFEA] text-[#26356B]'
-                                    }`}
-                                  >
-                                    {getInitials(teacher)}
-                                  </span>
+                                <div key={teacher} className="flex items-center gap-2 min-w-0">
                                   <span
                                     className={`font-bold truncate ${
                                       absentStatus ? 'line-through opacity-75' : ''
