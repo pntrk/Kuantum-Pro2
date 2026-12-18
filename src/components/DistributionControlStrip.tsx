@@ -126,17 +126,17 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
 
   const qualityTextColor =
     qualityScore >= 85
-      ? 'text-[#15694B]'
+      ? 'text-[#15694B] dark:text-[#34D399]'
       : qualityScore >= 70
-        ? 'text-[#26356B]'
+        ? 'text-[#26356B] dark:text-[#9DB2F2]'
         : qualityScore >= 50
-          ? 'text-[#B45309]'
-          : 'text-[#B91C1C]';
+          ? 'text-[#B45309] dark:text-[#FBBF24]'
+          : 'text-[#B91C1C] dark:text-[#FCA5A5]';
 
   return (
     <section
       aria-label="Dağıtım Motoru Kontrol Şeridi"
-      className="hidden md:flex items-center justify-between gap-3 px-4 py-2.5 bg-white rounded-2xl border border-[#E6E3DC] shrink-0"
+      className="hidden md:flex items-center justify-between gap-3 px-4 py-2.5 bg-white dark:bg-[#141926] rounded-2xl border border-[#E6E3DC] dark:border-[#242C3F] shrink-0"
     >
       {/* Left Zone: Pool Toggle (when collapsed) + Live Placement Progress & Quick Status */}
       <div className="flex items-center gap-3.5 min-w-0">
@@ -144,10 +144,10 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
           <button
             type="button"
             onClick={onExpandPool}
-            className="h-9 px-2.5 rounded-xl border border-[#E6E3DC] bg-[#F7F6F2] hover:bg-[#EFECE6] text-[#141926] text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            className="h-9 px-2.5 rounded-xl border border-[#E6E3DC] dark:border-[#2C364D] bg-[#F7F6F2] dark:bg-[#182032] hover:bg-[#EFECE6] dark:hover:bg-[#1F2940] text-[#141926] dark:text-[#E8EDF7] text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             title="Dağıtım Havuzunu Göster"
           >
-            <PanelLeftOpen className="w-3.5 h-3.5 text-[#26356B]" />
+            <PanelLeftOpen className="w-3.5 h-3.5 text-[#26356B] dark:text-[#9DB2F2]" />
             <span>Havuz ({unplacedCount})</span>
           </button>
         )}
@@ -157,27 +157,27 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
           <div className="flex items-center justify-between gap-2 text-xs leading-none">
             <span
               className={`font-extrabold tabular-nums flex items-center gap-1 ${
-                isFullyPlaced ? 'text-[#15694B]' : 'text-[#141926]'
+                isFullyPlaced ? 'text-[#15694B] dark:text-[#34D399]' : 'text-[#141926] dark:text-[#E8EDF7]'
               }`}
             >
               {isFullyPlaced && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
               %{roundedRate} Yerleşim
             </span>
-            <span className="font-mono tabular-nums text-[11px] font-semibold text-[#717889]">
+            <span className="font-mono tabular-nums text-[11px] font-semibold text-[#717889] dark:text-[#8E9AB2]">
               {placedHours}/{totalHours} sa
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-[#ECE9E2] overflow-hidden mt-1.5">
+          <div className="w-full h-1.5 rounded-full bg-[#ECE9E2] dark:bg-[#242C3F] overflow-hidden mt-1.5">
             <div
               className={`h-full rounded-full transition-all duration-300 ${
-                isFullyPlaced ? 'bg-[#15694B]' : 'bg-[#26356B]'
+                isFullyPlaced ? 'bg-[#15694B] dark:bg-[#34D399]' : 'bg-[#26356B] dark:bg-[#5E7CE2]'
               }`}
               style={{ width: `${roundedRate}%` }}
             />
           </div>
         </div>
 
-        <span className="h-6 w-px bg-[#ECE9E2] shrink-0" aria-hidden="true" />
+        <span className="h-6 w-px bg-[#ECE9E2] dark:bg-[#242C3F] shrink-0" aria-hidden="true" />
 
         {/* Unboxed Tabular Metrics (Quality + Locks + Dead-end alert) */}
         <div className="flex items-center gap-2.5 text-xs min-w-0 overflow-hidden">
@@ -188,12 +188,12 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
             title="Kalite karnesini ve öğretmen boş pencere özetini aç"
           >
             <Award className={`w-3.5 h-3.5 shrink-0 ${qualityTextColor}`} />
-            <span className="text-[#5A6275] font-medium hidden xl:inline">Kalite</span>
+            <span className="text-[#5A6275] dark:text-[#9AA5BE] font-medium hidden xl:inline">Kalite</span>
             <span className={`font-mono tabular-nums font-extrabold ${qualityTextColor}`}>
               {qualityScore}/100
             </span>
             {teacherGaps > 0 && (
-              <span className="hidden 2xl:inline text-[11px] text-[#717889] font-mono tabular-nums">
+              <span className="hidden 2xl:inline text-[11px] text-[#717889] dark:text-[#8E9AB2] font-mono tabular-nums">
                 · {teacherGaps} pencere
               </span>
             )}
@@ -201,14 +201,14 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
 
           {lockedBlockCount > 0 && (
             <>
-              <span className="text-[#D5D0C5] shrink-0" aria-hidden="true">
+              <span className="text-[#D5D0C5] dark:text-[#37435C] shrink-0" aria-hidden="true">
                 ·
               </span>
               <span
-                className="flex items-center gap-1 text-[#5A6275] font-semibold font-mono tabular-nums whitespace-nowrap shrink-0"
+                className="flex items-center gap-1 text-[#5A6275] dark:text-[#9AA5BE] font-semibold font-mono tabular-nums whitespace-nowrap shrink-0"
                 title="Yeniden dağıtımda sabit tutulacak kilitli ders blokları"
               >
-                <Lock className="w-3 h-3 text-[#B45309] shrink-0" />
+                <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24] shrink-0" />
                 <span>{lockedBlockCount} kilitli</span>
               </span>
             </>
@@ -216,13 +216,13 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
 
           {deadEndCount > 0 && (
             <>
-              <span className="text-[#D5D0C5] shrink-0" aria-hidden="true">
+              <span className="text-[#D5D0C5] dark:text-[#37435C] shrink-0" aria-hidden="true">
                 ·
               </span>
               <button
                 type="button"
                 onClick={onFilterDeadEnds}
-                className="flex items-center gap-1 text-[#B91C1C] hover:text-[#991B1B] font-bold cursor-pointer whitespace-nowrap shrink-0 underline underline-offset-2"
+                className="flex items-center gap-1 text-[#B91C1C] dark:text-[#FCA5A5] hover:text-[#991B1B] font-bold cursor-pointer whitespace-nowrap shrink-0 underline underline-offset-2"
                 title="Yerleşebilecek saati kalmayan kartları havuzda filtrele"
               >
                 <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
@@ -235,11 +235,11 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
 
       {/* Center Zone: 1-Click Strategy Mode Selector */}
       <div className="hidden xl:flex items-center gap-2 shrink-0">
-        <span className="text-[11px] font-semibold text-[#717889] whitespace-nowrap">Mod:</span>
+        <span className="text-[11px] font-semibold text-[#717889] dark:text-[#8E9AB2] whitespace-nowrap">Mod:</span>
         <div
           role="group"
           aria-label="Dağıtım Stratejisi"
-          className="inline-flex items-center p-0.5 rounded-xl bg-[#F3F2EE] border border-[#E6E3DC]"
+          className="inline-flex items-center p-0.5 rounded-xl bg-[#F3F2EE] dark:bg-[#0D111A] border border-[#E6E3DC] dark:border-[#242C3F]"
         >
           {PRESET_OPTIONS.map((opt) => {
             const active = softProfile.presetId === opt.id;
@@ -254,8 +254,8 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
                 title={opt.tooltip}
                 className={`h-8 px-3 rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
                   active
-                    ? 'bg-white text-[#26356B] font-bold shadow-2xs'
-                    : 'text-[#5A6275] hover:text-[#141926] font-medium'
+                    ? 'bg-white dark:bg-[#1E2A45] text-[#26356B] dark:text-[#DCE5FA] font-bold shadow-2xs'
+                    : 'text-[#5A6275] dark:text-[#9AA5BE] hover:text-[#141926] dark:hover:text-white font-medium'
                 }`}
               >
                 {opt.shortLabel}
@@ -272,7 +272,7 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
           type="button"
           onClick={isFullyPlaced ? onRedistributeUnlocked : onAutoDistribute}
           disabled={isDistributing}
-          className="btn-tactile h-9 px-4 rounded-xl bg-[#26356B] hover:bg-[#1B2652] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          className="btn-tactile h-9 px-4 rounded-xl bg-[#26356B] hover:bg-[#1B2652] dark:bg-[#3A52A0] dark:hover:bg-[#2F458B] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           title={
             isFullyPlaced
               ? 'Kilitli kartları koruyarak açık derslerin kalitesini yeniden optimize et'
@@ -295,7 +295,7 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
             type="button"
             onClick={onRedistributeUnlocked}
             disabled={isDistributing}
-            className="h-9 px-3 rounded-xl border border-[#D5D0C5] bg-white hover:bg-[#F7F6F2] disabled:opacity-50 text-[#26356B] text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            className="h-9 px-3 rounded-xl border border-[#D5D0C5] dark:border-[#2C364D] bg-white dark:bg-[#182032] hover:bg-[#F7F6F2] dark:hover:bg-[#1F2940] disabled:opacity-50 text-[#26356B] dark:text-[#B9CAFA] text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             title="Kilitli dersleri sabit tutup tüm açık dersleri baştan en verimli şekilde dağıt"
           >
             <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isDistributing ? 'animate-spin' : ''}`} />
@@ -307,10 +307,10 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
         <button
           type="button"
           onClick={onRunPreAnalysis}
-          className="h-9 px-3 rounded-xl border border-[#E6E3DC] bg-[#F7F6F2] hover:bg-[#EFECE6] text-[#353C4D] text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          className="h-9 px-3 rounded-xl border border-[#E6E3DC] dark:border-[#2C364D] bg-[#F7F6F2] dark:bg-[#182032] hover:bg-[#EFECE6] dark:hover:bg-[#1F2940] text-[#353C4D] dark:text-[#E8EDF7] text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           title="Dağıtım öncesi çakışma ve yerleşim uygunluk analizi yap"
         >
-          <Activity className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+          <Activity className="w-3.5 h-3.5 text-[#26356B] dark:text-[#9DB2F2] shrink-0" />
           <span>Ön Kontrol</span>
         </button>
 
@@ -321,8 +321,8 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
             onClick={() => setSettingsOpen((prev) => !prev)}
             className={`h-9 px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
               settingsOpen
-                ? 'bg-[#EDF0FA] border-[#B6C3EC] text-[#26356B]'
-                : 'bg-white border-[#E6E3DC] hover:bg-[#F7F6F2] text-[#353C4D]'
+                ? 'bg-[#EDF0FA] dark:bg-[#1E2A45] border-[#B6C3EC] dark:border-[#5E7CE2] text-[#26356B] dark:text-[#DCE5FA]'
+                : 'bg-white dark:bg-[#182032] border-[#E6E3DC] dark:border-[#2C364D] hover:bg-[#F7F6F2] dark:hover:bg-[#1F2940] text-[#353C4D] dark:text-[#E8EDF7]'
             }`}
             title="Dağıtım motoru ayarları, çekirdek sayısı, kurallar ve senaryolar"
             aria-expanded={settingsOpen}
@@ -330,18 +330,18 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
             <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
             <span>Ayarlar</span>
             <ChevronDown
-              className={`w-3.5 h-3.5 text-[#717889] transition-transform duration-150 ${
-                settingsOpen ? 'rotate-180 text-[#26356B]' : ''
+              className={`w-3.5 h-3.5 text-[#717889] dark:text-[#9AA5BE] transition-transform duration-150 ${
+                settingsOpen ? 'rotate-180 text-[#26356B] dark:text-[#DCE5FA]' : ''
               }`}
             />
           </button>
 
           {settingsOpen && (
-            <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl border border-[#E6E3DC] shadow-xl z-[140] p-4 space-y-4">
+            <div className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-[#141926] rounded-2xl border border-[#E6E3DC] dark:border-[#242C3F] shadow-xl z-[140] p-4 space-y-4">
               {/* Mobile/Tablet preset switcher inside popover when viewport < xl */}
               <div className="xl:hidden space-y-1.5">
-                <div className="text-[11px] font-bold text-[#5A6275]">Dağıtım Modu</div>
-                <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-[#F3F2EE] border border-[#E6E3DC]">
+                <div className="text-[11px] font-bold text-[#5A6275] dark:text-[#9AA5BE]">Dağıtım Modu</div>
+                <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-[#F3F2EE] dark:bg-[#0D111A] border border-[#E6E3DC] dark:border-[#242C3F]">
                   {PRESET_OPTIONS.map((opt) => {
                     const active = softProfile.presetId === opt.id;
                     return (
@@ -353,8 +353,8 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
                         }
                         className={`py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
                           active
-                            ? 'bg-white text-[#26356B] font-bold shadow-2xs'
-                            : 'text-[#5A6275] font-medium'
+                            ? 'bg-white dark:bg-[#1E2A45] text-[#26356B] dark:text-[#DCE5FA] font-bold shadow-2xs'
+                            : 'text-[#5A6275] dark:text-[#9AA5BE] font-medium'
                         }`}
                       >
                         {opt.shortLabel}
@@ -367,11 +367,11 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
               {/* CPU Core Selector */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#141926] flex items-center gap-1.5">
-                    <Cpu className="w-3.5 h-3.5 text-[#26356B]" />
+                  <span className="font-bold text-[#141926] dark:text-[#E8EDF7] flex items-center gap-1.5">
+                    <Cpu className="w-3.5 h-3.5 text-[#26356B] dark:text-[#9DB2F2]" />
                     Paralel İşlemci Çekirdeği
                   </span>
-                  <span className="font-mono tabular-nums font-bold text-[#26356B]">
+                  <span className="font-mono tabular-nums font-bold text-[#26356B] dark:text-[#9DB2F2]">
                     {selectedCoreCount} çekirdek
                   </span>
                 </div>
@@ -384,8 +384,8 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
                       onClick={() => onSelectCoreCount(c)}
                       className={`h-8 rounded-lg text-xs font-mono tabular-nums font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
                         selectedCoreCount === c
-                          ? 'bg-[#26356B] border-[#26356B] text-white'
-                          : 'bg-[#F7F6F2] border-[#E6E3DC] text-[#353C4D] hover:bg-[#EFECE6]'
+                          ? 'bg-[#26356B] dark:bg-[#3A52A0] border-[#26356B] dark:border-[#5E7CE2] text-white'
+                          : 'bg-[#F7F6F2] dark:bg-[#182032] border-[#E6E3DC] dark:border-[#2C364D] text-[#353C4D] dark:text-[#D5DCEF] hover:bg-[#EFECE6] dark:hover:bg-[#1F2940]'
                       }`}
                     >
                       {c}
@@ -395,8 +395,8 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
               </div>
 
               {/* Quick Constraint Toggles */}
-              <div className="space-y-2.5 pt-3 border-t border-[#ECE9E2]">
-                <label className="flex items-center justify-between gap-2 text-xs text-[#141926] font-medium cursor-pointer">
+              <div className="space-y-2.5 pt-3 border-t border-[#ECE9E2] dark:border-[#242C3F]">
+                <label className="flex items-center justify-between gap-2 text-xs text-[#141926] dark:text-[#E8EDF7] font-medium cursor-pointer">
                   <span>Aynı ders aynı güne gelmesin</span>
                   <input
                     type="checkbox"
@@ -412,7 +412,7 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
                   />
                 </label>
 
-                <label className="flex items-center justify-between gap-2 text-xs text-[#141926] font-medium cursor-pointer">
+                <label className="flex items-center justify-between gap-2 text-xs text-[#141926] dark:text-[#E8EDF7] font-medium cursor-pointer">
                   <span>Öğretmenlere en az 1 boş gün aç</span>
                   <input
                     type="checkbox"
@@ -428,11 +428,11 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
                   />
                 </label>
 
-                <label className="flex items-center justify-between gap-2 text-xs text-[#141926] font-medium cursor-pointer">
+                <label className="flex items-center justify-between gap-2 text-xs text-[#141926] dark:text-[#E8EDF7] font-medium cursor-pointer">
                   <span className="flex items-center gap-1.5">
                     <span>Akıllı havuz sıralaması</span>
                     {typeof feasibilityScore === 'number' && (
-                      <span className="font-mono tabular-nums text-[11px] font-bold text-[#15694B]">
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-[#15694B] dark:text-[#34D399]">
                         · %{feasibilityScore}
                       </span>
                     )}
@@ -447,17 +447,17 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
               </div>
 
               {/* Deep Actions Links */}
-              <div className="grid grid-cols-1 gap-1.5 pt-3 border-t border-[#ECE9E2]">
+              <div className="grid grid-cols-1 gap-1.5 pt-3 border-t border-[#ECE9E2] dark:border-[#242C3F]">
                 <button
                   type="button"
                   onClick={() => {
                     setSettingsOpen(false);
                     onOpenRulesModal();
                   }}
-                  className="w-full h-9 px-3 rounded-xl bg-[#F7F6F2] hover:bg-[#EFECE6] text-[#141926] text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors"
+                  className="w-full h-9 px-3 rounded-xl bg-[#F7F6F2] dark:bg-[#182032] hover:bg-[#EFECE6] dark:hover:bg-[#1F2940] text-[#141926] dark:text-[#E8EDF7] text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors"
                 >
                   <span className="flex items-center gap-2">
-                    <Settings2 className="w-3.5 h-3.5 text-[#5A6275]" />
+                    <Settings2 className="w-3.5 h-3.5 text-[#5A6275] dark:text-[#9AA5BE]" />
                     Tüm Dağıtım Şartları &amp; Kurallar
                   </span>
                 </button>
@@ -468,13 +468,13 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
                     setSettingsOpen(false);
                     onOpenQualityModal('constraints');
                   }}
-                  className="w-full h-9 px-3 rounded-xl bg-[#F7F6F2] hover:bg-[#EFECE6] text-[#141926] text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors"
+                  className="w-full h-9 px-3 rounded-xl bg-[#F7F6F2] dark:bg-[#182032] hover:bg-[#EFECE6] dark:hover:bg-[#1F2940] text-[#141926] dark:text-[#E8EDF7] text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors"
                 >
                   <span className="flex items-center gap-2">
-                    <GitCompare className="w-3.5 h-3.5 text-[#26356B]" />
+                    <GitCompare className="w-3.5 h-3.5 text-[#26356B] dark:text-[#9DB2F2]" />
                     Kısıt Ağırlıkları &amp; Senaryolar
                   </span>
-                  <span className="font-mono tabular-nums text-[11px] text-[#717889]">
+                  <span className="font-mono tabular-nums text-[11px] text-[#717889] dark:text-[#8E9AB2]">
                     {scenarioCount}/3
                   </span>
                 </button>
@@ -485,11 +485,11 @@ export const DistributionControlStrip: React.FC<DistributionControlStripProps> =
                     setSettingsOpen(false);
                     onOpenDeepAnalysis();
                   }}
-                  className="w-full h-9 px-3 rounded-xl bg-[#F7F6F2] hover:bg-[#EFECE6] text-[#141926] text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors"
+                  className="w-full h-9 px-3 rounded-xl bg-[#F7F6F2] dark:bg-[#182032] hover:bg-[#EFECE6] dark:hover:bg-[#1F2940] text-[#141926] dark:text-[#E8EDF7] text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors"
                 >
                   <span className="flex items-center gap-2">
                     <Brain
-                      className={`w-3.5 h-3.5 text-[#26356B] ${
+                      className={`w-3.5 h-3.5 text-[#26356B] dark:text-[#9DB2F2] ${
                         isRunningDeepAnalysis ? 'animate-spin' : ''
                       }`}
                     />

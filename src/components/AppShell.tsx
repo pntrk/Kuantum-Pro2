@@ -13,6 +13,8 @@ import {
   LayoutGrid,
   Menu,
   Minimize2,
+  Monitor,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -23,12 +25,14 @@ import {
   Settings,
   ShieldCheck,
   Smartphone,
+  Sun,
   Tv,
   Upload,
   X,
 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SCHOOL_TYPE_LABELS, SchoolProfile, USER_ROLE_LABELS, UserRole } from '../types/saas';
+import { useAppPreferences } from '../hooks/useAppPreferences';
 
 export type MainTabKey = 'overview' | 'matrix' | 'preview' | 'duty' | 'settings';
 
@@ -141,6 +145,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   });
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const drawerTouchStartX = React.useRef<number | null>(null);
+  const { themeMode, cycleThemeMode } = useAppPreferences();
 
   useEffect(() => {
     try {
@@ -161,10 +166,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   const renderNavContent = (collapsed: boolean) => (
-    <div className="flex flex-col h-full bg-white border-r border-[#E6E3DC] select-none">
+    <div className="flex flex-col h-full bg-white dark:bg-[#161B26] border-r border-[#E6E3DC] dark:border-[#283246] select-none transition-colors">
       {/* Brand Row */}
       <div
-        className={`h-14 px-3 border-b border-[#ECE9E2] flex items-center shrink-0 ${
+        className={`h-14 px-3 border-b border-[#ECE9E2] dark:border-[#283246] flex items-center shrink-0 ${
           collapsed ? 'justify-center' : 'justify-between gap-2'
         }`}
       >
@@ -184,10 +189,10 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
           {!collapsed && (
             <div className="text-left min-w-0">
-              <div className="text-[14px] font-extrabold text-[#141926] tracking-tight leading-none truncate">
+              <div className="text-[14px] font-extrabold text-[#141926] dark:text-[#F1F4F9] tracking-tight leading-none truncate">
                 Kuantum Pro
               </div>
-              <div className="text-[10.5px] font-medium text-[#717889] leading-tight mt-0.5 truncate">
+              <div className="text-[10.5px] font-medium text-[#717889] dark:text-[#8290A8] leading-tight mt-0.5 truncate">
                 Okul Yönetim Sistemi
               </div>
             </div>
@@ -198,7 +203,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={() => setSidebarCollapsed(true)}
-            className="hidden md:flex w-7 h-7 rounded-lg text-[#717889] hover:text-[#141926] hover:bg-[#F0EFEA] items-center justify-center transition-colors cursor-pointer shrink-0"
+            className="hidden md:flex w-7 h-7 rounded-lg text-[#717889] dark:text-[#8290A8] hover:text-[#141926] dark:hover:text-[#F1F4F9] hover:bg-[#F0EFEA] dark:hover:bg-[#1D2433] items-center justify-center transition-colors cursor-pointer shrink-0"
             title="Sol Menüyü Daralt"
             aria-label="Sol Menüyü Daralt"
           >
@@ -209,11 +214,11 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Expand button when collapsed on desktop */}
       {collapsed && (
-        <div className="hidden md:flex justify-center py-2 border-b border-[#F0EFEA]">
+        <div className="hidden md:flex justify-center py-2 border-b border-[#F0EFEA] dark:border-[#283246]">
           <button
             type="button"
             onClick={() => setSidebarCollapsed(false)}
-            className="w-9 h-9 rounded-lg text-[#5A6275] hover:text-[#26356B] hover:bg-[#EDF0FA] flex items-center justify-center transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-lg text-[#5A6275] dark:text-[#A9B4C9] hover:text-[#26356B] dark:hover:text-[#8EA4F4] hover:bg-[#EDF0FA] dark:hover:bg-[#1E2845] flex items-center justify-center transition-colors cursor-pointer"
             title="Sol Menüyü Genişlet"
             aria-label="Sol Menüyü Genişlet"
           >
@@ -223,31 +228,31 @@ export const AppShell: React.FC<AppShellProps> = ({
       )}
 
       {/* Active School Workspace Selector */}
-      <div className={`p-2.5 border-b border-[#F0EFEA] shrink-0 ${collapsed ? 'flex justify-center' : ''}`}>
+      <div className={`p-2.5 border-b border-[#F0EFEA] dark:border-[#283246] shrink-0 ${collapsed ? 'flex justify-center' : ''}`}>
         <button
           type="button"
           onClick={() => handleNavClick(onOpenWorkspaceModal)}
-          className={`w-full rounded-xl border border-[#E6E3DC] bg-[#F7F6F2]/90 hover:bg-[#F0EFEA] hover:border-[#D5D0C5] transition-colors cursor-pointer flex items-center ${
+          className={`w-full rounded-xl border border-[#E6E3DC] dark:border-[#283246] bg-[#F7F6F2]/90 dark:bg-[#1D2433] hover:bg-[#F0EFEA] dark:hover:bg-[#232B3D] hover:border-[#D5D0C5] dark:hover:border-[#37435C] transition-colors cursor-pointer flex items-center ${
             collapsed ? 'justify-center p-2' : 'justify-between gap-2 px-2.5 py-2'
           }`}
           title={`${schoolTitle} — Kurum Değiştir ve Rol Yönetimi`}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-[#EDF0FA] border border-[#C7D0EE]/80 text-[#26356B] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-[#EDF0FA] dark:bg-[#1E2845] border border-[#C7D0EE]/80 dark:border-[#364778] text-[#26356B] dark:text-[#8EA4F4] flex items-center justify-center shrink-0">
               <Building2 className="w-3.5 h-3.5" />
             </div>
             {!collapsed && (
               <div className="text-left min-w-0">
-                <div className="text-xs font-bold text-[#141926] truncate leading-tight">
+                <div className="text-xs font-bold text-[#141926] dark:text-[#F1F4F9] truncate leading-tight">
                   {schoolTitle}
                 </div>
-                <div className="text-[10.5px] text-[#717889] truncate leading-tight mt-0.5 tabular-nums">
+                <div className="text-[10.5px] text-[#717889] dark:text-[#8290A8] truncate leading-tight mt-0.5 tabular-nums">
                   {schoolTypeLabel} · {roleShortLabel}
                 </div>
               </div>
             )}
           </div>
-          {!collapsed && <ChevronDown className="w-3.5 h-3.5 text-[#717889] shrink-0" />}
+          {!collapsed && <ChevronDown className="w-3.5 h-3.5 text-[#717889] dark:text-[#8290A8] shrink-0" />}
         </button>
       </div>
 
@@ -293,14 +298,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                     collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
                   } ${
                     isActive
-                      ? 'bg-[#EDF0FA] text-[#1D2A59] font-bold'
-                      : 'text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] font-medium'
+                      ? 'bg-[#EDF0FA] dark:bg-[#1E2845] text-[#1D2A59] dark:text-[#DCE5FF] font-bold'
+                      : 'text-[#4B5263] dark:text-[#B4BED2] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] hover:text-[#141926] dark:hover:text-[#F1F4F9] font-medium'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
                       className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-[#26356B]' : 'text-[#717889]'
+                        isActive ? 'text-[#26356B] dark:text-[#8EA4F4]' : 'text-[#717889] dark:text-[#8290A8]'
                       }`}
                     />
                     {!collapsed && <span className="truncate">{item.label}</span>}
@@ -308,7 +313,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   {!collapsed && item.badge && (
                     <span
                       className={`text-[11px] font-mono tabular-nums font-bold ${
-                        isActive ? 'text-[#26356B]' : 'text-[#B45309]'
+                        isActive ? 'text-[#26356B] dark:text-[#8EA4F4]' : 'text-[#B45309] dark:text-[#FBBF24]'
                       }`}
                     >
                       {item.badge}
@@ -323,7 +328,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Group 2: Araçlar & Raporlar */}
         <div>
           {!collapsed && (
-            <div className="px-2.5 mb-1.5 text-[11px] font-semibold text-[#717889] tracking-tight">
+            <div className="px-2.5 mb-1.5 text-[11px] font-semibold text-[#717889] dark:text-[#8290A8] tracking-tight">
               Araçlar &amp; Raporlar
             </div>
           )}
@@ -336,14 +341,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                 collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
               } ${
                 mainTab === 'preview'
-                  ? 'bg-[#EDF0FA] text-[#1D2A59] font-bold'
-                  : 'text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] font-medium'
+                  ? 'bg-[#EDF0FA] dark:bg-[#1E2845] text-[#1D2A59] dark:text-[#DCE5FF] font-bold'
+                  : 'text-[#4B5263] dark:text-[#B4BED2] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] hover:text-[#141926] dark:hover:text-[#F1F4F9] font-medium'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <Printer
                   className={`w-4 h-4 shrink-0 ${
-                    mainTab === 'preview' ? 'text-[#26356B]' : 'text-[#717889]'
+                    mainTab === 'preview' ? 'text-[#26356B] dark:text-[#8EA4F4]' : 'text-[#717889] dark:text-[#8290A8]'
                   }`}
                 />
                 {!collapsed && <span className="truncate">Çıktı &amp; Çarşaf Liste</span>}
@@ -354,16 +359,16 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => handleNavClick(onOpenQualityModal)}
               title="Kalite Puanı ve 3 Senaryo Karşılaştırma"
-              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] flex items-center transition-colors cursor-pointer touch-manipulation ${
+              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] dark:text-[#B4BED2] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] hover:text-[#141926] dark:hover:text-[#F1F4F9] flex items-center transition-colors cursor-pointer touch-manipulation ${
                 collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                <Award className="w-4 h-4 shrink-0 text-[#717889]" />
+                <Award className="w-4 h-4 shrink-0 text-[#717889] dark:text-[#8290A8]" />
                 {!collapsed && <span className="truncate">Kalite &amp; Senaryolar</span>}
               </span>
               {!collapsed && (
-                <span className="text-[11px] font-mono tabular-nums font-bold text-[#26356B]">
+                <span className="text-[11px] font-mono tabular-nums font-bold text-[#26356B] dark:text-[#8EA4F4]">
                   {qualityScore}
                 </span>
               )}
@@ -373,12 +378,12 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => handleNavClick(onOpenEkDers)}
               title="MEB Aylık Ek Ders Puantajı"
-              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] flex items-center transition-colors cursor-pointer touch-manipulation ${
+              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] dark:text-[#B4BED2] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] hover:text-[#141926] dark:hover:text-[#F1F4F9] flex items-center transition-colors cursor-pointer touch-manipulation ${
                 collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                <ClipboardCheck className="w-4 h-4 shrink-0 text-[#717889]" />
+                <ClipboardCheck className="w-4 h-4 shrink-0 text-[#717889] dark:text-[#8290A8]" />
                 {!collapsed && <span className="truncate">Ek Ders Puantajı</span>}
               </span>
             </button>
@@ -387,12 +392,12 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => handleNavClick(onOpenImportHub)}
               title="aSc XML, Bilsa ve e-Okul Excel Veri Aktarımı"
-              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] flex items-center transition-colors cursor-pointer touch-manipulation ${
+              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] dark:text-[#B4BED2] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] hover:text-[#141926] dark:hover:text-[#F1F4F9] flex items-center transition-colors cursor-pointer touch-manipulation ${
                 collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                <FileSpreadsheet className="w-4 h-4 shrink-0 text-[#717889]" />
+                <FileSpreadsheet className="w-4 h-4 shrink-0 text-[#717889] dark:text-[#8290A8]" />
                 {!collapsed && <span className="truncate">Veri Aktarımı</span>}
               </span>
             </button>
@@ -402,12 +407,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={() => handleNavClick(onOpenKioskBoard)}
                 title="Öğretmenler Odası Dijital Pano (TV / Kiosk Modu)"
-                className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] flex items-center transition-colors cursor-pointer touch-manipulation ${
+                className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] dark:text-[#B4BED2] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] hover:text-[#141926] dark:hover:text-[#F1F4F9] flex items-center transition-colors cursor-pointer touch-manipulation ${
                   collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Tv className="w-4 h-4 shrink-0 text-[#26356B]" />
+                  <Tv className="w-4 h-4 shrink-0 text-[#26356B] dark:text-[#8EA4F4]" />
                   {!collapsed && <span className="truncate">Dijital Pano</span>}
                 </span>
               </button>
@@ -418,7 +423,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Group 3: Kurum */}
         <div>
           {!collapsed && (
-            <div className="px-2.5 mb-1.5 text-[11px] font-semibold text-[#717889] tracking-tight">
+            <div className="px-2.5 mb-1.5 text-[11px] font-semibold text-[#717889] dark:text-[#8290A8] tracking-tight">
               Kurum
             </div>
           )}
@@ -431,14 +436,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                 collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
               } ${
                 mainTab === 'settings'
-                  ? 'bg-[#EDF0FA] text-[#1D2A59] font-bold'
-                  : 'text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] font-medium'
+                  ? 'bg-[#EDF0FA] dark:bg-[#1E2845] text-[#1D2A59] dark:text-[#DCE5FF] font-bold'
+                  : 'text-[#4B5263] dark:text-[#B4BED2] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] hover:text-[#141926] dark:hover:text-[#F1F4F9] font-medium'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <Settings
                   className={`w-4 h-4 shrink-0 ${
-                    mainTab === 'settings' ? 'text-[#26356B]' : 'text-[#717889]'
+                    mainTab === 'settings' ? 'text-[#26356B] dark:text-[#8EA4F4]' : 'text-[#717889] dark:text-[#8290A8]'
                   }`}
                 />
                 {!collapsed && <span className="truncate">Genel Ayarlar</span>}
@@ -449,12 +454,12 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => handleNavClick(onOpenWizard)}
               title="Yeni Okul Kurulum Sihirbazı ve Örnek Şablonlar"
-              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] flex items-center transition-colors cursor-pointer touch-manipulation ${
+              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] dark:text-[#B4BED2] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] hover:text-[#141926] dark:hover:text-[#F1F4F9] flex items-center transition-colors cursor-pointer touch-manipulation ${
                 collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                <Plus className="w-4 h-4 shrink-0 text-[#717889]" />
+                <Plus className="w-4 h-4 shrink-0 text-[#717889] dark:text-[#8290A8]" />
                 {!collapsed && <span className="truncate">Yeni Okul / Şablon</span>}
               </span>
             </button>
@@ -464,12 +469,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={() => handleNavClick(() => onOpenHealthVault('health'))}
                 title="Veri Sağlık Denetçisi ve Otomatik Yedekleme Kasası"
-                className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] hover:bg-[#F7F6F2] hover:text-[#141926] flex items-center transition-colors cursor-pointer touch-manipulation ${
+                className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-medium text-[#4B5263] dark:text-[#B4BED2] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] hover:text-[#141926] dark:hover:text-[#F1F4F9] flex items-center transition-colors cursor-pointer touch-manipulation ${
                   collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <ShieldCheck className="w-4 h-4 shrink-0 text-[#15694B]" />
+                  <ShieldCheck className="w-4 h-4 shrink-0 text-[#15694B] dark:text-[#34D399]" />
                   {!collapsed && <span className="truncate">Sağlık &amp; Yedek Kasası</span>}
                 </span>
               </button>
@@ -479,12 +484,12 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => handleNavClick(onEnterTeacherPortal)}
               title="Öğretmen Mobil Portalı ve Canlı Tebliğ"
-              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-semibold text-[#155940] bg-[#EDF6F0] hover:bg-[#E1F0E6] border border-[#CAE4D4] flex items-center transition-colors cursor-pointer touch-manipulation mt-2 ${
+              className={`w-full rounded-lg text-[13px] md:text-[12.5px] font-semibold text-[#155940] dark:text-[#6EE7B7] bg-[#EDF6F0] dark:bg-[#0F2922] hover:bg-[#E1F0E6] dark:hover:bg-[#14372D] border border-[#CAE4D4] dark:border-[#1E4F40] flex items-center transition-colors cursor-pointer touch-manipulation mt-2 ${
                 collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 px-2.5 min-h-[44px] md:min-h-0 md:h-9'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                <Smartphone className="w-4 h-4 shrink-0 text-[#15694B]" />
+                <Smartphone className="w-4 h-4 shrink-0 text-[#15694B] dark:text-[#34D399]" />
                 {!collapsed && <span className="truncate">Öğretmen Portalı</span>}
               </span>
             </button>
@@ -493,24 +498,24 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {/* Sidebar Footer: Google Drive Cloud Backup Status */}
-      <div className="p-2.5 border-t border-[#ECE9E2] shrink-0">
+      <div className="p-2.5 border-t border-[#ECE9E2] dark:border-[#283246] shrink-0">
         {driveUser && !driveToken ? (
           <button
             type="button"
             onClick={() => handleNavClick(onQuickDriveReconnect)}
             disabled={isReconnectingDrive}
-            className={`w-full rounded-xl border border-[#E7C697] bg-[#FEF7EC] hover:bg-[#FDEFD9] text-[#78350F] text-xs font-semibold flex items-center transition-colors cursor-pointer ${
+            className={`w-full rounded-xl border border-[#E7C697] dark:border-[#785322] bg-[#FEF7EC] dark:bg-[#2B2110] hover:bg-[#FDEFD9] dark:hover:bg-[#3A2C16] text-[#78350F] dark:text-[#FDE68A] text-xs font-semibold flex items-center transition-colors cursor-pointer ${
               collapsed ? 'justify-center h-10 px-0' : 'gap-2.5 px-2.5 py-2'
             }`}
             title="Google Drive oturumu yenilenmeli — tek tıkla bağlanın"
           >
-            <RefreshCw className={`w-4 h-4 text-[#B45309] shrink-0 ${isReconnectingDrive ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 text-[#B45309] dark:text-[#FBBF24] shrink-0 ${isReconnectingDrive ? 'animate-spin' : ''}`} />
             {!collapsed && (
               <div className="text-left min-w-0">
                 <div className="leading-tight font-bold truncate">
                   {isReconnectingDrive ? 'Bağlanıyor...' : 'Drive Yeniden Bağlan'}
                 </div>
-                <div className="text-[10.5px] text-[#92400E] truncate">Oturum süresi doldu</div>
+                <div className="text-[10.5px] text-[#92400E] dark:text-[#FCD34D] truncate">Oturum süresi doldu</div>
               </div>
             )}
           </button>
@@ -522,8 +527,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               collapsed ? 'justify-center h-10 px-0' : 'gap-2.5 px-2.5 py-2'
             } ${
               driveUser && driveToken
-                ? 'border-[#CAE4D4] bg-[#EDF6F0] hover:bg-[#E1F0E6] text-[#14432E]'
-                : 'border-[#E6E3DC] bg-[#F7F6F2] hover:bg-[#F0EFEA] text-[#353C4D]'
+                ? 'border-[#CAE4D4] dark:border-[#1E4F40] bg-[#EDF6F0] dark:bg-[#0F2922] hover:bg-[#E1F0E6] dark:hover:bg-[#14372D] text-[#14432E] dark:text-[#A7F3D0]'
+                : 'border-[#E6E3DC] dark:border-[#283246] bg-[#F7F6F2] dark:bg-[#1D2433] hover:bg-[#F0EFEA] dark:hover:bg-[#232B3D] text-[#353C4D] dark:text-[#D5DDEB]'
             }`}
             title="Google Drive Bulut Yedekleme ve Eşitleme"
           >
@@ -537,7 +542,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             ) : (
               <Cloud
                 className={`w-4 h-4 shrink-0 ${
-                  driveUser && driveToken ? 'text-[#15694B]' : 'text-[#26356B]'
+                  driveUser && driveToken ? 'text-[#15694B] dark:text-[#34D399]' : 'text-[#26356B] dark:text-[#8EA4F4]'
                 }`}
               />
             )}
@@ -546,7 +551,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <div className="leading-tight font-bold truncate">
                   {driveUser && driveToken ? 'Google Drive Bağlı' : 'Google Drive Yedek'}
                 </div>
-                <div className="text-[10.5px] text-[#717889] truncate">
+                <div className="text-[10.5px] text-[#717889] dark:text-[#8290A8] truncate">
                   {driveUser?.email || 'Bulut yedeklemeyi aç'}
                 </div>
               </div>
@@ -558,7 +563,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   return (
-    <div className="h-[100dvh] w-full bg-[#F7F6F2] text-[#141926] flex overflow-hidden">
+    <div className="h-[100dvh] w-full bg-[#F7F6F2] dark:bg-[#0F131C] text-[#141926] dark:text-[#F1F4F9] flex overflow-hidden transition-colors">
       {/* Desktop Collapsible Left Sidebar (auto-hidden cleanly in Focus Mode) */}
       <aside
         className={`hidden md:block shrink-0 h-full transition-[width,opacity] duration-200 ease-out z-[120] overflow-hidden ${
@@ -598,12 +603,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 drawerTouchStartX.current = null;
                 if (deltaX < -60) setMobileDrawerOpen(false);
               }}
-              className="relative w-[288px] max-w-[86vw] h-full shadow-2xl z-10 pb-safe bg-white"
+              className="relative w-[288px] max-w-[86vw] h-full shadow-2xl z-10 pb-safe bg-white dark:bg-[#161B26]"
             >
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
-                className="absolute top-2 right-2 z-20 min-w-[44px] min-h-[44px] rounded-xl bg-[#F0EFEA] hover:bg-[#E6E3DC] text-[#4B5263] flex items-center justify-center cursor-pointer touch-manipulation"
+                className="absolute top-2 right-2 z-20 min-w-[44px] min-h-[44px] rounded-xl bg-[#F0EFEA] dark:bg-[#1D2433] hover:bg-[#E6E3DC] dark:hover:bg-[#232B3D] text-[#4B5263] dark:text-[#B4BED2] flex items-center justify-center cursor-pointer touch-manipulation"
                 aria-label="Menüyü Kapat"
               >
                 <X className="w-4 h-4" />
@@ -616,13 +621,13 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Content Column: Single Clean Top Header + Workspace Canvas */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <header className="h-[52px] md:h-14 bg-white border-b border-[#E6E3DC] px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 relative z-[140]">
+        <header className="h-[52px] md:h-14 bg-white dark:bg-[#161B26] border-b border-[#E6E3DC] dark:border-[#283246] px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 relative z-[140] transition-colors">
           {/* Left: Mobile Menu Trigger + Contextual Breadcrumb */}
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              className="md:hidden min-w-[44px] min-h-[44px] -ml-1 rounded-xl text-[#353C4D] hover:bg-[#F7F6F2] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
+              className="md:hidden min-w-[44px] min-h-[44px] -ml-1 rounded-xl text-[#353C4D] dark:text-[#D5DDEB] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
               aria-label="Menüyü Aç"
             >
               <Menu className="w-5 h-5" />
@@ -632,7 +637,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={onToggleFocusMode}
-                className="hidden md:inline-flex h-8 px-2.5 rounded-lg bg-[#EDF0FA] hover:bg-[#DFE4F7] border border-[#C7D0EE] text-[#26356B] text-xs font-semibold items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                className="hidden md:inline-flex h-8 px-2.5 rounded-lg bg-[#EDF0FA] dark:bg-[#1E2845] hover:bg-[#DFE4F7] dark:hover:bg-[#27345A] border border-[#C7D0EE] dark:border-[#364778] text-[#26356B] dark:text-[#8EA4F4] text-xs font-semibold items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 title="Odak Modundan Çık (Esc)"
               >
                 <Minimize2 className="w-3.5 h-3.5" />
@@ -642,17 +647,17 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             <div className="min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <h1 className="text-[14px] sm:text-[15px] font-bold text-[#141926] truncate leading-tight">
+                <h1 className="text-[14px] sm:text-[15px] font-bold text-[#141926] dark:text-[#F1F4F9] truncate leading-tight">
                   {pageMeta.title}
                 </h1>
-                <span className="hidden lg:inline-block text-[#D5D0C5]" aria-hidden="true">/</span>
-                <span className="hidden lg:inline-block text-xs text-[#717889] truncate">
+                <span className="hidden lg:inline-block text-[#D5D0C5] dark:text-[#37435C]" aria-hidden="true">/</span>
+                <span className="hidden lg:inline-block text-xs text-[#717889] dark:text-[#8290A8] truncate">
                   {schoolTitle}
                 </span>
               </div>
-              <div className="hidden sm:flex items-center gap-2 text-[11px] text-[#717889] leading-tight mt-0.5 truncate">
+              <div className="hidden sm:flex items-center gap-2 text-[11px] text-[#717889] dark:text-[#8290A8] leading-tight mt-0.5 truncate">
                 <span className="truncate">{pageMeta.subtitle}</span>
-                <span className="hidden xl:inline text-[#D5D0C5]" aria-hidden="true">·</span>
+                <span className="hidden xl:inline text-[#D5D0C5] dark:text-[#37435C]" aria-hidden="true">·</span>
                 <span className="hidden xl:inline tabular-nums shrink-0">
                   {teacherCount} öğretmen · {classCount} şube
                 </span>
@@ -666,17 +671,37 @@ export const AppShell: React.FC<AppShellProps> = ({
               <PWAInstallButton />
             </div>
 
+            {/* Warm Institutional Light / Dark / System Theme Toggle */}
+            <button
+              type="button"
+              onClick={cycleThemeMode}
+              className="min-w-[44px] min-h-[44px] sm:min-w-0 md:min-h-0 md:h-9 bg-[#F7F6F2] dark:bg-[#1D2433] hover:bg-[#F0EFEA] dark:hover:bg-[#232B3D] border border-[#E6E3DC] dark:border-[#283246] hover:border-[#D5D0C5] dark:hover:border-[#37435C] text-[#4B5263] dark:text-[#D5DDEB] px-2.5 rounded-xl md:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer touch-manipulation whitespace-nowrap"
+              title={`Tema: ${themeMode === 'dark' ? 'Koyu Tema' : themeMode === 'system' ? 'Sistem Teması' : 'Açık Tema'} (Değiştirmek için tıklayın)`}
+              aria-label="Tema Değiştir"
+            >
+              {themeMode === 'dark' ? (
+                <Moon className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#8EA4F4] shrink-0" />
+              ) : themeMode === 'system' ? (
+                <Monitor className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#26356B] dark:text-[#8EA4F4] shrink-0" />
+              ) : (
+                <Sun className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#B45309] shrink-0" />
+              )}
+              <span className="hidden xl:inline">
+                {themeMode === 'dark' ? 'Koyu' : themeMode === 'system' ? 'Sistem' : 'Açık'}
+              </span>
+            </button>
+
             {/* Command Palette / Quick Search */}
             <button
               type="button"
               onClick={onOpenSpotlight}
-              className="min-w-[44px] min-h-[44px] sm:min-w-0 md:min-h-0 md:h-9 bg-[#F7F6F2] hover:bg-[#F0EFEA] border border-[#E6E3DC] hover:border-[#D5D0C5] text-[#4B5263] hover:text-[#141926] px-2.5 sm:px-3 rounded-xl md:rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer touch-manipulation whitespace-nowrap"
+              className="min-w-[44px] min-h-[44px] sm:min-w-0 md:min-h-0 md:h-9 bg-[#F7F6F2] dark:bg-[#1D2433] hover:bg-[#F0EFEA] dark:hover:bg-[#232B3D] border border-[#E6E3DC] dark:border-[#283246] hover:border-[#D5D0C5] dark:hover:border-[#37435C] text-[#4B5263] dark:text-[#B4BED2] hover:text-[#141926] dark:hover:text-[#F1F4F9] px-2.5 sm:px-3 rounded-xl md:rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors shrink-0 cursor-pointer touch-manipulation whitespace-nowrap"
               title="Hızlı Arama ve Komut Paleti (Ctrl + K)"
               aria-label="Hızlı Arama"
             >
-              <Search className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#717889] shrink-0" />
+              <Search className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#717889] dark:text-[#8290A8] shrink-0" />
               <span className="hidden sm:inline">Ara</span>
-              <kbd className="hidden xl:inline-block bg-white text-[10px] text-[#717889] font-mono px-1.5 py-0.5 rounded border border-[#E6E3DC]">
+              <kbd className="hidden xl:inline-block bg-white dark:bg-[#161B26] text-[10px] text-[#717889] dark:text-[#8290A8] font-mono px-1.5 py-0.5 rounded border border-[#E6E3DC] dark:border-[#283246]">
                 Ctrl+K
               </kbd>
             </button>
@@ -687,11 +712,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={onQuickDriveReconnect}
                 disabled={isReconnectingDrive}
-                className="min-w-[44px] min-h-[44px] sm:min-w-0 md:min-h-0 md:h-9 bg-[#FEF7EC] hover:bg-[#FDEFD9] border border-[#E7C697] text-[#78350F] px-2.5 sm:px-3 rounded-xl md:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="min-w-[44px] min-h-[44px] sm:min-w-0 md:min-h-0 md:h-9 bg-[#FEF7EC] dark:bg-[#2B2110] hover:bg-[#FDEFD9] dark:hover:bg-[#3A2C16] border border-[#E7C697] dark:border-[#785322] text-[#78350F] dark:text-[#FDE68A] px-2.5 sm:px-3 rounded-xl md:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer touch-manipulation whitespace-nowrap"
                 title="Google Drive oturumunu tek tıkla yenile"
                 aria-label="Google Drive Yeniden Bağlan"
               >
-                <RefreshCw className={`w-4 h-4 md:w-3.5 md:h-3.5 text-[#B45309] shrink-0 ${isReconnectingDrive ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 md:w-3.5 md:h-3.5 text-[#B45309] dark:text-[#FBBF24] shrink-0 ${isReconnectingDrive ? 'animate-spin' : ''}`} />
                 <span className="hidden sm:inline">
                   {isReconnectingDrive ? 'Bağlanıyor...' : 'Drive Bağlan'}
                 </span>
@@ -702,8 +727,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 onClick={onOpenDriveModal}
                 className={`hidden sm:flex min-h-[40px] md:min-h-0 md:h-9 border px-2.5 sm:px-3 rounded-lg text-xs font-semibold items-center gap-1.5 transition-colors shrink-0 cursor-pointer touch-manipulation whitespace-nowrap ${
                   driveUser && driveToken
-                    ? 'bg-[#EDF6F0] hover:bg-[#E1F0E6] border-[#CAE4D4] text-[#14432E]'
-                    : 'bg-white hover:bg-[#F7F6F2] border-[#E6E3DC] text-[#353C4D]'
+                    ? 'bg-[#EDF6F0] dark:bg-[#0F2922] hover:bg-[#E1F0E6] dark:hover:bg-[#14372D] border-[#CAE4D4] dark:border-[#1E4F40] text-[#14432E] dark:text-[#A7F3D0]'
+                    : 'bg-white dark:bg-[#1D2433] hover:bg-[#F7F6F2] dark:hover:bg-[#232B3D] border-[#E6E3DC] dark:border-[#283246] text-[#353C4D] dark:text-[#D5DDEB]'
                 }`}
                 title="Google Drive Bulut Yedekleme"
               >
@@ -717,7 +742,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 ) : (
                   <Cloud
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      driveUser && driveToken ? 'text-[#15694B]' : 'text-[#26356B]'
+                      driveUser && driveToken ? 'text-[#15694B] dark:text-[#34D399]' : 'text-[#26356B] dark:text-[#8EA4F4]'
                     }`}
                   />
                 )}
@@ -735,14 +760,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                   e.stopPropagation();
                   setFileMenuOpen((prev) => !prev);
                 }}
-                className="min-w-[44px] min-h-[44px] sm:min-w-0 md:min-h-0 md:h-9 bg-white hover:bg-[#F7F6F2] border border-[#E6E3DC] hover:border-[#D5D0C5] text-[#353C4D] px-2.5 sm:px-3 rounded-xl md:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer touch-manipulation"
+                className="min-w-[44px] min-h-[44px] sm:min-w-0 md:min-h-0 md:h-9 bg-white dark:bg-[#1D2433] hover:bg-[#F7F6F2] dark:hover:bg-[#232B3D] border border-[#E6E3DC] dark:border-[#283246] hover:border-[#D5D0C5] dark:hover:border-[#37435C] text-[#353C4D] dark:text-[#D5DDEB] px-2.5 sm:px-3 rounded-xl md:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer touch-manipulation"
                 title="Dosya, Yedekleme ve Veri İşlemleri"
                 aria-label="Dosya ve Yedekleme Menüsü"
               >
-                <FolderOpen className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#717889] shrink-0" />
+                <FolderOpen className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#717889] dark:text-[#8290A8] shrink-0" />
                 <span className="hidden sm:inline">Dosya</span>
                 <ChevronDown
-                  className={`hidden sm:inline w-3.5 h-3.5 text-[#717889] transition-transform duration-150 shrink-0 ${
+                  className={`hidden sm:inline w-3.5 h-3.5 text-[#717889] dark:text-[#8290A8] transition-transform duration-150 shrink-0 ${
                     fileMenuOpen ? 'rotate-180' : ''
                   }`}
                 />
@@ -763,7 +788,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -6, scale: 0.98 }}
                       transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-24px)] bg-white text-[#141926] rounded-2xl shadow-xl border border-[#E6E3DC] z-[180] overflow-hidden divide-y divide-[#F0EFEA]"
+                      className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-24px)] bg-white dark:bg-[#161B26] text-[#141926] dark:text-[#F1F4F9] rounded-2xl shadow-xl border border-[#E6E3DC] dark:border-[#283246] z-[180] overflow-hidden divide-y divide-[#F0EFEA] dark:divide-[#283246]"
                       style={{ transformOrigin: 'top right' }}
                     >
                       {/* Google Drive & Snapshot Vault */}
@@ -774,13 +799,13 @@ export const AppShell: React.FC<AppShellProps> = ({
                             setFileMenuOpen(false);
                             onOpenDriveModal();
                           }}
-                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2.5 rounded-xl text-xs font-semibold text-[#141926] hover:bg-[#EDF0FA] hover:text-[#26356B] transition-colors flex items-center justify-between gap-2 cursor-pointer touch-manipulation"
+                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2.5 rounded-xl text-xs font-semibold text-[#141926] dark:text-[#F1F4F9] hover:bg-[#EDF0FA] dark:hover:bg-[#1E2845] hover:text-[#26356B] dark:hover:text-[#8EA4F4] transition-colors flex items-center justify-between gap-2 cursor-pointer touch-manipulation"
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
-                            <Cloud className="w-4 h-4 text-[#26356B] shrink-0" />
+                            <Cloud className="w-4 h-4 text-[#26356B] dark:text-[#8EA4F4] shrink-0" />
                             <span className="truncate">Google Drive Yedekleme</span>
                           </span>
-                          <span className="text-[11px] font-semibold text-[#15694B] shrink-0">
+                          <span className="text-[11px] font-semibold text-[#15694B] dark:text-[#34D399] shrink-0">
                             {driveUser && driveToken ? 'Bağlı' : 'Aç'}
                           </span>
                         </button>
@@ -791,9 +816,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                               setFileMenuOpen(false);
                               onOpenHealthVault('vault');
                             }}
-                            className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[#141926] hover:bg-[#EDF6F0] hover:text-[#15694B] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
+                            className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[#141926] dark:text-[#F1F4F9] hover:bg-[#EDF6F0] dark:hover:bg-[#0F2922] hover:text-[#15694B] dark:hover:text-[#34D399] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
                           >
-                            <ShieldCheck className="w-4 h-4 text-[#15694B] shrink-0" />
+                            <ShieldCheck className="w-4 h-4 text-[#15694B] dark:text-[#34D399] shrink-0" />
                             <span className="truncate">Sağlık &amp; Anlık Yedek Kasası</span>
                           </button>
                         )}
@@ -801,7 +826,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
                       {/* JSON Backup */}
                       <div className="p-1.5">
-                        <div className="px-2.5 py-1 text-[10.5px] font-semibold text-[#717889]">
+                        <div className="px-2.5 py-1 text-[10.5px] font-semibold text-[#717889] dark:text-[#8290A8]">
                           JSON Tam Yedek
                         </div>
                         <button
@@ -810,9 +835,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                             setFileMenuOpen(false);
                             onTriggerProgramUpload();
                           }}
-                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-medium text-[#353C4D] hover:bg-[#F7F6F2] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
+                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-medium text-[#353C4D] dark:text-[#D5DDEB] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
                         >
-                          <Upload className="w-3.5 h-3.5 text-[#15694B] shrink-0" />
+                          <Upload className="w-3.5 h-3.5 text-[#15694B] dark:text-[#34D399] shrink-0" />
                           Program Yükle (.json)
                         </button>
                         <button
@@ -821,16 +846,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                             setFileMenuOpen(false);
                             onExportProgramData();
                           }}
-                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-medium text-[#353C4D] hover:bg-[#F7F6F2] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
+                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-medium text-[#353C4D] dark:text-[#D5DDEB] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
                         >
-                          <Save className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+                          <Save className="w-3.5 h-3.5 text-[#26356B] dark:text-[#8EA4F4] shrink-0" />
                           Program Kaydet (.json)
                         </button>
                       </div>
 
                       {/* aSc / Bilsa / e-Okul / XML */}
                       <div className="p-1.5">
-                        <div className="px-2.5 py-1 text-[10.5px] font-semibold text-[#717889]">
+                        <div className="px-2.5 py-1 text-[10.5px] font-semibold text-[#717889] dark:text-[#8290A8]">
                           aSc / Bilsa / e-Okul / XML
                         </div>
                         <button
@@ -839,9 +864,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                             setFileMenuOpen(false);
                             onOpenImportHub();
                           }}
-                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[#26356B] hover:bg-[#EDF0FA] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
+                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[#26356B] dark:text-[#8EA4F4] hover:bg-[#EDF0FA] dark:hover:bg-[#1E2845] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
                         >
-                          <FileSpreadsheet className="w-3.5 h-3.5 text-[#15694B] shrink-0" />
+                          <FileSpreadsheet className="w-3.5 h-3.5 text-[#15694B] dark:text-[#34D399] shrink-0" />
                           Veri Aktarım Merkezi
                         </button>
                         <button
@@ -850,9 +875,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                             setFileMenuOpen(false);
                             onTriggerLegacyXmlUpload();
                           }}
-                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-medium text-[#353C4D] hover:bg-[#F7F6F2] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
+                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-medium text-[#353C4D] dark:text-[#D5DDEB] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
                         >
-                          <Upload className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                          <Upload className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24] shrink-0" />
                           Progmatic / Eski XML Yükle
                         </button>
                         <button
@@ -861,9 +886,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                             setFileMenuOpen(false);
                             onExportXmlData();
                           }}
-                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-medium text-[#353C4D] hover:bg-[#F7F6F2] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
+                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-medium text-[#353C4D] dark:text-[#D5DDEB] hover:bg-[#F7F6F2] dark:hover:bg-[#1D2433] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
                         >
-                          <Save className="w-3.5 h-3.5 text-[#26356B] shrink-0" />
+                          <Save className="w-3.5 h-3.5 text-[#26356B] dark:text-[#8EA4F4] shrink-0" />
                           XML Olarak Kaydet
                         </button>
                       </div>
@@ -876,9 +901,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                             setFileMenuOpen(false);
                             onRequestNewWorkspace();
                           }}
-                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
+                          className="w-full min-h-[44px] md:min-h-0 text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#2D1619] transition-colors flex items-center gap-2.5 cursor-pointer touch-manipulation"
                         >
-                          <FilePlus className="w-3.5 h-3.5 text-[#B91C1C] shrink-0" />
+                          <FilePlus className="w-3.5 h-3.5 text-[#B91C1C] dark:text-[#F87171] shrink-0" />
                           Yeni Boş Çalışma Alanı Aç
                         </button>
                       </div>
@@ -904,7 +929,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         {/* Main Viewport Canvas */}
         <main
-          className={`flex-1 overflow-hidden bg-[#F7F6F2] p-0 pb-[62px] md:pb-3 ${
+          className={`flex-1 overflow-hidden bg-[#F7F6F2] dark:bg-[#0F131C] p-0 pb-[62px] md:pb-3 transition-colors ${
             focusMode ? 'md:p-2' : 'md:p-3.5'
           }`}
         >
@@ -915,7 +940,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Mobile Fixed 5-Tab Thumb-Zone Bottom Bar (compact 58px to respect 15% sticky budget) */}
       <nav
         aria-label="Mobil Alt Menü"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-[100] bg-white/95 backdrop-blur-md border-t border-[#E6E3DC] px-1.5 pt-1 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-[100] bg-white/95 dark:bg-[#161B26]/95 backdrop-blur-md border-t border-[#E6E3DC] dark:border-[#283246] px-1.5 pt-1 pb-safe transition-colors"
       >
         <div className="grid grid-cols-5 gap-1">
           {[
@@ -934,8 +959,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 onClick={() => onSelectMainTab(tab.id)}
                 className={`relative min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer touch-manipulation ${
                   isActive
-                    ? 'text-[#26356B] bg-[#EDF0FA] font-bold'
-                    : 'text-[#666E80] hover:text-[#141926] font-medium'
+                    ? 'text-[#26356B] dark:text-[#8EA4F4] bg-[#EDF0FA] dark:bg-[#1E2845] font-bold'
+                    : 'text-[#666E80] dark:text-[#8290A8] hover:text-[#141926] dark:hover:text-[#F1F4F9] font-medium'
                 }`}
               >
                 <Icon className={`w-[18px] h-[18px] ${isActive ? 'stroke-[2.3]' : 'stroke-[1.85]'}`} />

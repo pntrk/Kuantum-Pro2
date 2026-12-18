@@ -10,6 +10,7 @@ import {
 import DutySettingsModal from './DutySettingsModal';
 import DutySummaryTab from './DutySummaryTab';
 import DutyRangeTab from './DutyRangeTab';
+import { DUTY_SYNC_EVENT } from '../utils/liveSchoolRadarUtils';
 import { exportDutyRangeToExcel, exportWeeklyDutyToExcel } from '../utils/dutyExcelUtils';
 import { getAcademicWeekIndex, getShiftedTeachersForDay, getDefaultAcademicYearStart, getAdminForDutyDate, parseDateLocal, isOfficialHoliday, extractLessonClassAndSubject } from '../utils/dutyRotationUtils';
 import { CoverDistributionBatch, reconcileBatchesForDate, commitBatchesAndLocksForDate, hasAnyAssignedCoverForDate } from '../utils/dutyCoverBatchUtils';
@@ -113,6 +114,21 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [activeTab]);
+
+  useEffect(() => {
+    const handleLiveSync = () => {
+      try {
+        const sRaw = localStorage.getItem('ataturk_teacher_statuses');
+        if (sRaw) setTeacherStatuses(JSON.parse(sRaw));
+        const cRaw = localStorage.getItem('ataturk_cover_assignments');
+        if (cRaw) setCoverAssignments(JSON.parse(cRaw));
+      } catch {
+        // ignore storage parse error
+      }
+    };
+    window.addEventListener(DUTY_SYNC_EVENT, handleLiveSync);
+    return () => window.removeEventListener(DUTY_SYNC_EVENT, handleLiveSync);
+  }, []);
 
   // Settings Tab Mobile States
   const [exemptionFilter, setExemptionFilter] = useState<'all' | 'exempt' | 'active'>('all');
@@ -3910,23 +3926,23 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
       </div>
 
       {/* Clean Segmented Tabs Navigation */}
-      <div className="bg-[#F7F6F2] sm:bg-white pb-2 sm:pb-2.5 shrink-0">
-        <div className="bg-[#EFECE6] p-1 rounded-xl grid grid-cols-2 md:grid-cols-3 gap-1 border border-[#E6E3DC]">
+      <div className="bg-[#F7F6F2] dark:bg-[#0F131C] sm:bg-white dark:sm:bg-[#161B26] pb-2 sm:pb-2.5 shrink-0">
+        <div className="bg-[#EFECE6] dark:bg-[#1D2433] p-1 rounded-xl grid grid-cols-2 md:grid-cols-3 gap-1 border border-[#E6E3DC] dark:border-[#283246]">
           <button 
             type="button"
             onClick={() => setActiveTab('summary')}
-            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[44px] md:min-h-[38px] touch-manipulation cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-3 rounded-lg font-semibold text-xs transition-colors min-h-[44px] md:min-h-[38px] touch-manipulation cursor-pointer ${
               activeTab === 'summary' 
                 ? 'bg-[#26356B] text-white shadow-2xs font-bold' 
-                : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/70'
+                : 'text-[#4B5263] dark:text-[#B4BED2] hover:text-[#141926] dark:hover:text-[#F1F4F9] hover:bg-white/70 dark:hover:bg-[#232B3D]'
             }`}
           >
-            <LayoutDashboard className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'summary' ? 'text-white' : 'text-[#717889]'}`} />
+            <LayoutDashboard className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'summary' ? 'text-white' : 'text-[#717889] dark:text-[#8290A8]'}`} />
             <span className="truncate hidden sm:inline">Günlük Nöbet &amp; Vekalet</span>
-            <span className="sm:hidden text-xs truncate">Günlük Vekalet</span>
+            <span className="sm:hidden text-[11px] truncate">Vekalet</span>
             {absentCountToday > 0 && (
               <span className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded font-bold shrink-0 ${
-                activeTab === 'summary' ? 'bg-white/20 text-white' : 'bg-[#FEF7EC] text-[#92400E]'
+                activeTab === 'summary' ? 'bg-white/20 text-white' : 'bg-[#FEF7EC] dark:bg-[#2B2110] text-[#92400E] dark:text-[#FBBF24]'
               }`}>
                 {absentCountToday}
               </span>
@@ -3936,18 +3952,18 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           <button 
             type="button"
             onClick={() => setActiveTab('roster')}
-            className={`flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[44px] md:min-h-[38px] touch-manipulation cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2 sm:px-3 rounded-lg font-semibold text-xs transition-colors min-h-[44px] md:min-h-[38px] touch-manipulation cursor-pointer ${
               activeTab === 'roster' 
                 ? 'bg-[#26356B] text-white shadow-2xs font-bold' 
-                : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/70'
+                : 'text-[#4B5263] dark:text-[#B4BED2] hover:text-[#141926] dark:hover:text-[#F1F4F9] hover:bg-white/70 dark:hover:bg-[#232B3D]'
             }`}
           >
-            <Calendar className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'roster' ? 'text-white' : 'text-[#717889]'}`} />
+            <Calendar className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'roster' ? 'text-white' : 'text-[#717889] dark:text-[#8290A8]'}`} />
             <span className="truncate hidden sm:inline">Haftalık Çizelge</span>
-            <span className="sm:hidden text-xs truncate">Haftalık Çizelge</span>
+            <span className="sm:hidden text-[11px] truncate">Çizelge</span>
             {unassignedTeachers.length > 0 && (
               <span className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded font-bold shrink-0 ${
-                activeTab === 'roster' ? 'bg-white/20 text-white' : 'bg-[#FEF2F2] text-[#B91C1C]'
+                activeTab === 'roster' ? 'bg-white/20 text-white' : 'bg-[#FEF2F2] dark:bg-[#2D1619] text-[#B91C1C] dark:text-[#F87171]'
               }`}>
                 {unassignedTeachers.length}
               </span>
@@ -3957,13 +3973,13 @@ export default function DutyManager({ teachers = [], schedules = {}, classes = [
           <button 
             type="button"
             onClick={() => setActiveTab('range')}
-            className={`hidden md:flex items-center justify-center gap-1.5 px-2 sm:px-4 rounded-lg font-semibold text-xs transition-colors min-h-[38px] touch-manipulation cursor-pointer ${
+            className={`hidden md:flex items-center justify-center gap-1.5 px-2 sm:px-3 rounded-lg font-semibold text-xs transition-colors min-h-[38px] touch-manipulation cursor-pointer ${
               activeTab === 'range' 
                 ? 'bg-[#26356B] text-white shadow-2xs font-bold' 
-                : 'text-[#4B5263] hover:text-[#141926] hover:bg-white/70'
+                : 'text-[#4B5263] dark:text-[#B4BED2] hover:text-[#141926] dark:hover:text-[#F1F4F9] hover:bg-white/70 dark:hover:bg-[#232B3D]'
             }`}
           >
-            <Printer className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'range' ? 'text-white' : 'text-[#717889]'}`} />
+            <Printer className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'range' ? 'text-white' : 'text-[#717889] dark:text-[#8290A8]'}`} />
             <span className="truncate">Yazdırma &amp; Rapor</span>
           </button>
         </div>

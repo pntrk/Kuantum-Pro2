@@ -53,7 +53,10 @@ import {
   buildMasterSheetPrintHtml,
   buildSingleSchedulesPrintHtml,
   printHtmlViaHiddenIframe,
+  resolvePrintThemeTokens,
 } from "../utils/schoolMasterSheetUtils";
+import { useAppPreferences } from "../hooks/useAppPreferences";
+import { PrintStudioPanel } from "./PrintStudioPanel";
 
 interface ExportReportingModalProps {
   isOpen: boolean;
@@ -107,6 +110,9 @@ export function ExportReportingModal({
   const [schoolDayFilter, setSchoolDayFilter] = useState<"all" | number>("all");
   const [selectedDayIndex, setSelectedDayIndex] = useState<number>(0);
   const [mobileScheduleViewMode, setMobileScheduleViewMode] = useState<"cards" | "table">("cards");
+  const { printStudioPrefs } = useAppPreferences();
+  const printThemeTokens = resolvePrintThemeTokens(printStudioPrefs.theme);
+  const [showPrintStudio, setShowPrintStudio] = useState(false);
 
   const getShortDayName = (fullName: string) => {
     if (!fullName) return "";
@@ -2391,6 +2397,7 @@ export function ExportReportingModal({
           };
         },
         dayFilterLabel: schoolDayFilterLabel,
+        studioPrefs: printStudioPrefs,
       });
       printHtmlViaHiddenIframe(html);
       return;
@@ -2425,6 +2432,45 @@ export function ExportReportingModal({
           hexBorder: theme.hexBorder,
         };
       },
+      studioPrefs: printStudioPrefs,
+    });
+    printHtmlViaHiddenIframe(html);
+  };
+
+  // 4b. 1-Click Bulk Print / Save-as-PDF Package (all classes or all teachers, page-broken)
+  const handleBulkPrintPackage = (scope: "class" | "teacher") => {
+    const bulkEntities = scope === "class" ? classes : teachers;
+    if (bulkEntities.length === 0) return;
+    const html = buildSingleSchedulesPrintHtml({
+      schoolName: schoolInfo?.name || "OKUL ADI",
+      schoolYear: schoolInfo?.year || "2026-2027",
+      principal: schoolInfo?.principal || "",
+      vicePrincipal: schoolInfo?.vicePrincipal || "",
+      logoUrl: schoolLogoUrl,
+      exportType: scope,
+      entities: bulkEntities,
+      days: activeDays,
+      maxPeriods,
+      schedules,
+      classSchedules,
+      lessonTimes: schoolSettings?.lessonTimes,
+      parseCellData,
+      getCellColors: (cell) => {
+        const theme = getCellColorTheme(
+          cell.subject,
+          cell.classes,
+          cell.teachers,
+          cell.teacher,
+          cell.isElective,
+          scope,
+        );
+        return {
+          hexBg: theme.hexBg,
+          hexText: theme.hexText,
+          hexBorder: theme.hexBorder,
+        };
+      },
+      studioPrefs: printStudioPrefs,
     });
     printHtmlViaHiddenIframe(html);
   };
@@ -2604,28 +2650,28 @@ export function ExportReportingModal({
     <div
       className={
         isInline
-          ? "bg-white w-full flex-1 flex flex-col h-full overflow-hidden min-h-0"
-          : "bg-white rounded-t-2xl md:rounded-2xl shadow-xl w-full md:max-w-6xl flex flex-col h-[92vh] overflow-hidden border border-slate-200 relative min-h-0"
+          ? "bg-white dark:bg-[#0D111A] w-full flex-1 flex flex-col h-full overflow-hidden min-h-0"
+          : "bg-white dark:bg-[#141926] rounded-t-2xl md:rounded-2xl shadow-xl w-full md:max-w-6xl flex flex-col h-[92vh] overflow-hidden border border-slate-200 dark:border-[#242C3F] relative min-h-0"
       }
     >
       {/* Mobile Drag Handle (Modal only) */}
       {!isInline && (
-        <div className="w-full flex justify-center pt-3 pb-2 md:hidden shrink-0 touch-none bg-slate-50">
-          <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
+        <div className="w-full flex justify-center pt-3 pb-2 md:hidden shrink-0 touch-none bg-slate-50 dark:bg-[#101521]">
+          <div className="w-12 h-1.5 bg-slate-300 dark:bg-[#37435C] rounded-full"></div>
         </div>
       )}
 
       {/* Top Header / Toolbar */}
-      <div className="flex flex-col border-b border-slate-200/90 bg-white shrink-0">
+      <div className="flex flex-col border-b border-slate-200/90 dark:border-[#242C3F] bg-white dark:bg-[#141926] shrink-0">
         {/* Header Title Row (shown in modal mode; inline mode uses AppShell header) */}
         {!isInline && (
-          <div className="flex items-center justify-between px-4 py-3 md:px-6 bg-white border-b border-slate-100">
+          <div className="flex items-center justify-between px-4 py-3 md:px-6 bg-white dark:bg-[#141926] border-b border-slate-100 dark:border-[#242C3F]">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-[#1E2A45] border border-indigo-200/80 dark:border-[#344878] flex items-center justify-center text-indigo-700 dark:text-[#9DB2F2] shrink-0">
                 {activeTab === "qr" ? <QrCode className="w-4 h-4" /> : <Printer className="w-4 h-4" />}
               </div>
               <div className="min-w-0">
-                <h2 className="text-sm md:text-base font-bold text-slate-900 leading-tight truncate">
+                <h2 className="text-sm md:text-base font-bold text-slate-900 dark:text-[#E8EDF7] leading-tight truncate">
                   {activeTab === "qr"
                     ? "Mobil QR & WhatsApp Paylaşım Merkezi"
                     : exportType === "teacher"
@@ -2653,9 +2699,9 @@ export function ExportReportingModal({
         )}
 
         {/* Primary Type Switcher & Export Bar */}
-        <div className="px-3 py-2.5 md:px-5 bg-white flex flex-wrap gap-2 items-center justify-between">
+        <div className="px-3 py-2.5 md:px-5 bg-white dark:bg-[#141926] flex flex-wrap gap-2 items-center justify-between">
           {/* Segmented Type Controls */}
-          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-nowrap bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 gap-1 shrink-0">
+          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-nowrap bg-slate-100/90 dark:bg-[#0D111A] p-1 rounded-xl border border-slate-200/80 dark:border-[#242C3F] gap-1 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -2742,21 +2788,35 @@ export function ExportReportingModal({
 
               <button
                 type="button"
+                onClick={() => setShowPrintStudio((prev) => !prev)}
+                className={`h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  showPrintStudio
+                    ? "bg-[#EDF0FA] dark:bg-[#1E2A45] text-[#26356B] dark:text-[#DCE5FA] border-[#26356B] dark:border-[#5E7CE2]"
+                    : "bg-white dark:bg-[#182032] hover:bg-slate-50 dark:hover:bg-[#1F2940] text-slate-800 dark:text-[#E8EDF7] border-slate-200 dark:border-[#2C364D]"
+                }`}
+                title="Çarşaf liste ve PDF çıktı tasarım stüdyosunu aç/kapat"
+              >
+                <Palette className="w-3.5 h-3.5 text-[#26356B] dark:text-[#9DB2F2] shrink-0" />
+                <span>Tasarım Stüdyosu</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handlePrint}
-                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 hover:border-slate-300 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white dark:bg-[#182032] hover:bg-slate-50 dark:hover:bg-[#1F2940] text-slate-800 dark:text-[#E8EDF7] border border-slate-200 dark:border-[#2C364D] hover:border-slate-300 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                 title="Doğrudan Yazıcıya Gönder"
               >
-                <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-[#9AA5BE] shrink-0" />
                 <span>Yazdır</span>
               </button>
 
               <button
                 type="button"
                 onClick={generateExcel}
-                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white dark:bg-[#182032] hover:bg-emerald-50 dark:hover:bg-[#123026] text-emerald-800 dark:text-[#6EE7B7] border border-emerald-200 dark:border-[#1E5240] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                 title="Excel (XLSX) Formatında İndir"
               >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-[#34D399] shrink-0" />
                 <span>Excel</span>
               </button>
 
@@ -2764,19 +2824,29 @@ export function ExportReportingModal({
                 type="button"
                 onClick={downloadImage}
                 disabled={isExportingImage}
-                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+                className="h-9 shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-white dark:bg-[#182032] hover:bg-slate-50 dark:hover:bg-[#1F2940] text-slate-700 dark:text-[#E8EDF7] border border-slate-200 dark:border-[#2C364D] px-3 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
                 title="Yüksek Çözünürlüklü PNG İndir"
               >
-                <ImageIcon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <ImageIcon className="w-3.5 h-3.5 text-slate-500 dark:text-[#9AA5BE] shrink-0" />
                 <span>{isExportingImage ? "Hazırlanıyor..." : "PNG"}</span>
               </button>
             </div>
           )}
         </div>
 
+        {/* Collapsible Print & Master Sheet Design Studio */}
+        {activeTab === "print" && showPrintStudio && (
+          <PrintStudioPanel
+            schoolInfo={schoolInfo}
+            teacherCount={teachers.length}
+            classCount={classes.length}
+            onBulkPrintPackage={handleBulkPrintPackage}
+          />
+        )}
+
         {/* Secondary Sub-Controls Bar (Entity Selectors / Stepper / Search / View Modes) */}
         {activeTab === "print" && (
-          <div className="px-3 py-2.5 md:px-5 bg-slate-50/70 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="px-3 py-2.5 md:px-5 bg-slate-50/70 dark:bg-[#101521] border-t border-slate-200/80 dark:border-[#242C3F] flex flex-wrap items-center justify-between gap-2.5">
             {/* When viewing Teacher or Class: Selection */}
             {(exportType === "teacher" || exportType === "class") && (
               <>
@@ -3277,15 +3347,34 @@ export function ExportReportingModal({
               }
             `}</style>
 
-              {/* Header Document Banner */}
-              <div className="grid grid-cols-[44px_1fr_44px] sm:grid-cols-[64px_1fr_64px] items-center gap-2 sm:gap-4 border-b-2 border-slate-800 pb-2.5 mb-2.5 sm:pb-3 sm:mb-3 md:pb-4 md:mb-4">
-                <div className="flex items-center justify-start">
-                  <img
-                    src={schoolLogoUrl}
-                    alt={`${schoolInfo.name || "Okul"} Logosu`}
-                    className="w-10 h-10 sm:w-14 sm:h-14 print:w-12 print:h-12 object-contain"
-                  />
-                </div>
+              {/* Header Document Banner (Live Studio Theme & Logo Alignment) */}
+              <div
+                className={
+                  printStudioPrefs.logoPosition === "center"
+                    ? "flex flex-col items-center gap-2 border-b-2 pb-2.5 mb-2.5 sm:pb-3 sm:mb-3 md:pb-4 md:mb-4"
+                    : "grid grid-cols-[44px_1fr_44px] sm:grid-cols-[64px_1fr_64px] items-center gap-2 sm:gap-4 border-b-2 pb-2.5 mb-2.5 sm:pb-3 sm:mb-3 md:pb-4 md:mb-4"
+                }
+                style={{ borderColor: printThemeTokens.headerBorder }}
+              >
+                {printStudioPrefs.logoPosition === "center" ? (
+                  printStudioPrefs.showLogo && (
+                    <img
+                      src={schoolLogoUrl}
+                      alt={`${schoolInfo.name || "Okul"} Logosu`}
+                      className="w-10 h-10 sm:w-14 sm:h-14 print:w-12 print:h-12 object-contain"
+                    />
+                  )
+                ) : (
+                  <div className="flex items-center justify-start">
+                    {printStudioPrefs.showLogo && printStudioPrefs.logoPosition === "left" && (
+                      <img
+                        src={schoolLogoUrl}
+                        alt={`${schoolInfo.name || "Okul"} Logosu`}
+                        className="w-10 h-10 sm:w-14 sm:h-14 print:w-12 print:h-12 object-contain"
+                      />
+                    )}
+                  </div>
+                )}
                 <div className="flex flex-col items-center text-center min-w-0">
                   <h1 className="text-sm sm:text-lg md:text-xl font-black text-slate-900 uppercase tracking-wider">
                     {schoolInfo.name || "OKUL ADI"}
@@ -3293,7 +3382,10 @@ export function ExportReportingModal({
                   <h2 className="text-[10px] sm:text-xs font-bold text-slate-600 mt-0.5">
                     {schoolInfo.year || "2026-2027"} EĞİTİM ÖĞRETİM YILI
                   </h2>
-                  <div className="mt-1.5 text-xs sm:text-sm font-extrabold text-indigo-900 inline-flex items-center gap-2 text-center max-w-full">
+                  <div
+                    className="mt-1.5 text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 text-center max-w-full"
+                    style={{ color: printThemeTokens.badgeColor }}
+                  >
                     <span className="truncate max-w-[260px] sm:max-w-none print:whitespace-normal print:overflow-visible print:text-clip print:max-w-none">
                       {exportType === "teacher"
                         ? `${(selectedEntities[0] || "ÖĞRETMEN").toLocaleUpperCase("tr-TR")} HAFTALIK DERS PROGRAMI`
@@ -3315,8 +3407,23 @@ export function ExportReportingModal({
                       </span>
                     )}
                   </div>
+                  {printStudioPrefs.customSubtitle.trim() && (
+                    <div className="mt-0.5 text-[11px] font-semibold text-slate-600">
+                      {printStudioPrefs.customSubtitle.trim()}
+                    </div>
+                  )}
                 </div>
-                <div className="w-[44px] sm:w-[64px]" aria-hidden="true" />
+                {printStudioPrefs.logoPosition !== "center" && (
+                  <div className="flex items-center justify-end">
+                    {printStudioPrefs.showLogo && printStudioPrefs.logoPosition === "right" && (
+                      <img
+                        src={schoolLogoUrl}
+                        alt={`${schoolInfo.name || "Okul"} Logosu`}
+                        className="w-10 h-10 sm:w-14 sm:h-14 print:w-12 print:h-12 object-contain"
+                      />
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* VIEW A: OKUL GENELİ ÖĞRETMEN & SINIF ÇARŞAF LİSTESİ */}
@@ -3372,14 +3479,24 @@ export function ExportReportingModal({
                           <tr>
                             <th
                               rowSpan={2}
-                              className="sticky left-0 z-40 bg-[#26356B] text-white border-r border-b-2 border-[#1B2652] px-3 py-2 font-extrabold text-xs text-left tracking-wide"
+                              style={{
+                                backgroundColor: printThemeTokens.cornerBg,
+                                color: printThemeTokens.cornerText,
+                                borderColor: printThemeTokens.daySepColor,
+                              }}
+                              className="sticky left-0 z-40 border-r border-b-2 px-3 py-2 font-extrabold text-xs text-left tracking-wide"
                             >
                               {schoolViewScope === "teacher" ? "ÖĞRETMEN" : "SINIF"}
                             </th>
                             <th
                               rowSpan={2}
-                              style={{ left: `${nameColPx}px` }}
-                              className="sticky z-40 bg-[#26356B] text-[#EDF0FA] border-r-2 border-b-2 border-[#1B2652] px-1 py-2 font-bold text-[10px] text-center tracking-wide shadow-[2px_0_4px_-1px_rgba(20,25,38,0.16)]"
+                              style={{
+                                left: `${nameColPx}px`,
+                                backgroundColor: printThemeTokens.cornerBg,
+                                color: printThemeTokens.cornerText,
+                                borderColor: printThemeTokens.daySepColor,
+                              }}
+                              className="sticky z-40 border-r-2 border-b-2 px-1 py-2 font-bold text-[10px] text-center tracking-wide shadow-[2px_0_4px_-1px_rgba(20,25,38,0.16)]"
                             >
                               SAAT
                             </th>
@@ -3387,10 +3504,15 @@ export function ExportReportingModal({
                               <th
                                 key={day.id}
                                 colSpan={day.periods}
-                                className={`bg-[#1B2652] text-white border-b border-[#26356B] py-1.5 px-2 font-extrabold text-[11px] text-center tracking-wider uppercase ${
+                                style={{
+                                  backgroundColor: printThemeTokens.dayBg,
+                                  color: printThemeTokens.dayText,
+                                  borderColor: printThemeTokens.daySepColor,
+                                }}
+                                className={`border-b py-1.5 px-2 font-extrabold text-[11px] text-center tracking-wider uppercase ${
                                   dIdx < visibleSchoolDays.length - 1
-                                    ? "border-r-2 border-r-[#3A4D8F]"
-                                    : "border-r border-r-[#26356B]"
+                                    ? "border-r-2"
+                                    : "border-r"
                                 }`}
                               >
                                 {day.name}
@@ -3409,17 +3531,22 @@ export function ExportReportingModal({
                                 return (
                                   <th
                                     key={`${day.id}-${p}`}
-                                    className={`bg-slate-100 border-b-2 border-b-slate-400 border-r text-center py-1 px-0.5 ${
+                                    style={{
+                                      backgroundColor: printThemeTokens.periodBg,
+                                      color: printThemeTokens.periodText,
+                                      borderBottomColor: printThemeTokens.daySepColor,
+                                    }}
+                                    className={`border-b-2 border-r text-center py-1 px-0.5 ${
                                       isDayEnd
                                         ? "border-r-2 border-r-slate-400"
                                         : "border-r-slate-200"
                                     }`}
                                   >
-                                    <div className="text-[11px] font-black text-slate-800 tabular-nums leading-none">
+                                    <div className="text-[11px] font-black tabular-nums leading-none">
                                       {p + 1}
                                     </div>
-                                    {startTime && (
-                                      <div className="text-[9px] font-medium text-slate-500 tabular-nums leading-none mt-0.5 whitespace-nowrap">
+                                    {printStudioPrefs.showBellTimes && startTime && (
+                                      <div className="text-[9px] font-medium opacity-75 tabular-nums leading-none mt-0.5 whitespace-nowrap">
                                         {startTime}
                                       </div>
                                     )}
@@ -3452,9 +3579,13 @@ export function ExportReportingModal({
                                 classSchedules,
                               );
                               const rowStripe =
-                                eIdx % 2 === 0 ? "bg-white" : "bg-slate-50/60";
+                                printStudioPrefs.zebraStriping && eIdx % 2 === 1
+                                  ? "bg-slate-50/75"
+                                  : "bg-white";
                               const stickyBg =
-                                eIdx % 2 === 0 ? "bg-slate-50" : "bg-slate-100/90";
+                                printStudioPrefs.zebraStriping && eIdx % 2 === 1
+                                  ? "bg-slate-100/90"
+                                  : "bg-slate-50";
 
                               return (
                                 <tr
@@ -3563,36 +3694,59 @@ export function ExportReportingModal({
                                         fullSecondary ? ` — ${fullSecondary}` : ""
                                       }${roomInfo}`;
 
+                                      const studioHeightClass =
+                                        isCompactSchoolView || printStudioPrefs.cellPadding === "tight"
+                                          ? "h-9"
+                                          : printStudioPrefs.cellPadding === "spacious"
+                                            ? "h-13"
+                                            : "h-11";
+                                      const studioCellClasses = printThemeTokens.useCellColors
+                                        ? `${colorTheme.bg} ${colorTheme.hoverBg} ${colorTheme.accentBorder}`
+                                        : printThemeTokens.minimalTint
+                                          ? "bg-slate-50 border-t-2 border-t-slate-400"
+                                          : "bg-white";
+                                      const studioSubSize =
+                                        printStudioPrefs.fontScale === "sm"
+                                          ? "text-[9.5px]"
+                                          : printStudioPrefs.fontScale === "lg"
+                                            ? "text-[11.5px]"
+                                            : isCompactSchoolView
+                                              ? "text-[10px]"
+                                              : seg.colSpan >= 2
+                                                ? "text-[11px]"
+                                                : "text-[10.5px]";
+
                                       return (
                                         <td
                                           key={`${day.id}-${seg.startPeriod}`}
                                           colSpan={seg.colSpan}
                                           title={tooltipText}
-                                          className={`${sepBorder} ${colorTheme.bg} ${colorTheme.hoverBg} ${colorTheme.accentBorder} text-center align-middle px-1 py-0.5 transition-colors ${
-                                            isCompactSchoolView ? "h-9" : "h-11"
-                                          }`}
+                                          className={`${sepBorder} ${studioCellClasses} text-center align-middle px-1 py-0.5 transition-colors ${studioHeightClass}`}
                                         >
                                           <div className="flex flex-col items-center justify-center min-w-0 leading-tight">
                                             <span
-                                              className={`max-w-full truncate font-extrabold ${colorTheme.text} ${
-                                                isCompactSchoolView
-                                                  ? "text-[10px]"
-                                                  : seg.colSpan >= 2
-                                                    ? "text-[11px]"
-                                                    : "text-[10.5px]"
-                                              }`}
+                                              className={`max-w-full truncate font-extrabold ${
+                                                printThemeTokens.useCellColors ? colorTheme.text : "text-slate-900"
+                                              } ${studioSubSize}`}
                                             >
                                               {subDisplay}
                                             </span>
                                             {secDisplay && (
                                               <span
                                                 className={`max-w-full truncate font-semibold text-slate-700 mt-0.5 ${
-                                                  isCompactSchoolView
-                                                    ? "text-[9px]"
-                                                    : "text-[10px]"
+                                                  printStudioPrefs.fontScale === "sm"
+                                                    ? "text-[8.5px]"
+                                                    : printStudioPrefs.fontScale === "lg"
+                                                      ? "text-[10.5px]"
+                                                      : isCompactSchoolView
+                                                        ? "text-[9px]"
+                                                        : "text-[10px]"
                                                 }`}
                                               >
                                                 {secDisplay}
+                                                {printStudioPrefs.showRoom && seg.data.rooms?.length > 0
+                                                  ? ` · ${seg.data.rooms.join(",")}`
+                                                  : ""}
                                               </span>
                                             )}
                                           </div>
@@ -4086,18 +4240,27 @@ export function ExportReportingModal({
                 </>
               )}
 
-              {/* Document Footer Signatures */}
-              <div className="mt-6 md:mt-8 hidden sm:flex print:flex justify-between px-4 sm:px-10 text-xs md:text-sm font-bold text-slate-700 pt-3 border-t border-slate-200">
+              {/* Document Footer Signatures (Live Print Studio Customization) */}
+              <div className="mt-6 md:mt-8 hidden sm:flex print:flex justify-between items-end px-4 sm:px-10 text-xs md:text-sm font-bold text-slate-700 pt-3 border-t border-slate-200">
                 <div className="text-center">
-                  <p>Müdür Yardımcısı</p>
+                  <p>{printStudioPrefs.leftSignerTitle.trim() || "Müdür Yardımcısı"}</p>
                   <p className="mt-1 font-normal text-slate-600">
-                    {schoolInfo.vicePrincipal || "..................."}
+                    {printStudioPrefs.leftSignerName.trim() ||
+                      schoolInfo.vicePrincipal ||
+                      "..................."}
                   </p>
                 </div>
                 <div className="text-center">
-                  <p>Okul Müdürü</p>
+                  {printStudioPrefs.approvalNote.trim() && (
+                    <p className="text-[11px] font-semibold text-slate-500 mb-1">
+                      {printStudioPrefs.approvalNote.trim()}
+                    </p>
+                  )}
+                  <p>{printStudioPrefs.rightSignerTitle.trim() || "Okul Müdürü"}</p>
                   <p className="mt-1 font-normal text-slate-600">
-                    {schoolInfo.principal || "..................."}
+                    {printStudioPrefs.rightSignerName.trim() ||
+                      schoolInfo.principal ||
+                      "..................."}
                   </p>
                 </div>
               </div>

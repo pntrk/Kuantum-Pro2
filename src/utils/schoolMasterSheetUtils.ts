@@ -1,6 +1,103 @@
+import {
+  DEFAULT_PRINT_STUDIO_PREFS,
+  PrintStudioPrefs,
+  PrintThemePreset,
+} from "../hooks/useAppPreferences";
+
 export type SchoolViewScope = "teacher" | "class";
 export type SchoolDisplayMode = "abbr" | "full";
 export type SchoolPaperSize = "a3" | "a4";
+
+export interface PrintThemeTokens {
+  headerBorder: string;
+  badgeColor: string;
+  cornerBg: string;
+  cornerText: string;
+  dayBg: string;
+  dayText: string;
+  periodBg: string;
+  periodText: string;
+  borderColor: string;
+  daySepColor: string;
+  nameCellBg: string;
+  zebraRowBg: string;
+  useCellColors: boolean;
+  minimalTint: boolean;
+}
+
+export function resolvePrintThemeTokens(theme: PrintThemePreset): PrintThemeTokens {
+  switch (theme) {
+    case "bw":
+      return {
+        headerBorder: "#000000",
+        badgeColor: "#111827",
+        cornerBg: "#ffffff",
+        cornerText: "#000000",
+        dayBg: "#f3f4f6",
+        dayText: "#000000",
+        periodBg: "#ffffff",
+        periodText: "#111827",
+        borderColor: "#4b5563",
+        daySepColor: "#000000",
+        nameCellBg: "#ffffff",
+        zebraRowBg: "#f9fafb",
+        useCellColors: false,
+        minimalTint: false,
+      };
+    case "colorful":
+      return {
+        headerBorder: "#26356B",
+        badgeColor: "#1E3A8A",
+        cornerBg: "#1E2A5E",
+        cornerText: "#ffffff",
+        dayBg: "#26356B",
+        dayText: "#ffffff",
+        periodBg: "#EEF2FF",
+        periodText: "#1E293B",
+        borderColor: "#CBD5E1",
+        daySepColor: "#3B4F91",
+        nameCellBg: "#F8FAFC",
+        zebraRowBg: "#F8FAFF",
+        useCellColors: true,
+        minimalTint: false,
+      };
+    case "minimal":
+      return {
+        headerBorder: "#94A3B8",
+        badgeColor: "#334155",
+        cornerBg: "#F1F5F9",
+        cornerText: "#0F172A",
+        dayBg: "#E2E8F0",
+        dayText: "#1E293B",
+        periodBg: "#F8FAFC",
+        periodText: "#475569",
+        borderColor: "#CBD5E1",
+        daySepColor: "#64748B",
+        nameCellBg: "#FFFFFF",
+        zebraRowBg: "#F8FAFC",
+        useCellColors: false,
+        minimalTint: true,
+      };
+    case "corporate":
+    default:
+      return {
+        headerBorder: "#0f172a",
+        badgeColor: "#312e81",
+        cornerBg: "#0f172a",
+        cornerText: "#ffffff",
+        dayBg: "#1e293b",
+        dayText: "#ffffff",
+        periodBg: "#f1f5f9",
+        periodText: "#334155",
+        borderColor: "#cbd5e1",
+        daySepColor: "#475569",
+        nameCellBg: "#f8fafc",
+        zebraRowBg: "#fafbfc",
+        useCellColors: true,
+        minimalTint: false,
+      };
+  }
+}
 
 export interface SchoolDayConfig {
   id: number;
@@ -464,6 +561,7 @@ export interface MasterSheetPrintParams {
   parseCellData: (val: any) => ParsedScheduleCell | null;
   getCellColors: (cell: ParsedScheduleCell) => CellThemeColors;
   dayFilterLabel?: string;
+  studioPrefs?: Partial<PrintStudioPrefs>;
 }
 
 export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): string {
@@ -487,7 +585,13 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
     parseCellData,
     getCellColors,
     dayFilterLabel,
+    studioPrefs,
   } = params;
+
+  const sp: PrintStudioPrefs = { ...DEFAULT_PRINT_STUDIO_PREFS, ...(studioPrefs || {}) };
+  const themeTokens = resolvePrintThemeTokens(sp.theme);
+  const fontMult = sp.fontScale === "sm" ? 0.9 : sp.fontScale === "lg" ? 1.14 : 1.0;
+  const padMult = sp.cellPadding === "tight" ? 0.82 : sp.cellPadding === "spacious" ? 1.2 : 1.0;
 
   const totalPeriods = days.reduce((acc, d) => acc + d.periods, 0);
   const pageWidthMm = paperSize === "a3" ? 420 : 297;
@@ -507,8 +611,8 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
     (printableWidthMm - nameColMm - hoursColMm) / Math.max(1, totalPeriods),
   );
 
-  // Adaptive font sizing based on actual printed column width (in mm)
-  const baseSubPt =
+  // Adaptive font sizing based on actual printed column width (in mm) + user studio scale
+  const rawBaseSubPt =
     periodColMm >= 14
       ? 8.0
       : periodColMm >= 10
@@ -518,20 +622,22 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
           : periodColMm >= 6.0
             ? 5.8
             : 5.1;
-  const baseSecPt = Math.max(4.6, baseSubPt - 0.8);
-  const rowMinHeightMm = isCompact
-    ? paperSize === "a3"
-      ? 7.2
-      : 6.2
-    : paperSize === "a3"
-      ? 8.8
-      : 7.4;
+  const baseSubPt = rawBaseSubPt * fontMult;
+  const rowMinHeightMm =
+    (isCompact
+      ? paperSize === "a3"
+        ? 7.2
+        : 6.2
+      : paperSize === "a3"
+        ? 8.8
+        : 7.4) * padMult;
 
   const scopeTitle =
     scope === "teacher"
       ? "OKUL GENELİ ÖĞRETMEN ÇARŞAF LİSTESİ"
       : "OKUL GENELİ SINIF ÇARŞAF LİSTESİ";
   const subtitleSuffix = dayFilterLabel ? ` — ${dayFilterLabel.toLocaleUpperCase("tr-TR")}` : "";
+  const customSub = sp.customSubtitle.trim();
 
   const colgroupHtml = [
     `<col style="width:${nameColMm.toFixed(2)}mm" />`,
@@ -558,7 +664,7 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
         .map((_, p) => {
           const isEnd = p === d.periods - 1 && dIdx < days.length - 1;
           const startTime = lessonTimes?.[p]?.start || "";
-          const showTime = periodColMm >= 9 && startTime;
+          const showTime = sp.showBellTimes && periodColMm >= 9 && startTime;
           return `<th class="period-th ${isEnd ? "day-sep" : ""}"><div>${p + 1}</div>${
             showTime ? `<div class="p-time">${escapeHtml(startTime)}</div>` : ""
           }</th>`;
@@ -606,22 +712,36 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
                 shortNames,
                 displayMode,
               );
-              // Give merged blocks slightly larger readable type
+              const roomText =
+                sp.showRoom && seg.data.rooms && seg.data.rooms.length > 0
+                  ? seg.data.rooms.join(",")
+                  : "";
               const effectiveWidthMm = periodColMm * seg.colSpan;
               let subPt = baseSubPt;
               if (seg.colSpan >= 2 && effectiveWidthMm >= 13) {
-                subPt = Math.min(8.5, baseSubPt + 0.9);
+                subPt = Math.min(9.5, baseSubPt + 0.9);
               } else if (subText.length > 10 && effectiveWidthMm < 8.5) {
                 subPt = Math.max(4.5, baseSubPt - 0.7);
               }
               const secPt = Math.max(4.4, subPt - 0.7);
 
-              return `<td colspan="${seg.colSpan}" class="lesson-cell ${sepClass}" style="background:${colors.hexBg};border-top:1.5px solid ${colors.hexBorder};">
-                <div class="sub" style="color:${colors.hexText};font-size:${subPt.toFixed(1)}pt;">${escapeHtml(subText)}</div>
+              const cellStyle = themeTokens.useCellColors
+                ? `background:${colors.hexBg};border-top:1.5px solid ${colors.hexBorder};`
+                : themeTokens.minimalTint
+                  ? `background:#f8fafc;border-top:1.2px solid #94a3b8;`
+                  : `background:#ffffff;`;
+              const subColorStyle = themeTokens.useCellColors
+                ? `color:${colors.hexText};`
+                : `color:#0f172a;`;
+
+              return `<td colspan="${seg.colSpan}" class="lesson-cell ${sepClass}" style="${cellStyle}">
+                <div class="sub" style="${subColorStyle}font-size:${subPt.toFixed(1)}pt;">${escapeHtml(subText)}</div>
                 ${
                   secText
-                    ? `<div class="sec" style="font-size:${secPt.toFixed(1)}pt;">${escapeHtml(secText)}</div>`
-                    : ""
+                    ? `<div class="sec" style="font-size:${secPt.toFixed(1)}pt;">${escapeHtml(secText)}${roomText ? ` · ${escapeHtml(roomText)}` : ""}</div>`
+                    : roomText
+                      ? `<div class="sec" style="font-size:${secPt.toFixed(1)}pt;">[${escapeHtml(roomText)}]</div>`
+                      : ""
                 }
               </td>`;
             })
@@ -629,13 +749,45 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
         })
         .join("");
 
-      return `<tr class="${idx % 2 === 1 ? "alt-row" : ""}">
+      return `<tr class="${sp.zebraStriping && idx % 2 === 1 ? "alt-row" : ""}">
         <td class="name-cell">${escapeHtml(entity)}</td>
         <td class="hours-cell">${totalHours}</td>
         ${rowCells}
       </tr>`;
     })
     .join("");
+
+  const logoMarkup =
+    sp.showLogo && logoUrl
+      ? `<img class="doc-logo" src="${escapeHtml(logoUrl)}" alt="Okul Logosu" />`
+      : "";
+  const headerHtml =
+    sp.logoPosition === "center"
+      ? `<div class="doc-header doc-header-center">
+          ${logoMarkup ? `<div class="center-logo-wrap">${logoMarkup}</div>` : ""}
+          <div class="doc-titles">
+            <div class="doc-school">${escapeHtml((schoolName || "OKUL ADI").toLocaleUpperCase("tr-TR"))}</div>
+            <div class="doc-year">${escapeHtml(`${schoolYear || "2026-2027"} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase("tr-TR"))}</div>
+            <div class="doc-badge">${escapeHtml(scopeTitle + subtitleSuffix)}</div>
+            ${customSub ? `<div class="doc-custom-sub">${escapeHtml(customSub)}</div>` : ""}
+          </div>
+        </div>`
+      : `<div class="doc-header">
+          <div>${sp.logoPosition === "left" ? logoMarkup : ""}</div>
+          <div class="doc-titles">
+            <div class="doc-school">${escapeHtml((schoolName || "OKUL ADI").toLocaleUpperCase("tr-TR"))}</div>
+            <div class="doc-year">${escapeHtml(`${schoolYear || "2026-2027"} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase("tr-TR"))}</div>
+            <div class="doc-badge">${escapeHtml(scopeTitle + subtitleSuffix)}</div>
+            ${customSub ? `<div class="doc-custom-sub">${escapeHtml(customSub)}</div>` : ""}
+          </div>
+          <div style="text-align:right;">${sp.logoPosition === "right" ? logoMarkup : ""}</div>
+        </div>`;
+
+  const leftTitle = sp.leftSignerTitle.trim() || "Müdür Yardımcısı";
+  const leftName = sp.leftSignerName.trim() || vicePrincipal || "...................................";
+  const rightTitle = sp.rightSignerTitle.trim() || "Okul Müdürü";
+  const rightName = sp.rightSignerName.trim() || principal || "...................................";
+  const approvalNote = sp.approvalNote.trim();
 
   return `<!DOCTYPE html>
 <html lang="tr">
@@ -664,18 +816,23 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
       grid-template-columns: 16mm 1fr 16mm;
       align-items: center;
       gap: 3mm;
-      border-bottom: 1.5px solid #0f172a;
+      border-bottom: 1.5px solid ${themeTokens.headerBorder};
       padding-bottom: 2.2mm;
       margin-bottom: 2.5mm;
     }
+    .doc-header-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.2mm;
+    }
+    .center-logo-wrap { display: flex; justify-content: center; }
     .doc-logo {
       width: 13mm;
       height: 13mm;
       object-fit: contain;
     }
-    .doc-titles {
-      text-align: center;
-    }
+    .doc-titles { text-align: center; }
     .doc-school {
       font-size: ${paperSize === "a3" ? "13pt" : "11pt"};
       font-weight: 800;
@@ -694,60 +851,64 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
       margin-top: 1mm;
       font-size: ${paperSize === "a3" ? "9.5pt" : "8pt"};
       font-weight: 800;
-      color: #312e81;
+      color: ${themeTokens.badgeColor};
       letter-spacing: 0.02em;
+    }
+    .doc-custom-sub {
+      margin-top: 0.5mm;
+      font-size: ${paperSize === "a3" ? "8pt" : "7pt"};
+      font-weight: 600;
+      color: #475569;
     }
     table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
     }
-    thead {
-      display: table-header-group;
-    }
+    thead { display: table-header-group; }
     tr {
       page-break-inside: avoid;
       break-inside: avoid;
     }
     th, td {
-      border: 0.6px solid #cbd5e1;
-      padding: 0.7mm 0.5mm;
+      border: 0.6px solid ${themeTokens.borderColor};
+      padding: ${(0.7 * padMult).toFixed(2)}mm 0.5mm;
       vertical-align: middle;
       text-align: center;
       overflow: hidden;
     }
     .corner-th {
-      background: #0f172a;
-      color: #ffffff;
-      font-size: ${paperSize === "a3" ? "8pt" : "6.8pt"};
+      background: ${themeTokens.cornerBg};
+      color: ${themeTokens.cornerText};
+      font-size: ${((paperSize === "a3" ? 8 : 6.8) * fontMult).toFixed(1)}pt;
       font-weight: 800;
       text-align: left;
       padding-left: 2mm;
-      border-color: #334155;
+      border-color: ${themeTokens.daySepColor};
     }
     .hours-th {
-      background: #0f172a;
-      color: #ffffff;
-      font-size: ${paperSize === "a3" ? "7.2pt" : "6.2pt"};
+      background: ${themeTokens.cornerBg};
+      color: ${themeTokens.cornerText};
+      font-size: ${((paperSize === "a3" ? 7.2 : 6.2) * fontMult).toFixed(1)}pt;
       font-weight: 800;
-      border-color: #334155;
+      border-color: ${themeTokens.daySepColor};
     }
     .day-th {
-      background: #1e293b;
-      color: #ffffff;
-      font-size: ${paperSize === "a3" ? "8pt" : "6.8pt"};
+      background: ${themeTokens.dayBg};
+      color: ${themeTokens.dayText};
+      font-size: ${((paperSize === "a3" ? 8 : 6.8) * fontMult).toFixed(1)}pt;
       font-weight: 800;
       letter-spacing: 0.03em;
       padding: 1.1mm 0.5mm;
-      border-color: #334155;
+      border-color: ${themeTokens.daySepColor};
     }
     .period-th {
-      background: #f1f5f9;
-      color: #334155;
-      font-size: ${paperSize === "a3" ? "7pt" : "6pt"};
+      background: ${themeTokens.periodBg};
+      color: ${themeTokens.periodText};
+      font-size: ${((paperSize === "a3" ? 7 : 6) * fontMult).toFixed(1)}pt;
       font-weight: 800;
       padding: 0.8mm 0.3mm;
-      border-bottom: 1.2px solid #64748b;
+      border-bottom: 1.2px solid ${themeTokens.daySepColor};
     }
     .p-time {
       font-size: 5pt;
@@ -756,29 +917,29 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
       margin-top: 0.2mm;
     }
     .day-sep {
-      border-right: 1.6px solid #475569 !important;
+      border-right: 1.6px solid ${themeTokens.daySepColor} !important;
     }
     .name-cell {
       text-align: left;
       padding: 0.8mm 1.6mm;
-      font-size: ${paperSize === "a3" ? "7.5pt" : "6.4pt"};
+      font-size: ${((paperSize === "a3" ? 7.5 : 6.4) * fontMult).toFixed(1)}pt;
       font-weight: 800;
       color: #0f172a;
-      background: #f8fafc;
+      background: ${themeTokens.nameCellBg};
       white-space: nowrap;
       text-overflow: ellipsis;
       border-right: 1px solid #94a3b8;
     }
     .hours-cell {
-      font-size: ${paperSize === "a3" ? "7pt" : "6pt"};
+      font-size: ${((paperSize === "a3" ? 7 : 6) * fontMult).toFixed(1)}pt;
       font-weight: 700;
       color: #334155;
-      background: #f8fafc;
+      background: ${themeTokens.nameCellBg};
       font-variant-numeric: tabular-nums;
-      border-right: 1.6px solid #475569;
+      border-right: 1.6px solid ${themeTokens.daySepColor};
     }
     .alt-row td.empty-cell {
-      background: #fafbfc;
+      background: ${themeTokens.zebraRowBg};
     }
     .empty-cell {
       color: #cbd5e1;
@@ -809,6 +970,7 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
       margin-top: 5mm;
       display: flex;
       justify-content: space-between;
+      align-items: flex-end;
       padding: 0 18mm;
       page-break-inside: avoid;
       break-inside: avoid;
@@ -816,6 +978,12 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
     .sig-box {
       text-align: center;
       min-width: 45mm;
+    }
+    .sig-approval {
+      font-size: ${paperSize === "a3" ? "7.5pt" : "6.8pt"};
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 1.5mm;
     }
     .sig-role {
       font-size: ${paperSize === "a3" ? "8.5pt" : "7.5pt"};
@@ -831,15 +999,7 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
   </style>
 </head>
 <body>
-  <div class="doc-header">
-    <div>${logoUrl ? `<img class="doc-logo" src="${escapeHtml(logoUrl)}" alt="Okul Logosu" />` : ""}</div>
-    <div class="doc-titles">
-      <div class="doc-school">${escapeHtml((schoolName || "OKUL ADI").toLocaleUpperCase("tr-TR"))}</div>
-      <div class="doc-year">${escapeHtml(`${schoolYear || "2026-2027"} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase("tr-TR"))}</div>
-      <div class="doc-badge">${escapeHtml(scopeTitle + subtitleSuffix)}</div>
-    </div>
-    <div></div>
-  </div>
+  ${headerHtml}
 
   <table>
     <colgroup>${colgroupHtml}</colgroup>
@@ -860,12 +1020,13 @@ export function buildMasterSheetPrintHtml(params: MasterSheetPrintParams): strin
 
   <div class="doc-footer">
     <div class="sig-box">
-      <div class="sig-role">Müdür Yardımcısı</div>
-      <div class="sig-name">${escapeHtml(vicePrincipal || "...................................")}</div>
+      <div class="sig-role">${escapeHtml(leftTitle)}</div>
+      <div class="sig-name">${escapeHtml(leftName)}</div>
     </div>
     <div class="sig-box">
-      <div class="sig-role">Okul Müdürü</div>
-      <div class="sig-name">${escapeHtml(principal || "...................................")}</div>
+      ${approvalNote ? `<div class="sig-approval">${escapeHtml(approvalNote)}</div>` : ""}
+      <div class="sig-role">${escapeHtml(rightTitle)}</div>
+      <div class="sig-name">${escapeHtml(rightName)}</div>
     </div>
   </div>
 </body>
@@ -887,6 +1048,7 @@ export interface SingleSchedulePrintParams {
   lessonTimes?: Array<{ start?: string; end?: string }>;
   parseCellData: (val: any) => ParsedScheduleCell | null;
   getCellColors: (cell: ParsedScheduleCell) => CellThemeColors;
+  studioPrefs?: Partial<PrintStudioPrefs>;
 }
 
 export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams): string {
@@ -905,10 +1067,26 @@ export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams)
     lessonTimes,
     parseCellData,
     getCellColors,
+    studioPrefs,
   } = params;
+
+  const sp: PrintStudioPrefs = { ...DEFAULT_PRINT_STUDIO_PREFS, ...(studioPrefs || {}) };
+  const themeTokens = resolvePrintThemeTokens(sp.theme);
+  const fontMult = sp.fontScale === "sm" ? 0.9 : sp.fontScale === "lg" ? 1.14 : 1.0;
+  const padMult = sp.cellPadding === "tight" ? 0.85 : sp.cellPadding === "spacious" ? 1.15 : 1.0;
 
   const isTeacher = exportType === "teacher";
   const safeEntities = entities.length > 0 ? entities : [isTeacher ? "ÖĞRETMEN" : "SINIF"];
+  const customSub = sp.customSubtitle.trim();
+  const leftTitle = sp.leftSignerTitle.trim() || "Müdür Yardımcısı";
+  const leftName = sp.leftSignerName.trim() || vicePrincipal || "...................................";
+  const rightTitle = sp.rightSignerTitle.trim() || "Okul Müdürü";
+  const rightName = sp.rightSignerName.trim() || principal || "...................................";
+  const approvalNote = sp.approvalNote.trim();
+  const logoMarkup =
+    sp.showLogo && logoUrl
+      ? `<img class="doc-logo" src="${escapeHtml(logoUrl)}" alt="Okul Logosu" />`
+      : "";
 
   const pagesHtml = safeEntities
     .map((entity, pageIdx) => {
@@ -924,7 +1102,7 @@ export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams)
       const headerCols = Array.from({ length: maxPeriods })
         .map((_, p) => {
           const t = lessonTimes?.[p];
-          const timeStr = t?.start && t?.end ? `${t.start} - ${t.end}` : "";
+          const timeStr = sp.showBellTimes && t?.start && t?.end ? `${t.start} - ${t.end}` : "";
           return `<th><div class="p-num">${p + 1}. DERS</div>${
             timeStr ? `<div class="p-time">${escapeHtml(timeStr)}</div>` : ""
           }</th>`;
@@ -932,7 +1110,7 @@ export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams)
         .join("");
 
       const bodyRows = days
-        .map((day) => {
+        .map((day, rIdx) => {
           const dIdx = day.id - 1;
           const cells = Array.from({ length: maxPeriods })
             .map((_, p) => {
@@ -946,18 +1124,26 @@ export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams)
                 ? parsed.classes?.join(", ") || parsed.className || ""
                 : parsed.teachers?.join(", ") || parsed.teacher || "";
               const room =
-                parsed.rooms && parsed.rooms.length > 0
+                sp.showRoom && parsed.rooms && parsed.rooms.length > 0
                   ? parsed.rooms.join(", ")
                   : "";
-              return `<td class="lesson-cell" style="background:${colors.hexBg};border-top:2px solid ${colors.hexBorder};">
-                <div class="sub" style="color:${colors.hexText};">${escapeHtml(parsed.subject)}</div>
+              const cellStyle = themeTokens.useCellColors
+                ? `background:${colors.hexBg};border-top:2px solid ${colors.hexBorder};`
+                : themeTokens.minimalTint
+                  ? `background:#f8fafc;border-top:1.5px solid #94a3b8;`
+                  : `background:#ffffff;`;
+              const subColorStyle = themeTokens.useCellColors
+                ? `color:${colors.hexText};`
+                : `color:#0f172a;`;
+              return `<td class="lesson-cell" style="${cellStyle}">
+                <div class="sub" style="${subColorStyle}">${escapeHtml(parsed.subject)}</div>
                 ${secondary ? `<div class="sec">${escapeHtml(secondary)}</div>` : ""}
                 ${room ? `<div class="room">[${escapeHtml(room)}]</div>` : ""}
               </td>`;
             })
             .join("");
 
-          return `<tr>
+          return `<tr class="${sp.zebraStriping && rIdx % 2 === 1 ? "alt-row" : ""}">
             <td class="day-cell">${escapeHtml(day.name.toLocaleUpperCase("tr-TR"))}</td>
             ${cells}
           </tr>`;
@@ -968,16 +1154,30 @@ export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams)
         ? `${entity.toLocaleUpperCase("tr-TR")} HAFTALIK DERS PROGRAMI (${totalHours} Saat)`
         : `${entity.toLocaleUpperCase("tr-TR")} SINIFI HAFTALIK DERS PROGRAMI (${totalHours} Saat)`;
 
+      const headerBlock =
+        sp.logoPosition === "center"
+          ? `<div class="doc-header doc-header-center">
+              ${logoMarkup ? `<div class="center-logo-wrap">${logoMarkup}</div>` : ""}
+              <div class="doc-titles">
+                <div class="doc-school">${escapeHtml((schoolName || "OKUL ADI").toLocaleUpperCase("tr-TR"))}</div>
+                <div class="doc-year">${escapeHtml(`${schoolYear || "2026-2027"} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase("tr-TR"))}</div>
+                <div class="doc-badge">${escapeHtml(titleBadge)}</div>
+                ${customSub ? `<div class="doc-custom-sub">${escapeHtml(customSub)}</div>` : ""}
+              </div>
+            </div>`
+          : `<div class="doc-header">
+              <div>${sp.logoPosition === "left" ? logoMarkup : ""}</div>
+              <div class="doc-titles">
+                <div class="doc-school">${escapeHtml((schoolName || "OKUL ADI").toLocaleUpperCase("tr-TR"))}</div>
+                <div class="doc-year">${escapeHtml(`${schoolYear || "2026-2027"} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase("tr-TR"))}</div>
+                <div class="doc-badge">${escapeHtml(titleBadge)}</div>
+                ${customSub ? `<div class="doc-custom-sub">${escapeHtml(customSub)}</div>` : ""}
+              </div>
+              <div style="text-align:right;">${sp.logoPosition === "right" ? logoMarkup : ""}</div>
+            </div>`;
+
       return `<section class="print-page ${pageIdx < safeEntities.length - 1 ? "page-break" : ""}">
-        <div class="doc-header">
-          <div>${logoUrl ? `<img class="doc-logo" src="${escapeHtml(logoUrl)}" alt="Okul Logosu" />` : ""}</div>
-          <div class="doc-titles">
-            <div class="doc-school">${escapeHtml((schoolName || "OKUL ADI").toLocaleUpperCase("tr-TR"))}</div>
-            <div class="doc-year">${escapeHtml(`${schoolYear || "2026-2027"} EĞİTİM ÖĞRETİM YILI`.toLocaleUpperCase("tr-TR"))}</div>
-            <div class="doc-badge">${escapeHtml(titleBadge)}</div>
-          </div>
-          <div></div>
-        </div>
+        ${headerBlock}
         <table>
           <thead>
             <tr>
@@ -991,17 +1191,20 @@ export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams)
         </table>
         <div class="doc-footer">
           <div class="sig-box">
-            <div class="sig-role">Müdür Yardımcısı</div>
-            <div class="sig-name">${escapeHtml(vicePrincipal || "...................................")}</div>
+            <div class="sig-role">${escapeHtml(leftTitle)}</div>
+            <div class="sig-name">${escapeHtml(leftName)}</div>
           </div>
           <div class="sig-box">
-            <div class="sig-role">Okul Müdürü</div>
-            <div class="sig-name">${escapeHtml(principal || "...................................")}</div>
+            ${approvalNote ? `<div class="sig-approval">${escapeHtml(approvalNote)}</div>` : ""}
+            <div class="sig-role">${escapeHtml(rightTitle)}</div>
+            <div class="sig-name">${escapeHtml(rightName)}</div>
           </div>
         </div>
       </section>`;
     })
     .join("");
+
+  const rowHeightMm = (22 * padMult).toFixed(1);
 
   return `<!DOCTYPE html>
 <html lang="tr">
@@ -1025,9 +1228,7 @@ export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams)
       color: #0f172a;
       font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
     }
-    .print-page {
-      width: 100%;
-    }
+    .print-page { width: 100%; }
     .page-break {
       page-break-after: always;
       break-after: page;
@@ -1037,10 +1238,17 @@ export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams)
       grid-template-columns: 18mm 1fr 18mm;
       align-items: center;
       gap: 4mm;
-      border-bottom: 1.8px solid #0f172a;
+      border-bottom: 1.8px solid ${themeTokens.headerBorder};
       padding-bottom: 3mm;
       margin-bottom: 4mm;
     }
+    .doc-header-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5mm;
+    }
+    .center-logo-wrap { display: flex; justify-content: center; }
     .doc-logo {
       width: 15mm;
       height: 15mm;
@@ -1049,45 +1257,49 @@ export function buildSingleSchedulesPrintHtml(params: SingleSchedulePrintParams)
     .doc-titles { text-align: center; }
     .doc-school { font-size: 13pt; font-weight: 800; letter-spacing: 0.03em; }
     .doc-year { font-size: 8.5pt; font-weight: 600; color: #475569; margin-top: 0.8mm; }
-    .doc-badge { margin-top: 1.5mm; font-size: 10pt; font-weight: 800; color: #312e81; }
+    .doc-badge { margin-top: 1.5mm; font-size: 10pt; font-weight: 800; color: ${themeTokens.badgeColor}; }
+    .doc-custom-sub { margin-top: 0.6mm; font-size: 8pt; font-weight: 600; color: #475569; }
     table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
     }
     th, td {
-      border: 0.8px solid #94a3b8;
+      border: 0.8px solid ${themeTokens.borderColor};
       text-align: center;
       vertical-align: middle;
-      padding: 1.5mm 1mm;
+      padding: ${(1.5 * padMult).toFixed(2)}mm 1mm;
     }
     th {
-      background: #f1f5f9;
-      color: #0f172a;
+      background: ${themeTokens.dayBg};
+      color: ${themeTokens.dayText};
       padding: 2mm 1mm;
     }
-    .day-th { width: 26mm; font-size: 8pt; font-weight: 800; }
-    .p-num { font-size: 8pt; font-weight: 800; }
-    .p-time { font-size: 6.5pt; font-weight: 600; color: #64748b; margin-top: 0.5mm; }
+    .day-th { width: 26mm; font-size: ${(8 * fontMult).toFixed(1)}pt; font-weight: 800; }
+    .p-num { font-size: ${(8 * fontMult).toFixed(1)}pt; font-weight: 800; }
+    .p-time { font-size: 6.5pt; font-weight: 600; opacity: 0.82; margin-top: 0.5mm; }
     .day-cell {
-      background: #f8fafc;
+      background: ${themeTokens.nameCellBg};
       font-weight: 800;
-      font-size: 8.5pt;
+      font-size: ${(8.5 * fontMult).toFixed(1)}pt;
       color: #0f172a;
-      height: 22mm;
+      height: ${rowHeightMm}mm;
     }
-    .lesson-cell { height: 22mm; line-height: 1.15; }
-    .empty-cell { height: 22mm; color: #cbd5e1; font-size: 9pt; }
-    .sub { font-size: 8pt; font-weight: 800; word-break: break-word; }
-    .sec { font-size: 7.2pt; font-weight: 700; color: #334155; margin-top: 1mm; word-break: break-word; }
-    .room { font-size: 6.5pt; font-weight: 700; color: #b45309; margin-top: 0.8mm; }
+    .alt-row td.empty-cell { background: ${themeTokens.zebraRowBg}; }
+    .lesson-cell { height: ${rowHeightMm}mm; line-height: 1.15; }
+    .empty-cell { height: ${rowHeightMm}mm; color: #cbd5e1; font-size: 9pt; }
+    .sub { font-size: ${(8 * fontMult).toFixed(1)}pt; font-weight: 800; word-break: break-word; }
+    .sec { font-size: ${(7.2 * fontMult).toFixed(1)}pt; font-weight: 700; color: #334155; margin-top: 1mm; word-break: break-word; }
+    .room { font-size: ${(6.5 * fontMult).toFixed(1)}pt; font-weight: 700; color: ${themeTokens.useCellColors ? "#b45309" : "#475569"}; margin-top: 0.8mm; }
     .doc-footer {
       margin-top: 8mm;
       display: flex;
       justify-content: space-between;
+      align-items: flex-end;
       padding: 0 22mm;
     }
     .sig-box { text-align: center; min-width: 50mm; }
+    .sig-approval { font-size: 8pt; font-weight: 600; color: #475569; margin-bottom: 1.5mm; }
     .sig-role { font-size: 9pt; font-weight: 800; color: #1e293b; }
     .sig-name { margin-top: 7mm; font-size: 8pt; font-weight: 600; color: #475569; }
   </style>

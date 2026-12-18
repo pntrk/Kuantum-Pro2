@@ -36,6 +36,13 @@ import { MobileQuickActionSheet, MobileQuickActionTarget } from './components/Mo
 import { SwapSimulationModal } from './components/SwapSimulationModal';
 import { EntityScheduleModal } from './components/EntityScheduleModal';
 import { CourseCardEditorModal, CreatePoolCardOptions } from './components/CourseCardEditorModal';
+import { SchoolSettingsStudio } from './components/SchoolSettingsStudio';
+import { MebCurriculumWizardModal } from './components/MebCurriculumWizardModal';
+import { MatrixContextMenu, MatrixContextMenuState } from './components/MatrixContextMenu';
+import { MatrixPersonalizationPopover } from './components/MatrixPersonalizationPopover';
+import { useAppPreferences } from './hooks/useAppPreferences';
+import { findCompatiblePoolCardsForSlot, findSmartSlotsForLesson, SmartSlotCandidate } from './utils/smartSlotFinder';
+import { getBellSchedule } from './utils/liveSchoolRadarUtils';
 import { processUploadedLogoFile, resolveSchoolLogoUrl, SchoolInfoData } from './utils/schoolLogoUtils';
 import { getSubjectCardClasses, getSubjectColorSpec } from './utils/subjectColors';
 import {
@@ -1083,6 +1090,17 @@ function App() {
   const [isSplitCompareOpen, setIsSplitCompareOpen] = useState(false);
   const [splitCompareInitialA, setSplitCompareInitialA] = useState<{ type: 'teacher' | 'class' | 'room'; name: string } | null>(null);
   const [splitCompareInitialB, setSplitCompareInitialB] = useState<{ type: 'teacher' | 'class' | 'room'; name: string } | null>(null);
+  const { matrixPrefs } = useAppPreferences();
+  const [mebWizardOpen, setMebWizardOpen] = useState(false);
+  const [matrixContextMenu, setMatrixContextMenu] = useState<MatrixContextMenuState | null>(null);
+  const [highlightedSmartSlots, setHighlightedSmartSlots] = useState<{
+    rowKey: string;
+    sourceDIdx: number;
+    sourcePIdx: number;
+    blockSize: number;
+    targetValue: string;
+    slots: SmartSlotCandidate[];
+  } | null>(null);
   const [highlightedEntity, setHighlightedEntity] = useState<string | null>(null);
   const [mobileSelectedEntity, setMobileSelectedEntity] = useState<string>('');
 
@@ -7212,6 +7230,54 @@ const handleRename = (type, oldName, newName) => {
     setNewItemName(""); showToast("Eklendi.");
   };
 
+  const handleAddItemsBulk = (type: 'teacher' | 'class' | 'room' | 'subject', rawNames: string[]) => {
+    const uniqueNew = Array.from(new Set(rawNames.map((n) => n.trim().toLocaleUpperCase('tr-TR')).filter(Boolean)));
+    if (uniqueNew.length === 0) return;
+
+    if (type === 'teacher') {
+      const toAdd = uniqueNew.filter((n) => !teachers.includes(n));
+      if (toAdd.length === 0) return showToast('Girilen öğretmenler zaten listede.', 'warning');
+      setTeachers((prev) => [...prev, ...toAdd].sort((a, b) => a.localeCompare(b, 'tr')));
+      setSchedules((prev) => {
+        const next = { ...prev };
+        toAdd.forEach((n) => {
+          next[n] = Array.from({ length: 7 }).map(() => Array(15).fill(''));
+        });
+        return next;
+      });
+      showToast(`${toAdd.length} öğretmen eklendi.`);
+    } else if (type === 'class') {
+      const toAdd = uniqueNew.filter((n) => !classes.includes(n));
+      if (toAdd.length === 0) return showToast('Girilen sınıflar zaten listede.', 'warning');
+      setClasses((prev) => [...prev, ...toAdd].sort((a, b) => a.localeCompare(b, 'tr')));
+      setClassSchedules((prev) => {
+        const next = { ...prev };
+        toAdd.forEach((n) => {
+          next[n] = Array.from({ length: 7 }).map(() => Array(15).fill(''));
+        });
+        return next;
+      });
+      showToast(`${toAdd.length} şube eklendi.`);
+    } else if (type === 'room') {
+      const toAdd = uniqueNew.filter((n) => !rooms.includes(n));
+      if (toAdd.length === 0) return showToast('Girilen derslikler zaten listede.', 'warning');
+      setRooms((prev) => [...prev, ...toAdd].sort((a, b) => a.localeCompare(b, 'tr')));
+      setRoomSchedules((prev) => {
+        const next = { ...prev };
+        toAdd.forEach((n) => {
+          next[n] = Array.from({ length: 7 }).map(() => Array(15).fill(''));
+        });
+        return next;
+      });
+      showToast(`${toAdd.length} derslik eklendi.`);
+    } else if (type === 'subject') {
+      const toAdd = uniqueNew.filter((n) => !subjects.includes(n));
+      if (toAdd.length === 0) return showToast('Girilen dersler zaten listede.', 'warning');
+      setSubjects((prev) => [...prev, ...toAdd].sort((a, b) => a.localeCompare(b, 'tr')));
+      showToast(`${toAdd.length} ders eklendi.`);
+    }
+  };
+
   
   
   const renderRulesModal = () => {
@@ -8913,21 +8979,21 @@ const handleModalCreatePoolCard = () => {
                   onExecuteMoveToSlot={handleExecuteMobileMoveToSlot}
                 />
              </div>
-             <div className={`${isTimetableExpanded ? 'hidden' : 'w-72 xl:w-80 shrink-0 bg-white rounded-2xl border border-[#E6E3DC] flex flex-col h-full hidden md:flex overflow-hidden'}`}>
-                <div className="bg-white px-3.5 py-2.5 border-b border-[#ECE9E2] shrink-0">
+             <div className={`${isTimetableExpanded ? 'hidden' : 'w-72 xl:w-80 shrink-0 bg-white dark:bg-[#141926] rounded-2xl border border-[#E6E3DC] dark:border-[#242C3F] flex flex-col h-full hidden md:flex overflow-hidden'}`}>
+                <div className="bg-white dark:bg-[#141926] px-3.5 py-2.5 border-b border-[#ECE9E2] dark:border-[#242C3F] shrink-0">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-7 h-7 rounded-lg bg-[#EDF0FA] border border-[#C7D0EE]/80 text-[#26356B] flex items-center justify-center shrink-0">
+                      <div className="w-7 h-7 rounded-lg bg-[#EDF0FA] dark:bg-[#1E2A45] border border-[#C7D0EE]/80 dark:border-[#344878] text-[#26356B] dark:text-[#9DB2F2] flex items-center justify-center shrink-0">
                         <LayoutList className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h3 className="font-bold text-xs text-[#141926] tracking-tight leading-none">Dağıtım Havuzu</h3>
-                          <span className="text-[11px] font-mono tabular-nums font-bold text-[#26356B] leading-none">
+                          <h3 className="font-bold text-xs text-[#141926] dark:text-[#E8EDF7] tracking-tight leading-none">Dağıtım Havuzu</h3>
+                          <span className="text-[11px] font-mono tabular-nums font-bold text-[#26356B] dark:text-[#9DB2F2] leading-none">
                             ({unplacedCourses.length})
                           </span>
                         </div>
-                        <p className="text-[10.5px] text-[#717889] leading-tight mt-0.5 truncate">Bekleyen ders blokları</p>
+                        <p className="text-[10.5px] text-[#717889] dark:text-[#8E9AB2] leading-tight mt-0.5 truncate">Bekleyen ders blokları</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -8955,7 +9021,7 @@ const handleModalCreatePoolCard = () => {
                 </div>
 
                 {/* Streamlined Pool Filters & Dead-End Alert (Engine controls live in top DistributionControlStrip) */}
-                <div className="p-3 bg-white border-b border-[#E6E3DC] shrink-0 space-y-2">
+                <div className="p-3 bg-white dark:bg-[#141926] border-b border-[#E6E3DC] dark:border-[#242C3F] shrink-0 space-y-2">
                   {/* Dead-End Global Warning Alert Banner */}
                   {poolAnalysisStats.deadEndCount > 0 && (
                     <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200/90 text-rose-900 shadow-2xs flex flex-col gap-1">
@@ -9065,8 +9131,8 @@ const handleModalCreatePoolCard = () => {
                   data-matrix-drop-zone="pool"
                   className={`flex-1 overflow-y-auto p-2.5 custom-scrollbar relative transition-colors ${
                     poolDragOver 
-                      ? 'bg-amber-50/90 ring-2 ring-inset ring-amber-400' 
-                      : 'bg-slate-50/70'
+                      ? 'bg-amber-50/90 dark:bg-[#2F2414]/80 ring-2 ring-inset ring-amber-400' 
+                      : 'bg-slate-50/70 dark:bg-[#0D111A]'
                   }`} 
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -9119,7 +9185,7 @@ const handleModalCreatePoolCard = () => {
                     ) : (
                         <div className="space-y-2 pb-16">
                             {filteredAndSortedPoolCards.map((card) => {
-                                const spec = getSubjectColorSpec(card.subject, card.isElective);
+                                const spec = getSubjectColorSpec(card.subject, card.isElective, matrixPrefs);
                                 const status = getCardBottleneckStatus(card);
                                 return (
                                    <div 
@@ -9224,9 +9290,9 @@ const handleModalCreatePoolCard = () => {
                 </div>
              </div>
 
-              <div className="flex-1 bg-white rounded-2xl border border-[#E6E3DC] flex-col overflow-hidden relative hidden md:flex">
+              <div className="flex-1 bg-white dark:bg-[#141926] rounded-2xl border border-[#E6E3DC] dark:border-[#242C3F] flex-col overflow-hidden relative hidden md:flex">
                 {/* Grouped Practical Timetable Toolbar */}
-                <div ref={toolbarMenusRef} id="timetable-top-toolbar" className="relative z-[60] bg-white px-3 py-2 border-b border-[#E6E3DC] flex items-center justify-between gap-2 shrink-0 overflow-visible min-h-[48px]">
+                <div ref={toolbarMenusRef} id="timetable-top-toolbar" className="relative z-[60] bg-white dark:bg-[#141926] px-3 py-2 border-b border-[#E6E3DC] dark:border-[#242C3F] flex items-center justify-between gap-2 shrink-0 overflow-visible min-h-[48px]">
                     {/* Group 1: Pool Toggle + View Switcher + Search Filter */}
                     <div className="flex items-center gap-2 shrink-0">
                         <button
@@ -9358,13 +9424,13 @@ const handleModalCreatePoolCard = () => {
                                 value={timetableSearchQuery}
                                 onChange={(e) => setTimetableSearchQuery(e.target.value)}
                                 placeholder={previewType === 'teacher' ? 'Öğretmen ara...' : previewType === 'class' ? 'Sınıf ara...' : previewType === 'room' ? 'Derslik ara...' : 'Ders ara...'}
-                                className="w-full bg-white border border-slate-300 hover:border-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-lg pl-8 pr-7 py-1 text-xs text-slate-800 placeholder-slate-400 transition-all h-[34px] shadow-2xs"
+                                className="w-full bg-white dark:bg-[#182032] border border-slate-300 dark:border-[#2C364D] hover:border-slate-400 dark:hover:border-[#3D4C6E] focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-lg pl-8 pr-7 py-1 text-xs text-slate-800 dark:text-[#E8EDF7] placeholder-slate-400 dark:placeholder-[#7A87A1] transition-all h-[34px] shadow-2xs"
                             />
                             {timetableSearchQuery && (
                                 <button 
                                     id="btn-timetable-search-clear"
                                     onClick={() => setTimetableSearchQuery('')} 
-                                    className="absolute right-2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer" 
+                                    className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-white p-0.5 cursor-pointer" 
                                     title="Aramayı Temizle"
                                 >
                                     <X className="w-3.5 h-3.5" />
@@ -9377,7 +9443,7 @@ const handleModalCreatePoolCard = () => {
                     <div className="flex items-center gap-1.5 shrink-0">
                         {/* 1-Click Segmented Density Control */}
                         <div
-                            className="hidden lg:inline-flex items-center p-0.5 rounded-lg bg-[#F0EFEA] border border-[#E6E3DC] h-[34px] shrink-0"
+                            className="hidden lg:inline-flex items-center p-0.5 rounded-lg bg-[#F0EFEA] dark:bg-[#0D111A] border border-[#E6E3DC] dark:border-[#242C3F] h-[34px] shrink-0"
                             role="group"
                             aria-label="Tablo Yoğunluğu"
                         >
@@ -9396,8 +9462,8 @@ const handleModalCreatePoolCard = () => {
                                   onClick={() => setTimetableDensity(d.id)}
                                   className={`h-[28px] px-2.5 rounded-md text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
                                     active
-                                      ? 'bg-white text-[#26356B] font-bold shadow-2xs'
-                                      : 'text-[#5A6275] hover:text-[#141926] font-medium'
+                                      ? 'bg-white dark:bg-[#1E2A45] text-[#26356B] dark:text-[#DCE5FA] font-bold shadow-2xs'
+                                      : 'text-[#5A6275] dark:text-[#9AA5BE] hover:text-[#141926] dark:hover:text-white font-medium'
                                   }`}
                                   title={`Hücre yoğunluğu: ${d.label}`}
                                 >
@@ -9414,11 +9480,11 @@ const handleModalCreatePoolCard = () => {
                             className={`btn-tactile h-[34px] px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                               focusMode
                                 ? 'bg-[#26356B] border-[#26356B] text-white hover:bg-[#1B2652]'
-                                : 'bg-white border-[#E6E3DC] text-[#353C4D] hover:bg-[#F7F6F2] hover:border-[#D5D0C5]'
+                                : 'bg-white dark:bg-[#182032] border-[#E6E3DC] dark:border-[#2C364D] text-[#353C4D] dark:text-[#E8EDF7] hover:bg-[#F7F6F2] dark:hover:bg-[#1F2940]'
                             }`}
                             title={focusMode ? 'Odak Modundan Çık (Esc)' : 'Odak Modu: Sol menü ve havuzu tek tıkla gizle'}
                         >
-                            {focusMode ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 text-[#26356B] shrink-0" />}
+                            {focusMode ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize2 className="w-3.5 h-3.5 text-[#26356B] dark:text-[#9DB2F2] shrink-0" />}
                             <span>{focusMode ? 'Odak Açık' : 'Odak Modu'}</span>
                         </button>
 
@@ -9592,17 +9658,30 @@ const handleModalCreatePoolCard = () => {
                         </div>
 
                         {/* Actions & Operations Dropdown Menu */}
+                        {/* Matrix Personalization (Density, Font, Color Studio) + MEB Quick Button */}
+                        <MatrixPersonalizationPopover subjects={subjects} />
+
+                        <button
+                            type="button"
+                            onClick={() => setMebWizardOpen(true)}
+                            className="hidden xl:flex h-8 px-2.5 rounded-lg bg-[#EDF6F0] dark:bg-[#0F2922] hover:bg-[#E1F0E6] dark:hover:bg-[#14372D] border border-[#CAE4D4] dark:border-[#1E4F40] text-[#14432E] dark:text-[#6EE7B7] text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                            title="MEB Hazır Haftalık Ders Çizelgesini Şubelere Dağıt"
+                        >
+                            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                            <span>MEB Şablon</span>
+                        </button>
+
                         <div className="relative">
                             <button 
                                 id="btn-timetable-actions-dropdown"
                                 type="button"
                                 onClick={() => { setActionsMenuOpen(!actionsMenuOpen); setViewMenuOpen(false); setDisplayMenuOpen(false); setLockMenuOpen(false); }}
-                                className="bg-white hover:bg-slate-50 active:bg-slate-100 border border-slate-300 hover:border-slate-400 text-slate-700 px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
+                                className="bg-white dark:bg-[#1D2433] hover:bg-slate-50 dark:hover:bg-[#232B3D] active:bg-slate-100 border border-slate-300 dark:border-[#283246] hover:border-slate-400 text-slate-700 dark:text-[#D5DDEB] px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-2xs active:scale-95 h-[34px] touch-manipulation cursor-pointer whitespace-nowrap"
                                 title="Tablo İşlemleri ve Kilit Yönetimi"
                             >
-                                <Settings2 className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                                <span className="font-bold text-slate-700">İşlemler</span>
-                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${actionsMenuOpen ? 'rotate-180 text-indigo-600' : ''}`} />
+                                <Settings2 className="w-3.5 h-3.5 text-slate-600 dark:text-[#A9B4C9] shrink-0" />
+                                <span className="font-bold text-slate-700 dark:text-[#D5DDEB]">İşlemler</span>
+                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${actionsMenuOpen ? 'rotate-180 text-indigo-600 dark:text-[#8EA4F4]' : ''}`} />
                             </button>
 
                             {actionsMenuOpen && (
@@ -9701,11 +9780,11 @@ const handleModalCreatePoolCard = () => {
 
                 <div 
                   ref={matrixScrollRef}
-                  className="flex-1 overflow-auto bg-[#F7F6F2] p-2 custom-scrollbar select-none relative"
+                  className="flex-1 overflow-auto bg-[#F7F6F2] dark:bg-[#0D111A] p-2 custom-scrollbar select-none relative"
                 >
                    {/* Floating Drag Ghost Card (60fps, warm porcelain tactile lift) */}
                    {activeDragging && (() => {
-                     const ghostSpec = getSubjectColorSpec(activeDragging.subject, activeDragging.cardData?.isElective);
+                     const ghostSpec = getSubjectColorSpec(activeDragging.subject, activeDragging.cardData?.isElective, matrixPrefs);
                      return (
                        <div
                          ref={matrixDragGhostRef}
@@ -9780,30 +9859,48 @@ const handleModalCreatePoolCard = () => {
                      </div>
                    )}
 
-                   <table id="timetable-matrix" className="w-full border-collapse bg-white border border-[#E6E3DC] rounded-xl overflow-hidden origin-top-left hidden md:table" style={tableZoom !== 100 ? { zoom: tableZoom / 100 } : undefined}>
-                      <thead className="sticky top-0 z-40 bg-[#F7F6F2] text-[#353C4D]">
+                   {highlightedSmartSlots && (
+                      <div className="mb-2 px-3.5 py-2 rounded-xl bg-[#EDF6F0] dark:bg-[#0F2922] border border-[#CAE4D4] dark:border-[#1E4F40] flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 text-[#14432E] dark:text-[#A7F3D0] font-semibold">
+                          <Sparkles className="w-4 h-4 text-[#15694B] dark:text-[#34D399] shrink-0" />
+                          <span>
+                            <strong>{highlightedSmartSlots.rowKey}</strong> için en uygun {highlightedSmartSlots.slots.length} boş slot vurgulandı — taşımak için yeşil bir hücreye tıklayın.
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setHighlightedSmartSlots(null)}
+                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#161B26] border border-[#CAE4D4] dark:border-[#1E4F40] text-[11px] font-bold text-[#14432E] dark:text-[#A7F3D0] cursor-pointer shrink-0"
+                        >
+                          Temizle
+                        </button>
+                      </div>
+                   )}
+
+                   <table id="timetable-matrix" className="w-full border-collapse bg-white dark:bg-[#161B26] border border-[#E6E3DC] dark:border-[#283246] rounded-xl overflow-hidden origin-top-left hidden md:table" style={tableZoom !== 100 ? { zoom: tableZoom / 100 } : undefined}>
+                      <thead className="sticky top-0 z-40 bg-[#F7F6F2] dark:bg-[#1B2231] text-[#353C4D] dark:text-[#D5DDEB]">
                          <tr>
-                            <th rowSpan="2" className="sticky left-0 z-50 border-r border-b border-[#DCD7CC] py-2 px-3 w-36 md:w-44 text-left font-bold bg-[#F0EFEA] text-[#141926] text-xs">
+                            <th rowSpan="2" className="sticky left-0 z-50 border-r border-b border-[#DCD7CC] dark:border-[#283246] py-2 px-3 w-36 md:w-44 text-left font-bold bg-[#F0EFEA] dark:bg-[#1D2433] text-[#141926] dark:text-[#F1F4F9] text-xs">
                                <div className="flex items-center justify-between">
                                   <span>{previewType === 'teacher' ? 'Öğretmen' : previewType === 'class' ? 'Sınıf' : previewType === 'room' ? 'Derslik' : 'Ders'}</span>
                                </div>
                             </th>
                             {schoolSettings.weekDays.filter(d=>d.active).map((d, dIndex) => {
                                const dayTints = [
-                                 'bg-[#EDF0FA]/70 text-[#1D2A59]',
-                                 'bg-[#EDF6F0]/75 text-[#14432E]',
-                                 'bg-[#FBF4E8]/80 text-[#593310]',
-                                 'bg-[#F3F0FA]/75 text-[#352363]',
-                                 'bg-[#ECF6F6]/75 text-[#134447]',
-                                 'bg-[#FBF0F1]/75 text-[#5C1A26]',
-                                 'bg-[#F3F7EC]/75 text-[#2F4414]',
+                                 'bg-[#EDF0FA]/70 text-[#1D2A59] dark:bg-[#1B2440] dark:text-[#C7D2FE]',
+                                 'bg-[#EDF6F0]/75 text-[#14432E] dark:bg-[#122922] dark:text-[#A7F3D0]',
+                                 'bg-[#FBF4E8]/80 text-[#593310] dark:bg-[#2C2113] dark:text-[#FDE68A]',
+                                 'bg-[#F3F0FA]/75 text-[#352363] dark:bg-[#231C38] dark:text-[#DDD6FE]',
+                                 'bg-[#ECF6F6]/75 text-[#134447] dark:bg-[#122A2E] dark:text-[#99F6E4]',
+                                 'bg-[#FBF0F1]/75 text-[#5C1A26] dark:bg-[#311A22] dark:text-[#FBCFE8]',
+                                 'bg-[#F3F7EC]/75 text-[#2F4414] dark:bg-[#1E2A14] dark:text-[#D9F99D]',
                                ];
                                const theme = dayTints[dIndex % dayTints.length];
                                return (
                                  <th 
                                    key={d.id} 
                                    colSpan={d.periods} 
-                                   className={`border-r border-b border-[#DCD7CC] py-1.5 px-2 font-bold text-center ${theme} text-xs`}
+                                   className={`border-r border-b border-[#DCD7CC] dark:border-[#283246] py-1.5 px-2 font-bold text-center ${theme} text-xs`}
                                  >
                                    <div className="flex items-center justify-center gap-1.5">
                                       <span>{d.name}</span>
@@ -9816,23 +9913,31 @@ const handleModalCreatePoolCard = () => {
                             })}
                          </tr>
                          <tr>
-                            {schoolSettings.weekDays.filter(d=>d.active).map((d) => 
+                            {(() => {
+                              const liveBellSlots = getBellSchedule(schoolSettings);
+                              return schoolSettings.weekDays.filter(d=>d.active).map((d) => 
                                Array.from({length: d.periods}).map((_, i) => {
                                  const isLastPeriodOfDay = i === d.periods - 1;
+                                 const bellLabel = liveBellSlots[i]?.start || schoolSettings.lessonTimes[i]?.start;
                                  return (
                                    <th 
                                      key={`${d.id}-${i}`} 
-                                     className={`border-b border-[#E2DED5] py-1 px-1 text-[10px] font-semibold text-center bg-[#FAF9F6] text-[#717889] min-w-[54px] md:min-w-[68px] tabular-nums ${
-                                       isLastPeriodOfDay ? 'border-r border-[#CFCAC0]' : 'border-r border-[#ECE9E2]'
+                                     className={`border-b border-[#E2DED5] dark:border-[#283246] py-1 px-1 text-[10px] font-semibold text-center bg-[#FAF9F6] dark:bg-[#161B26] text-[#717889] dark:text-[#8290A8] min-w-[54px] md:min-w-[68px] tabular-nums ${
+                                       isLastPeriodOfDay ? 'border-r border-[#CFCAC0] dark:border-[#37435C]' : 'border-r border-[#ECE9E2] dark:border-[#232B3D]'
                                      }`}
                                    >
-                                     <span className="font-mono font-bold text-[#353C4D]">{(i+1)}</span>
-                                     <br/>
-                                     <span className="text-[8.5px] font-mono font-normal text-[#8B91A1]">{schoolSettings.lessonTimes[i]?.start}</span>
+                                     <span className="font-mono font-bold text-[#353C4D] dark:text-[#D5DDEB]">{(i+1)}</span>
+                                     {matrixPrefs.showBellTimes && bellLabel && (
+                                       <>
+                                         <br/>
+                                         <span className="text-[8.5px] font-mono font-normal text-[#8B91A1] dark:text-[#6E7C96]">{bellLabel}</span>
+                                       </>
+                                     )}
                                    </th>
                                  );
                                })
-                            )}
+                             );
+                            })()}
                          </tr>
                       </thead>
                       <tbody className="text-[10px] md:text-xs">
@@ -9846,12 +9951,33 @@ const handleModalCreatePoolCard = () => {
                                return key.toLowerCase().includes(timetableSearchQuery.toLowerCase().trim());
                             });
 
+                            const effectiveDensityKey =
+                              matrixPrefs.density === 'compact'
+                                ? 'compact'
+                                : matrixPrefs.density === 'comfortable'
+                                  ? 'spacious'
+                                  : timetableDensity;
+
+                            const fontScaleTop =
+                              matrixPrefs.fontSize === 'sm'
+                                ? 'text-[10px] leading-tight'
+                                : matrixPrefs.fontSize === 'lg'
+                                  ? 'text-xs md:text-[13.5px] leading-tight'
+                                  : 'text-[11px] md:text-xs leading-tight';
+
+                            const fontScaleBottom =
+                              matrixPrefs.fontSize === 'sm'
+                                ? 'text-[8px] leading-tight'
+                                : matrixPrefs.fontSize === 'lg'
+                                  ? 'text-[10px] md:text-[11px] leading-tight'
+                                  : 'text-[8.5px] md:text-[9.5px] leading-tight';
+
                             const densityConfig = {
                                compact: {
                                   cellMinH: "min-h-[38px]",
                                   cellPadding: "p-0.5",
-                                  topText: "text-[10px] leading-tight",
-                                  bottomText: "text-[8px] leading-tight",
+                                  topText: fontScaleTop,
+                                  bottomText: fontScaleBottom,
                                   subText: "text-[7px]",
                                   badgeSize: "text-[7.5px] px-1 py-0.2",
                                   emptyMinH: "min-h-[38px]",
@@ -9860,8 +9986,8 @@ const handleModalCreatePoolCard = () => {
                                normal: {
                                   cellMinH: "min-h-[46px] md:min-h-[52px]",
                                   cellPadding: "p-1",
-                                  topText: "text-[11px] md:text-xs leading-tight",
-                                  bottomText: "text-[8.5px] md:text-[9.5px] leading-tight",
+                                  topText: fontScaleTop,
+                                  bottomText: fontScaleBottom,
                                   subText: "text-[7.5px] md:text-[8px]",
                                   badgeSize: "text-[8px] px-1 py-0.2",
                                   emptyMinH: "min-h-[44px] md:min-h-[52px]",
@@ -9870,14 +9996,14 @@ const handleModalCreatePoolCard = () => {
                                spacious: {
                                   cellMinH: "min-h-[58px] md:min-h-[64px]",
                                   cellPadding: "p-1.5",
-                                  topText: "text-xs md:text-sm leading-tight",
-                                  bottomText: "text-[9.5px] md:text-[10.5px] leading-tight",
+                                  topText: fontScaleTop,
+                                  bottomText: fontScaleBottom,
                                   subText: "text-[8.5px] md:text-[9px]",
                                   badgeSize: "text-[9px] px-1.5 py-0.5",
                                   emptyMinH: "min-h-[56px] md:min-h-[62px]",
                                   rowHeaderPadding: "p-2.5",
                                },
-                            }[timetableDensity];
+                            }[effectiveDensityKey];
 
                             if (filteredRowKeys.length === 0) {
                                return (
@@ -9932,36 +10058,36 @@ const handleModalCreatePoolCard = () => {
                                  <tr 
                                    key={rowKey} 
                                    id={`row-${previewType}-${rowKey}`}
-                                   className={`border-b border-[#EAE7DF] hover:bg-[#EDF0FA]/25 group transition-colors duration-150 ${isHighlighted ? 'bg-[#EDF0FA]/70 ring-1 ring-[#26356B]' : ''}`}
+                                   className={`border-b border-[#EAE7DF] dark:border-[#232B3D] hover:bg-[#EDF0FA]/25 dark:hover:bg-[#1E2A45]/30 group transition-colors duration-150 ${isHighlighted ? 'bg-[#EDF0FA]/70 dark:bg-[#1E2A45]/70 ring-1 ring-[#26356B] dark:ring-[#5E7CE2]' : ''}`}
                                  >
-                                    <td className={`border-r border-[#DCD7CC] ${densityConfig.rowHeaderPadding} font-bold text-[#141926] bg-white sticky left-0 z-30 group-hover:bg-[#FAF9F6] relative cursor-pointer transition-colors`} onClick={() => { setConstraintTargets([]); setShowConstraintTargets(false); setConstraintModal({ type: previewType === 'subject' ? 'subjects' : previewType, name: rowKey }); setModalPoolForm({ editingBlock: null, teachers: previewType === 'teacher' ? [rowKey] : [], classes: previewType === 'class' ? [rowKey] : [], rooms: previewType === 'room' ? [rowKey] : [], subject: previewType === 'subject' ? rowKey : '', format: '2', editingId: null }); }}>
+                                    <td className={`border-r border-[#DCD7CC] dark:border-[#2B354C] ${densityConfig.rowHeaderPadding} font-bold text-[#141926] dark:text-[#E8EDF7] bg-white dark:bg-[#141926] sticky left-0 z-30 group-hover:bg-[#FAF9F6] dark:group-hover:bg-[#1A2132] relative cursor-pointer transition-colors`} onClick={() => { setConstraintTargets([]); setShowConstraintTargets(false); setConstraintModal({ type: previewType === 'subject' ? 'subjects' : previewType, name: rowKey }); setModalPoolForm({ editingBlock: null, teachers: previewType === 'teacher' ? [rowKey] : [], classes: previewType === 'class' ? [rowKey] : [], rooms: previewType === 'room' ? [rowKey] : [], subject: previewType === 'subject' ? rowKey : '', format: '2', editingId: null }); }}>
                                         <div className="flex flex-col gap-1">
                                            <div className="flex justify-between items-center">
-                                              <span className="truncate pr-5 flex items-center gap-1.5 text-[#1D2A59] group-hover:text-[#26356B] font-bold text-xs">
+                                              <span className="truncate pr-5 flex items-center gap-1.5 text-[#1D2A59] dark:text-[#DCE5FA] group-hover:text-[#26356B] dark:group-hover:text-white font-bold text-xs">
                                                   {rowKey}
                                                   {unplacedCount > 0 && (
-                                                      <span className="text-[#B91C1C] font-mono tabular-nums text-[10px] font-bold shrink-0" title={`Havuzda bekleyen ${unplacedCount} kart (${unplacedHours} saat)`}>
+                                                      <span className="text-[#B91C1C] dark:text-[#FCA5A5] font-mono tabular-nums text-[10px] font-bold shrink-0" title={`Havuzda bekleyen ${unplacedCount} kart (${unplacedHours} saat)`}>
                                                         +{unplacedCount}
                                                       </span>
                                                   )}
-                                                  <Plus className="w-3 h-3 text-[#26356B]/50 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" title="Kart oluştur / Koşullar" />
+                                                  <Plus className="w-3 h-3 text-[#26356B]/50 dark:text-[#9DB2F2]/60 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" title="Kart oluştur / Koşullar" />
                                               </span>
-                                              <div className="absolute right-1 top-0 bottom-0 flex items-center opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-l from-white via-white to-transparent pl-4" onClick={e => e.stopPropagation()}>
-                                                  <button onClick={() => toggleRowLock(rowKey)} className="p-1 hover:bg-[#F0EFEA] rounded text-[#717889] hover:text-[#141926] cursor-pointer" title="Satırdaki dersleri kilitle/aç"><Lock className="w-3 h-3"/></button>
-                                                  <button onClick={() => clearRowToPool(rowKey)} className="p-1 hover:bg-[#FEF2F2] rounded text-[#717889] hover:text-[#B91C1C] cursor-pointer" title="Kilitli olmayanları havuza aktar"><Eraser className="w-3 h-3"/></button>
+                                              <div className="absolute right-1 top-0 bottom-0 flex items-center opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-l from-white via-white dark:from-[#1A2132] dark:via-[#1A2132] to-transparent pl-4" onClick={e => e.stopPropagation()}>
+                                                  <button onClick={() => toggleRowLock(rowKey)} className="p-1 hover:bg-[#F0EFEA] dark:hover:bg-[#242E46] rounded text-[#717889] dark:text-[#9AA5BE] hover:text-[#141926] dark:hover:text-white cursor-pointer" title="Satırdaki dersleri kilitle/aç"><Lock className="w-3 h-3"/></button>
+                                                  <button onClick={() => clearRowToPool(rowKey)} className="p-1 hover:bg-[#FEF2F2] dark:hover:bg-[#3A1B20] rounded text-[#717889] dark:text-[#9AA5BE] hover:text-[#B91C1C] dark:hover:text-[#FCA5A5] cursor-pointer" title="Kilitli olmayanları havuza aktar"><Eraser className="w-3 h-3"/></button>
                                               </div>
                                            </div>
 
                                            {/* Workload Progress Indicator */}
                                            {totalHours > 0 && (
                                              <div className="flex items-center gap-1.5 mt-0.5" title={`Haftalık Doluluk: ${placedHours} / ${totalHours} saat (%${pct})`}>
-                                                <div className="w-14 h-1 bg-[#EAE7DF] rounded-full overflow-hidden shrink-0">
+                                                <div className="w-14 h-1 bg-[#EAE7DF] dark:bg-[#242C3F] rounded-full overflow-hidden shrink-0">
                                                    <div 
-                                                     className={`h-full rounded-full transition-all duration-300 ${pct === 100 ? 'bg-[#15694B]' : pct > 75 ? 'bg-[#26356B]' : 'bg-[#B45309]'}`} 
+                                                     className={`h-full rounded-full transition-all duration-300 ${pct === 100 ? 'bg-[#15694B] dark:bg-[#34D399]' : pct > 75 ? 'bg-[#26356B] dark:bg-[#6E8CE8]' : 'bg-[#B45309] dark:bg-[#FBBF24]'}`} 
                                                      style={{ width: `${pct}%` }}
                                                    ></div>
                                                 </div>
-                                                <span className="text-[9.5px] font-mono tabular-nums font-semibold text-[#717889] shrink-0">
+                                                <span className="text-[9.5px] font-mono tabular-nums font-semibold text-[#717889] dark:text-[#8E9AB2] shrink-0">
                                                    {placedHours}/{totalHours}s
                                                 </span>
                                              </div>
@@ -10113,7 +10239,16 @@ const handleModalCreatePoolCard = () => {
                                                  ? 'cell-compat-invalid'
                                                  : '';
 
-                                               const cellSpec = getSubjectColorSpec(cData.subject, cData.isElectiveGroup);
+                                               const cellSpec = getSubjectColorSpec(cData.subject, cData.isElectiveGroup, matrixPrefs);
+                                               const displaySubject =
+                                                 matrixPrefs.showShortNames && shortNames[cData.subject]
+                                                   ? shortNames[cData.subject]
+                                                   : cData.subject;
+                                               if (previewType === 'teacher') bottomText = displaySubject;
+                                               else if (previewType === 'class') topText = displaySubject;
+                                               else if (previewType === 'room') subText = displaySubject;
+                                               if (!matrixPrefs.showRoom && previewType !== 'room') subText = '';
+
                                                const isLastOfDay = pIdx + blockSize >= day.periods;
 
                                                cells.push(
@@ -10123,9 +10258,40 @@ const handleModalCreatePoolCard = () => {
                                                         data-day-idx={absDIdx}
                                                         data-period-idx={pIdx}
                                                         data-block-size={blockSize}
-                                                        className={`${isLastOfDay ? 'border-r border-[#CFCAC0]' : 'border-r border-[#ECE9E2]'} p-[2px] relative transition-colors duration-150 ${dragCellClass}`}
+                                                        className={`${isLastOfDay ? 'border-r border-[#CFCAC0] dark:border-[#37435C]' : 'border-r border-[#ECE9E2] dark:border-[#232B3D]'} p-[2px] relative transition-colors duration-150 ${dragCellClass}`}
                                                         style={heatmapOverlayActive && hColor ? { backgroundColor: hColor.bg } : {}}
                                                         onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, cellVal, blockSize, isClosed)}
+                                                        onContextMenu={(e) => {
+                                                          e.preventDefault();
+                                                          e.stopPropagation();
+                                                          const smartSlots = findSmartSlotsForLesson({
+                                                            teachers: cData.teachers || [],
+                                                            classes: cData.classes || [],
+                                                            subject: cData.subject || '',
+                                                            blockSize,
+                                                            schedules,
+                                                            classSchedules,
+                                                            constraints,
+                                                            schoolSettings,
+                                                            excludeSlot: { dayIndex: absDIdx, periodIndex: pIdx },
+                                                          });
+                                                          setMatrixContextMenu({
+                                                            x: e.clientX,
+                                                            y: e.clientY,
+                                                            rowEntity: rowKey,
+                                                            dayIndex: absDIdx,
+                                                            dayName: day.name,
+                                                            periodIndex: pIdx,
+                                                            isOccupied: true,
+                                                            isLocked,
+                                                            blockSize,
+                                                            subject: cData.subject,
+                                                            secondaryLabel: bottomText,
+                                                            rawCell: cellVal,
+                                                            smartSlots,
+                                                            compatiblePoolCards: [],
+                                                          });
+                                                        }}
                                                         onMouseEnter={() => { if (heatmapOverlayActive) setHighlightedHeatmapPeriod({ dayId: absDIdx, pIdx }); }}>
                                                        <div
                                                             onPointerDown={(e) => {
@@ -10221,12 +10387,26 @@ const handleModalCreatePoolCard = () => {
                                                );
                                                const compatStatus = isRelevantRow ? getCellCompatibility(rowKey, absDIdx, pIdx, 1, "") : null;
                                                const isLastEmptyOfDay = pIdx === day.periods - 1;
+                                               const isSmartHighlighted = Boolean(
+                                                 highlightedSmartSlots &&
+                                                   highlightedSmartSlots.rowKey === rowKey &&
+                                                   highlightedSmartSlots.slots.some(
+                                                     (s) => s.dayIndex === absDIdx && pIdx >= s.periodIndex && pIdx < s.periodIndex + s.blockSize,
+                                                   ),
+                                               );
+                                               const matchedSmartSlot = isSmartHighlighted
+                                                 ? highlightedSmartSlots!.slots.find(
+                                                     (s) => s.dayIndex === absDIdx && pIdx >= s.periodIndex && pIdx < s.periodIndex + s.blockSize,
+                                                   )
+                                                 : null;
                                                const emptyDragClass = isHoveredDropCell
                                                  ? hoveredDropTarget?.evaluation.status === 'valid'
                                                    ? 'droppable-valid'
                                                    : hoveredDropTarget?.evaluation.status === 'swap'
                                                    ? (hoveredDropTarget?.evaluation.isPerfectSwap ? 'droppable-swap' : 'droppable-displace')
                                                    : 'droppable-invalid'
+                                                 : isSmartHighlighted
+                                                 ? 'cell-smart-pick cursor-pointer'
                                                  : compatStatus === 'valid'
                                                  ? 'cell-compat-valid'
                                                  : compatStatus === 'swap'
@@ -10234,29 +10414,95 @@ const handleModalCreatePoolCard = () => {
                                                  : compatStatus === 'invalid'
                                                  ? 'cell-compat-invalid'
                                                  : isClosed
-                                                 ? 'bg-[#FEF2F2]/80'
-                                                 : 'bg-white hover:bg-[#FAF9F6]';
+                                                 ? 'bg-[#FEF2F2]/80 dark:bg-[#2F161A]/75'
+                                                 : 'bg-white dark:bg-[#111622] hover:bg-[#FAF9F6] dark:hover:bg-[#192030]';
 
                                                cells.push(
-                                                    <td key={`${rowKey}-${absDIdx}-${pIdx}`} 
+                                                    <td key={`${rowKey}-${absDIdx}-${pIdx}`}
                                                         data-matrix-drop-zone="cell"
                                                         data-row-key={rowKey}
                                                         data-day-idx={absDIdx}
                                                         data-period-idx={pIdx}
                                                         data-block-size={1}
-                                                        className={`${isLastEmptyOfDay ? 'border-r border-[#CFCAC0]' : 'border-r border-[#ECE9E2]'} p-0 relative transition-colors duration-150 ${emptyDragClass}`}
+                                                        className={`${isLastEmptyOfDay ? 'border-r border-[#CFCAC0] dark:border-[#37435C]' : 'border-r border-[#ECE9E2] dark:border-[#232B3D]'} p-0 relative transition-colors duration-150 ${emptyDragClass}`}
                                                         style={heatmapOverlayActive && !isClosed && !activeDragging && hColor ? { backgroundColor: hColor.bg } : {}}
-                                                        onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, "", 1, isClosed)}
+                                                        onClick={(e) => {
+                                                          if (matchedSmartSlot && highlightedSmartSlots) {
+                                                            e.stopPropagation();
+                                                            handleDropToTimetable(
+                                                              { preventDefault: () => {} },
+                                                              highlightedSmartSlots.rowKey,
+                                                              matchedSmartSlot.dayIndex,
+                                                              matchedSmartSlot.periodIndex,
+                                                              highlightedSmartSlots.blockSize,
+                                                              '',
+                                                              undefined,
+                                                              {
+                                                                source: 'timetable',
+                                                                sourceEntity: highlightedSmartSlots.rowKey,
+                                                                dIdx: highlightedSmartSlots.sourceDIdx,
+                                                                pIdx: highlightedSmartSlots.sourcePIdx,
+                                                                blockSize: highlightedSmartSlots.blockSize,
+                                                                targetValue: highlightedSmartSlots.targetValue,
+                                                              },
+                                                            );
+                                                            showToast(`${matchedSmartSlot.dayName} ${matchedSmartSlot.periodIndex + 1}. derse taşındı.`);
+                                                            setHighlightedSmartSlots(null);
+                                                            return;
+                                                          }
+                                                          handleCellClick(e, rowKey, absDIdx, pIdx, "", 1, isClosed);
+                                                        }}
+                                                        onContextMenu={(e) => {
+                                                          e.preventDefault();
+                                                          e.stopPropagation();
+                                                          const compatiblePoolCards =
+                                                            previewType === 'teacher' || previewType === 'class'
+                                                              ? findCompatiblePoolCardsForSlot({
+                                                                  entityMode: previewType === 'teacher' ? 'teachers' : 'classes',
+                                                                  rowEntity: rowKey,
+                                                                  dayIndex: absDIdx,
+                                                                  periodIndex: pIdx,
+                                                                  unplacedCourses,
+                                                                  schedules,
+                                                                  classSchedules,
+                                                                  constraints,
+                                                                  maxPeriodsInDay: day.periods,
+                                                                })
+                                                              : [];
+                                                          setMatrixContextMenu({
+                                                            x: e.clientX,
+                                                            y: e.clientY,
+                                                            rowEntity: rowKey,
+                                                            dayIndex: absDIdx,
+                                                            dayName: day.name,
+                                                            periodIndex: pIdx,
+                                                            isOccupied: false,
+                                                            isLocked: false,
+                                                            blockSize: 1,
+                                                            smartSlots: [],
+                                                            compatiblePoolCards,
+                                                          });
+                                                        }}
                                                         onMouseEnter={() => { if (heatmapOverlayActive) setHighlightedHeatmapPeriod({ dayId: absDIdx, pIdx }); }}
                                                         onMouseLeave={() => {
                                                            if (heatmapOverlayActive) {
                                                               setHighlightedHeatmapPeriod(null);
                                                            }
                                                         }}>
-                                                      <div className={`h-full w-full ${densityConfig.emptyMinH} flex flex-col items-center justify-center text-[#D5D0C5] relative group/empty pointer-events-none`}>
-                                                          {isClosed ? <Ban className="w-3.5 h-3.5 text-[#DC2626]/45"/> : compatStatus === 'valid' ? <span className="text-[10px] font-semibold text-[#15694B]">Uygun</span> : compatStatus === 'swap' ? <span className="text-[9.5px] font-semibold text-[#B45309]">Havuza Al</span> : "·"}
-                                                          
-                                                          {/* Heatmap Cell Tooltip */}
+                                                      <div className={`h-full w-full ${densityConfig.emptyMinH} flex flex-col items-center justify-center text-[#D5D0C5] dark:text-[#3A445C] relative group/empty pointer-events-none`}>
+                                                          {isSmartHighlighted ? (
+                                                            <span className="text-[10px] font-extrabold text-[#15694B] dark:text-[#6EE7B7] px-1 text-center leading-tight">
+                                                              Öneri ({matchedSmartSlot?.score})
+                                                            </span>
+                                                          ) : isClosed ? (
+                                                            <Ban className="w-3.5 h-3.5 text-[#DC2626]/45 dark:text-[#F87171]/60"/>
+                                                          ) : compatStatus === 'valid' ? (
+                                                            <span className="text-[10px] font-semibold text-[#15694B] dark:text-[#6EE7B7]">Uygun</span>
+                                                          ) : compatStatus === 'swap' ? (
+                                                            <span className="text-[9.5px] font-semibold text-[#B45309] dark:text-[#FCD34D]">Havuza Al</span>
+                                                          ) : (
+                                                            "·"
+                                                          )}
                                                           {heatmapOverlayActive && !isClosed && hData && (
                                                              <div className="absolute top-0 right-0 p-0.5 opacity-60">
                                                                 <span className={`text-[8px] font-mono font-bold ${hColor?.text}`}>{hData.activeIntensity}%</span>
@@ -10394,7 +10640,7 @@ const handleModalCreatePoolCard = () => {
 
                                                            const isSelectedForSwap = mobileSelectedForSwap && mobileSelectedForSwap.sourceEntity === rowKey && mobileSelectedForSwap.sourceDIdx === absDIdx && mobileSelectedForSwap.sourcePIdx === pIdx;
                                                            const isMobLocked = isCardBlockLocked(lockedCells, cData, absDIdx, pIdx, blockSize, rowKey);
-                                                           const pastelSpec = getSubjectColorSpec(cData.subject, cData.isElectiveGroup);
+                                                           const pastelSpec = getSubjectColorSpec(cData.subject, cData.isElectiveGroup, matrixPrefs);
                                                            cells.push(
                                                                <div key={pIdx} className={`flex min-h-[64px] cursor-pointer transition-colors active:bg-[#F7F6F2] touch-manipulation ${isSelectedForSwap ? 'bg-[#EDF0FA]/70' : ''}`} onClick={(e) => handleCellClick(e, rowKey, absDIdx, pIdx, cellVal, blockSize, isClosed)}>
                                                                    <div className="w-14 shrink-0 bg-[#F7F6F2] flex flex-col items-center justify-center text-[11px] font-bold text-[#717889] border-r border-[#EFECE6] py-2 gap-0.5 tabular-nums">
@@ -10486,10 +10732,10 @@ const handleModalCreatePoolCard = () => {
              </Suspense>
           </div>
         ) : mainTab === 'duty' ? (
-          <div key={workspaceKey} className="h-full bg-[#F7F6F2] sm:bg-white rounded-none sm:rounded-xl border-0 sm:border border-[#E6E3DC] p-2 sm:p-3.5 md:p-4 flex flex-col overflow-hidden min-h-0">
+          <div key={workspaceKey} className="h-full bg-[#F7F6F2] dark:bg-[#0F131C] sm:bg-white dark:sm:bg-[#161B26] rounded-none sm:rounded-xl border-0 sm:border border-[#E6E3DC] dark:border-[#283246] p-2 sm:p-3.5 md:p-4 flex flex-col overflow-hidden min-h-0">
              <Suspense
                fallback={
-                 <div className="h-full w-full flex items-center justify-center text-xs font-semibold text-[#5A6275]">
+                 <div className="h-full w-full flex items-center justify-center text-xs font-semibold text-[#5A6275] dark:text-[#A9B4C9]">
                    Nöbet ve vekalet modülü yükleniyor...
                  </div>
                }
@@ -10498,10 +10744,213 @@ const handleModalCreatePoolCard = () => {
              </Suspense>
           </div>
         ) : (
-          renderSettings()
+          <SchoolSettingsStudio
+            schoolInfo={schoolInfo}
+            setSchoolInfo={setSchoolInfo}
+            schoolSettings={schoolSettings}
+            setSchoolSettings={setSchoolSettings}
+            teachers={teachers}
+            classes={classes}
+            rooms={rooms}
+            subjects={subjects}
+            shortNames={shortNames}
+            setShortNames={setShortNames}
+            classTeachers={classTeachers}
+            constraints={constraints}
+            schedules={schedules}
+            classSchedules={classSchedules}
+            unplacedCourses={unplacedCourses}
+            onAddItemsBulk={handleAddItemsBulk}
+            onRenameItem={(type, oldName, newName) => handleRename(type, oldName, newName)}
+            onDeleteItem={(type, name) => handleDeleteItem(type, name)}
+            onOpenConstraintModal={(type, name) => {
+              setConstraintTargets([]);
+              setShowConstraintTargets(false);
+              setConstraintModal({
+                type: type === 'teacher' ? 'teachers' : type === 'class' ? 'classes' : type === 'room' ? 'rooms' : 'subjects',
+                name,
+              });
+            }}
+            onOpenClassTeacherPicker={(cls) => setTeacherSelectModal(cls)}
+            onOpenMebWizard={() => setMebWizardOpen(true)}
+            onUploadLogo={async (file) => {
+              try {
+                const dataUrl = await processUploadedLogoFile(file);
+                setSchoolInfo((prev: any) => ({ ...prev, logo: dataUrl }));
+                showToast('Okul logosu güncellendi.');
+              } catch (err: any) {
+                showToast(err?.message || 'Logo yüklenemedi.', 'error');
+              }
+            }}
+            onResetLogo={() => {
+              setSchoolInfo((prev: any) => ({ ...prev, logo: '' }));
+              showToast('Varsayılan okul logosuna dönüldü.');
+            }}
+          />
         )}
         </AppShell>
       )}
+
+      {/* MEB Official Weekly Curriculum Wizard */}
+      <MebCurriculumWizardModal
+        isOpen={mebWizardOpen}
+        onClose={() => setMebWizardOpen(false)}
+        classes={classes}
+        teachers={teachers}
+        existingCourses={unplacedCourses}
+        onApplyTemplates={({ newCourses, newSubjects, summaryText }) => {
+          if (newSubjects.length > 0) {
+            setSubjects((prev) => {
+              const merged = Array.from(new Set([...prev, ...newSubjects]));
+              return merged.sort((a, b) => a.localeCompare(b, 'tr'));
+            });
+          }
+          if (newCourses.length > 0) {
+            setUnplacedCourses((prev) => [...prev, ...newCourses]);
+          }
+          showToast(summaryText);
+        }}
+      />
+
+      {/* Right-Click Matrix Context Menu & Smart Empty Slot Mover */}
+      <MatrixContextMenu
+        menu={matrixContextMenu}
+        onClose={() => setMatrixContextMenu(null)}
+        onMoveToSmartSlot={(slot) => {
+          if (!matrixContextMenu?.rawCell) return;
+          handleDropToTimetable(
+            { preventDefault: () => {} },
+            matrixContextMenu.rowEntity,
+            slot.dayIndex,
+            slot.periodIndex,
+            matrixContextMenu.blockSize,
+            '',
+            undefined,
+            {
+              source: 'timetable',
+              sourceEntity: matrixContextMenu.rowEntity,
+              dIdx: matrixContextMenu.dayIndex,
+              pIdx: matrixContextMenu.periodIndex,
+              blockSize: matrixContextMenu.blockSize,
+              targetValue: matrixContextMenu.rawCell,
+            }
+          );
+          showToast(`${slot.dayName} ${slot.periodIndex + 1}. derse taşındı.`);
+        }}
+        onHighlightSmartSlots={(slots) => {
+          if (!matrixContextMenu?.rawCell) return;
+          setHighlightedSmartSlots({
+            rowKey: matrixContextMenu.rowEntity,
+            sourceDIdx: matrixContextMenu.dayIndex,
+            sourcePIdx: matrixContextMenu.periodIndex,
+            blockSize: matrixContextMenu.blockSize,
+            targetValue: matrixContextMenu.rawCell,
+            slots,
+          });
+        }}
+        onStartSwapSimulation={() => {
+          if (!matrixContextMenu?.rawCell) return;
+          const parsed = parseCellData(matrixContextMenu.rawCell);
+          if (!parsed) return;
+          setSwapSimulationModal({
+            isOpen: true,
+            cardA: { ...parsed, hours: matrixContextMenu.blockSize },
+            slotA: {
+              entity: matrixContextMenu.rowEntity,
+              dIdx: matrixContextMenu.dayIndex,
+              pIdx: matrixContextMenu.periodIndex,
+              hours: matrixContextMenu.blockSize,
+            },
+            cardB: null,
+            slotB: null as any,
+            entityType: previewType as any,
+          });
+        }}
+        onToggleLock={() => {
+          if (!matrixContextMenu?.rawCell) return;
+          const parsed = parseCellData(matrixContextMenu.rawCell);
+          if (!parsed) return;
+          const lockEnt =
+            previewType === 'teacher'
+              ? parsed.teachers[0] || matrixContextMenu.rowEntity
+              : previewType === 'class'
+                ? parsed.classes[0] || matrixContextMenu.rowEntity
+                : matrixContextMenu.rowEntity;
+          toggleLock(
+            { stopPropagation: () => {} },
+            lockEnt,
+            matrixContextMenu.dayIndex,
+            matrixContextMenu.periodIndex,
+            matrixContextMenu.blockSize,
+            parsed
+          );
+        }}
+        onReturnToPool={() => {
+          if (!matrixContextMenu?.rawCell) return;
+          handleDropToPool(
+            { preventDefault: () => {} },
+            {
+              source: 'timetable',
+              sourceEntity: matrixContextMenu.rowEntity,
+              dIdx: matrixContextMenu.dayIndex,
+              pIdx: matrixContextMenu.periodIndex,
+              blockSize: matrixContextMenu.blockSize,
+              targetValue: matrixContextMenu.rawCell,
+            }
+          );
+        }}
+        onInspectEntity={() => {
+          if (!matrixContextMenu) return;
+          setConstraintTargets([]);
+          setShowConstraintTargets(false);
+          setConstraintModal({
+            type:
+              previewType === 'teacher'
+                ? 'teachers'
+                : previewType === 'class'
+                  ? 'classes'
+                  : previewType === 'room'
+                    ? 'rooms'
+                    : 'subjects',
+            name: matrixContextMenu.rowEntity,
+          });
+        }}
+        onEditCourse={() => {
+          if (!matrixContextMenu?.rawCell) return;
+          const parsed = parseCellData(matrixContextMenu.rawCell);
+          if (!parsed) return;
+          editPoolCard({ ...parsed, hours: matrixContextMenu.blockSize });
+          setPoolMenuOpen(true);
+        }}
+        onPlacePoolCard={(card) => {
+          if (!matrixContextMenu) return;
+          handleDropToTimetable(
+            { preventDefault: () => {} },
+            matrixContextMenu.rowEntity,
+            matrixContextMenu.dayIndex,
+            matrixContextMenu.periodIndex,
+            card.hours || 1,
+            '',
+            undefined,
+            {
+              source: 'pool',
+              card,
+            }
+          );
+          showToast(`${card.subject} (${card.targetClass}) yerleştirildi.`);
+        }}
+        onOpenNewCourseModal={() => {
+          setPoolForm({
+            teachers: previewType === 'teacher' && matrixContextMenu ? [matrixContextMenu.rowEntity] : [],
+            classes: previewType === 'class' && matrixContextMenu ? [matrixContextMenu.rowEntity] : [],
+            rooms: previewType === 'room' && matrixContextMenu ? [matrixContextMenu.rowEntity] : [],
+            subject: '',
+            format: '2',
+            editingId: null,
+          });
+          setPoolMenuOpen(true);
+        }}
+      />
 
       {/* Mobile Quick Action Bottom Sheet */}
       <MobileQuickActionSheet
@@ -10836,6 +11285,9 @@ const handleModalCreatePoolCard = () => {
             academicYear={schoolInfo?.year || activeSchoolProfile?.year || ''}
             principalName={schoolInfo?.principal || activeSchoolProfile?.principal || ''}
             totalTeachers={teachers.length}
+            teachers={teachers}
+            classes={classes}
+            schoolSettings={schoolSettings}
             activeDays={(schoolSettings?.weekDays || []).filter((d: any) => d.active)}
             periods={(() => {
               const activeWd = (schoolSettings?.weekDays || []).filter((d: any) => d.active);

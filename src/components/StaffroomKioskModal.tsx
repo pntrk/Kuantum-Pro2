@@ -11,6 +11,7 @@ import {
   Monitor,
   Moon,
   Plus,
+  Radio,
   Send,
   Shield,
   Sun,
@@ -23,6 +24,7 @@ import {
   extractLessonClassAndSubject,
   getAcademicWeekIndex,
   getAdminForDutyDate,
+  getDefaultAcademicYearStart,
   getShiftedTeachersForDay,
   isOfficialHoliday,
 } from '../utils/dutyRotationUtils';
@@ -34,6 +36,9 @@ import {
   SAAS_LIVE_EVENTS,
 } from '../services/tenantService';
 import { CoverAcknowledgement, SchoolAnnouncement } from '../types/saas';
+import { SchoolSettings } from '../types/workerMessages';
+import { DUTY_SYNC_EVENT } from '../utils/liveSchoolRadarUtils';
+import { LiveSchoolRadarPanel } from './LiveSchoolRadarPanel';
 
 interface StaffroomKioskModalProps {
   isOpen: boolean;
@@ -44,6 +49,9 @@ interface StaffroomKioskModalProps {
   academicYear?: string;
   principalName?: string;
   totalTeachers?: number;
+  teachers?: string[];
+  classes?: string[];
+  schoolSettings?: SchoolSettings;
   activeDays: { id: number; name: string; periods?: number }[];
   periods: number[];
   periodTimes?: Record<number, { start: string; end: string }>;
@@ -120,6 +128,9 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
   academicYear = '',
   principalName = '',
   totalTeachers = 0,
+  teachers = [],
+  classes = [],
+  schoolSettings,
   activeDays,
   periods,
   periodTimes = {},
@@ -127,6 +138,8 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
   classSchedules = {},
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [boardView, setBoardView] = useState<'board' | 'radar'>('board');
+  const [dutySyncTick, setDutySyncTick] = useState(0);
   const [now, setNow] = useState<Date>(() => new Date());
   const [darkBoard, setDarkBoard] = useState<boolean>(() => {
     try {
@@ -197,6 +210,7 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
 
     const onAnnUpdate = () => setAnnouncements(loadAnnouncements(schoolId));
     const onAckUpdate = () => setCoverAcks(loadCoverAcknowledgements(schoolId));
+    const onDutySync = () => setDutySyncTick((t) => t + 1);
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.fullscreenElement) {
@@ -206,6 +220,7 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
 
     window.addEventListener(SAAS_LIVE_EVENTS.ANNOUNCEMENTS_UPDATED, onAnnUpdate);
     window.addEventListener(SAAS_LIVE_EVENTS.COVER_ACK_UPDATED, onAckUpdate);
+    window.addEventListener(DUTY_SYNC_EVENT, onDutySync);
     document.addEventListener('fullscreenchange', onFsChange);
     window.addEventListener('keydown', onKeyDown);
 
@@ -213,10 +228,31 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
       window.clearInterval(timer);
       window.removeEventListener(SAAS_LIVE_EVENTS.ANNOUNCEMENTS_UPDATED, onAnnUpdate);
       window.removeEventListener(SAAS_LIVE_EVENTS.COVER_ACK_UPDATED, onAckUpdate);
+      window.removeEventListener(DUTY_SYNC_EVENT, onDutySync);
       document.removeEventListener('fullscreenchange', onFsChange);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [isOpen, schoolId, onClose]);
+
+  const resolvedTeachers = useMemo(
+    () => (teachers.length > 0 ? teachers : Object.keys(teacherSchedules || {})),
+    [teachers, teacherSchedules]
+  );
+  const resolvedClasses = useMemo(
+    () => (classes.length > 0 ? classes : Object.keys(classSchedules || {})),
+    [classes, classSchedules]
+  );
+  const resolvedSchoolSettings = useMemo<SchoolSettings>(() => {
+    if (schoolSettings) return schoolSettings;
+    return {
+      weekDays: activeDays.map((d) => ({
+        id: d.id,
+        name: d.name,
+        periods: d.periods || periods.length || 8,
+        active: true,
+      })),
+    };
+  }, [schoolSettings, activeDays, periods.length]);
 
   const todayIso = useMemo(() => getTodayIso(now), [now]);
   const currentMinuteBucket = Math.floor(now.getTime() / 30000); // Re-read duty storage every 30s, not every 1s
@@ -227,24 +263,75 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
     [activeDays, weekDayId]
   );
 
-  // Read live duty state (refreshed every 30s or on ack/day change)
+  // Read live duty state (refreshed every 30s or on ack/day/dutySync change)
+  // Mirrors DutyManager + DutySummaryTab (Gün Özeti) resolution rules 1:1
   const dutySnapshot = useMemo(() => {
     void currentMinuteBucket;
+    void dutySyncTick;
     const locations = readJsonStorage<string[]>('ataturk_duty_locations', []);
     const assignments = readJsonStorage<Record<string, string[]>>('ataturk_duty_assignments', {});
-    const dutyAdmins = readJsonStorage<string[]>('ataturk_duty_admins', []);
-    const adminRoles = readJsonStorage<Record<string, string>>('ataturk_admin_roles', {});
-    const adminSchedule = readJsonStorage<Record<number, string>>('ataturk_admin_schedule', {});
-    const rotateTeachers = readJsonStorage<boolean>('ataturk_duty_rotate_teachers', true);
-    const alternateAdmins = readJsonStorage<boolean>('ataturk_duty_alternate_admins', false);
-    const markHolidays = readJsonStorage<boolean>('ataturk_duty_mark_holidays', true);
+
+    const rawDutyAdmins = readJsonStorage<string[]>('ataturk_duty_admins', []);
+    const dutyAdmins = Array.isArray(rawDutyAdmins)
+      ? rawDutyAdmins.filter(
+          (a) =>
+            typeof a === 'string' &&
+            a.trim() !== '' &&
+            a !== 'Bahadır Ş. KUMCU' &&
+            a !== 'Harun B. TAHTACI'
+        )
+      : [];
+
+    const rawAdminRoles = readJsonStorage<Record<string, string>>('ataturk_admin_roles', {});
+    const adminRoles: Record<string, string> = {};
+    Object.entries(rawAdminRoles || {}).forEach(([k, v]) => {
+      if (k && k !== 'Bahadır Ş. KUMCU' && k !== 'Harun B. TAHTACI' && typeof v === 'string') {
+        adminRoles[k] = v;
+      }
+    });
+
+    const rawAdminSchedule = readJsonStorage<Record<string | number, string>>(
+      'ataturk_admin_schedule',
+      {}
+    );
+    const adminSchedule: Record<string | number, string> = {};
+    Object.entries(rawAdminSchedule || {}).forEach(([k, v]) => {
+      if (v && v !== 'Bahadır Ş. KUMCU' && v !== 'Harun B. TAHTACI') {
+        adminSchedule[k] = v;
+      }
+    });
+
+    const cachedPrincipal =
+      typeof localStorage !== 'undefined' ? localStorage.getItem('ataturk_principal_name') : null;
+    const dutyPrincipalName =
+      cachedPrincipal && cachedPrincipal !== 'Hidayet AS' ? cachedPrincipal : '';
+
+    const rotateTeachersRaw =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('ataturk_duty_rotate_teachers')
+        : null;
+    const rotateTeachers = rotateTeachersRaw !== null ? rotateTeachersRaw === 'true' : true;
+
+    const alternateAdminsRaw =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('ataturk_duty_alternate_admins')
+        : null;
+    const alternateAdmins = alternateAdminsRaw !== null ? alternateAdminsRaw === 'true' : false;
+
+    const markHolidaysRaw =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem('ataturk_duty_mark_holidays')
+        : null;
+    const markHolidays = markHolidaysRaw !== null ? markHolidaysRaw === 'true' : true;
+
     const userHolidays = readJsonStorage<string[]>('ataturk_duty_user_holidays', []);
     const excludedHolidays = readJsonStorage<string[]>('ataturk_duty_excluded_holidays', []);
     const academicStart =
-      typeof localStorage !== 'undefined'
-        ? localStorage.getItem('ataturk_duty_academic_start_date') || undefined
-        : undefined;
-    const teacherStatuses = readJsonStorage<Record<string, Record<string, string>>>(
+      (typeof localStorage !== 'undefined'
+        ? localStorage.getItem('ataturk_duty_academic_start_date')
+        : null) || getDefaultAcademicYearStart();
+
+    const rawTeacherStatuses = readJsonStorage<Record<string, any>>(
       'ataturk_teacher_statuses',
       {}
     );
@@ -256,15 +343,20 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
     const isPrincipal = (name: string) => {
       if (!name) return false;
       const lower = name.trim().toLocaleLowerCase('tr-TR');
-      if (principalName && lower === principalName.trim().toLocaleLowerCase('tr-TR')) return true;
-      const role = (adminRoles[name] || '').toLocaleLowerCase('tr-TR');
-      return role.includes('müdür') && !role.includes('yardımc');
+      if (dutyPrincipalName && lower === dutyPrincipalName.trim().toLocaleLowerCase('tr-TR')) {
+        return true;
+      }
+      const role = adminRoles[name];
+      if (role === 'Okul Müdürü') return true;
+      return false;
     };
 
+    const [isoY, isoM, isoD] = todayIso.split('-').map(Number);
+    const todayLocalDate = new Date(isoY, isoM - 1, isoD);
     const isHoliday =
       markHolidays && isOfficialHoliday(todayIso, userHolidays, excludedHolidays);
     const isWeekend = jsDay === 0 || jsDay === 6;
-    const weekIndex = getAcademicWeekIndex(new Date(), academicStart);
+    const weekIndex = getAcademicWeekIndex(todayLocalDate, academicStart);
     const shifted = getShiftedTeachersForDay({
       dutyLocations: locations,
       dutyAssignments: assignments,
@@ -274,23 +366,48 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
       isPrincipal,
     });
 
+    // Strictly mirror DutySummaryTab (Gün Özeti) resolution so Nöbetçi Müdür Yardımcısı matches 1:1
     const todayAdmin = getAdminForDutyDate({
-      date: new Date(),
+      date: todayLocalDate,
       weekDayId,
       adminSchedule,
       eligibleDutyAdmins: dutyAdmins.filter((a) => !isPrincipal(a)),
-      activeDays,
+      activeDays: schoolSettings?.weekDays || activeDays || [],
       rotateAdmins: alternateAdmins,
       academicYearStartDate: academicStart,
       isPrincipal,
-      isHoliday,
+      isHoliday: false,
       isWeekend,
     });
+    const todayAdminRole = todayAdmin ? adminRoles[todayAdmin] || '' : '';
 
-    const todayStatuses = teacherStatuses[todayIso] || {};
-    const absentEntries = Object.entries(todayStatuses).filter(
-      ([, status]) => status && status !== 'Görevde' && status !== 'Mevcut' && status !== 'active'
-    );
+    // Support flat `${todayIso}_${teacher}` format (DutyManager/DutySummaryTab) + legacy nested format
+    const absentMap = new Map<string, string>();
+    const isAbsentStatus = (st: unknown): st is string => {
+      if (typeof st !== 'string') return false;
+      const trimmed = st.trim();
+      if (!trimmed) return false;
+      const lower = trimmed.toLocaleLowerCase('tr-TR');
+      return lower !== 'aktif' && lower !== 'görevde' && lower !== 'mevcut' && lower !== 'active';
+    };
+
+    const todayPrefix = `${todayIso}_`;
+    Object.entries(rawTeacherStatuses || {}).forEach(([key, val]) => {
+      if (key.startsWith(todayPrefix) && isAbsentStatus(val)) {
+        const teacherName = key.slice(todayPrefix.length);
+        if (teacherName) absentMap.set(teacherName, val);
+      }
+    });
+    const nestedToday = rawTeacherStatuses?.[todayIso];
+    if (nestedToday && typeof nestedToday === 'object') {
+      Object.entries(nestedToday).forEach(([teacherName, val]) => {
+        if (teacherName && isAbsentStatus(val) && !absentMap.has(teacherName)) {
+          absentMap.set(teacherName, val);
+        }
+      });
+    }
+    const absentEntries = Array.from(absentMap.entries());
+    const absentStatusMap: Record<string, string> = Object.fromEntries(absentEntries);
 
     // Count unique assigned duty teachers today
     const dutyTeacherSet = new Set<string>();
@@ -342,21 +459,24 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
       shifted,
       dutyTeacherCount: dutyTeacherSet.size,
       todayAdmin,
+      todayAdminRole,
       weekIndex,
       isHoliday,
       isWeekend,
       absentEntries,
+      absentStatusMap,
       coverRows,
     };
   }, [
     currentMinuteBucket,
+    dutySyncTick,
     todayIso,
     jsDay,
     weekDayId,
     activeDays,
+    schoolSettings,
     activeDayIdx,
     periods,
-    principalName,
     teacherSchedules,
     classSchedules,
     coverAcks,
@@ -677,6 +797,48 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
           </div>
         </div>
 
+        {/* Center Segmented View Switcher: Pano Görünümü | Canlı Radar */}
+        <div
+          role="tablist"
+          aria-label="Dijital Pano Görünümü"
+          className={`inline-flex items-center p-1 rounded-xl border shrink-0 ${
+            darkBoard ? 'bg-[#0B1120] border-[#1E2B45]' : 'bg-[#F3F2EE] border-[#E5E2DA]'
+          }`}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={boardView === 'board'}
+            onClick={() => setBoardView('board')}
+            className={`min-h-[34px] px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+              boardView === 'board'
+                ? 'bg-[#26356B] text-white shadow-2xs'
+                : darkBoard
+                  ? 'text-[#94A3B8] hover:text-white'
+                  : 'text-[#5A6275] hover:text-[#141926]'
+            }`}
+          >
+            <Monitor className="w-3.5 h-3.5 shrink-0" />
+            <span>Pano</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={boardView === 'radar'}
+            onClick={() => setBoardView('radar')}
+            className={`min-h-[34px] px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+              boardView === 'radar'
+                ? 'bg-[#15694B] text-white shadow-2xs'
+                : darkBoard
+                  ? 'text-[#94A3B8] hover:text-white'
+                  : 'text-[#5A6275] hover:text-[#141926]'
+            }`}
+          >
+            <Radio className={`w-3.5 h-3.5 shrink-0 ${boardView === 'radar' ? 'text-white animate-pulse' : 'text-[#34D399]'}`} />
+            <span>Canlı Radar</span>
+          </button>
+        </div>
+
         {/* Right Controls — Single-Line, High-Contrast Affordances */}
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -767,6 +929,17 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
 
       {/* Main Broadcast Canvas */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5">
+        {boardView === 'radar' ? (
+          <div className={`max-w-[1680px] mx-auto ${darkBoard ? 'dark' : ''}`}>
+            <LiveSchoolRadarPanel
+              teachers={resolvedTeachers}
+              classes={resolvedClasses}
+              schedules={teacherSchedules}
+              classSchedules={classSchedules}
+              schoolSettings={resolvedSchoolSettings}
+            />
+          </div>
+        ) : (
         <div className="max-w-[1680px] mx-auto space-y-4 sm:space-y-5">
           {/* HERO FOCAL ANCHOR: Monumental Clock + Live Bell Countdown + Daily Period Timeline */}
           <section className={`rounded-2xl border overflow-hidden ${surfacePanel}`}>
@@ -950,8 +1123,19 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
                 }`}
               >
                 <div className="min-w-0">
-                  <div className={`text-[11px] font-semibold ${textMuted}`}>
-                    Nöbetçi Müdür Yardımcısı
+                  <div className={`text-[11px] font-semibold flex items-center gap-1.5 ${textMuted}`}>
+                    <span>Nöbetçi Müdür Yardımcısı</span>
+                    {dutySnapshot.todayAdminRole && (
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          darkBoard
+                            ? 'bg-[#26356B]/80 text-[#C7D2FE]'
+                            : 'bg-[#DCE3F6] text-[#1E2B58]'
+                        }`}
+                      >
+                        {dutySnapshot.todayAdminRole}
+                      </span>
+                    )}
                   </div>
                   <div
                     className={`font-extrabold tracking-tight truncate mt-0.5 ${
@@ -1027,26 +1211,46 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
                           <div className={`text-sm font-medium ${textSubtle}`}>Atama yok</div>
                         ) : (
                           <div className="space-y-1.5">
-                            {assigned.map((teacher) => (
-                              <div key={teacher} className="flex items-center gap-2.5 min-w-0">
-                                <span
-                                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
-                                    darkBoard
-                                      ? 'bg-[#1E2B45] text-[#CBD5E1]'
-                                      : 'bg-[#F0EFEA] text-[#26356B]'
-                                  }`}
-                                >
-                                  {getInitials(teacher)}
-                                </span>
-                                <span
-                                  className={`font-bold truncate ${
-                                    tvScale ? 'text-lg leading-snug' : 'text-sm sm:text-[15px]'
-                                  }`}
-                                >
-                                  {teacher}
-                                </span>
-                              </div>
-                            ))}
+                            {assigned.map((teacher) => {
+                              const absentStatus = dutySnapshot.absentStatusMap[teacher];
+                              return (
+                                <div key={teacher} className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                                      absentStatus
+                                        ? darkBoard
+                                          ? 'bg-[#4C1D24] text-[#FDA4AF]'
+                                          : 'bg-[#FEE2E2] text-[#B91C1C]'
+                                        : darkBoard
+                                          ? 'bg-[#1E2B45] text-[#CBD5E1]'
+                                          : 'bg-[#F0EFEA] text-[#26356B]'
+                                    }`}
+                                  >
+                                    {getInitials(teacher)}
+                                  </span>
+                                  <span
+                                    className={`font-bold truncate ${
+                                      absentStatus ? 'line-through opacity-75' : ''
+                                    } ${
+                                      tvScale ? 'text-lg leading-snug' : 'text-sm sm:text-[15px]'
+                                    }`}
+                                  >
+                                    {teacher}
+                                  </span>
+                                  {absentStatus && (
+                                    <span
+                                      className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                                        darkBoard
+                                          ? 'bg-[#4C1D24] text-[#FDA4AF]'
+                                          : 'bg-[#FEE2E2] text-[#B91C1C]'
+                                      }`}
+                                    >
+                                      {absentStatus}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -1439,6 +1643,7 @@ export const StaffroomKioskModal: React.FC<StaffroomKioskModalProps> = ({
             </section>
           </div>
         </div>
+        )}
       </main>
     </div>
   );

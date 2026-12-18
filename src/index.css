@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "DM Sans", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -36,6 +37,29 @@
   --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.dark {
+  /* Warm Institutional Dark Mode — Gece Çini / Slate Navy */
+  --surface-canvas: #0f131c;
+  --surface-panel: #161b26;
+  --surface-subtle: #1d2433;
+  --surface-elevated: #232b3d;
+  --border-subtle: #283246;
+  --border-strong: #37435c;
+  --brand-primary: #8ea4f4;
+  --brand-hover: #a5b8f8;
+  --brand-soft: #1e2845;
+  --brand-border: #364778;
+  --ink-primary: #f1f4f9;
+  --ink-secondary: #b4bed2;
+  --ink-muted: #8290a8;
+  --sem-success: #34d399;
+  --sem-success-soft: #0f2922;
+  --sem-warning: #fbbf24;
+  --sem-warning-soft: #2b2110;
+  --sem-danger: #f87171;
+  --sem-danger-soft: #2d1619;
+}
+
 html,
 body {
   background-color: var(--surface-canvas);
@@ -66,21 +90,21 @@ input[type="number"],
   outline-offset: 2px;
 }
 
-/* Warm Porcelain Scrollbar */
+/* Warm Porcelain & Gece Çini Scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: #f3f1eb;
+  background: var(--surface-subtle);
   border-radius: 4px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #d0cbc0;
+  background: var(--border-strong);
   border-radius: 4px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #aea89b;
+  background: var(--ink-muted);
 }
 
 /* Hide scrollbar for swipeable containers */
@@ -249,6 +273,36 @@ summary,
   box-shadow: inset 0 0 0 1.5px var(--brand-primary) !important;
   background-color: rgba(237, 240, 250, 0.75) !important;
   opacity: 0.52 !important;
+}
+
+.dark .cell-compat-valid {
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.58) !important;
+  background-color: rgba(15, 41, 34, 0.78) !important;
+}
+
+.dark .cell-compat-swap {
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.58) !important;
+  background-color: rgba(43, 33, 16, 0.78) !important;
+}
+
+.dark .cell-compat-invalid {
+  background-color: rgba(15, 19, 28, 0.72) !important;
+  opacity: 0.42;
+}
+
+.dark .cell-compat-source {
+  box-shadow: inset 0 0 0 1.5px #8ea4f4 !important;
+  background-color: rgba(30, 40, 69, 0.8) !important;
+}
+
+/* Smart Slot Recommendation Pulse Ring */
+.cell-smart-pick {
+  box-shadow: inset 0 0 0 2px #15694b !important;
+  background-color: rgba(236, 253, 245, 0.92) !important;
+}
+.dark .cell-smart-pick {
+  box-shadow: inset 0 0 0 2px #34d399 !important;
+  background-color: rgba(15, 41, 34, 0.92) !important;
 }
 
 /* Editorial Subtle Micro-Interaction Utilities */
